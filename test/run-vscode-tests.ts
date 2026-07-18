@@ -68,6 +68,63 @@ function createTestWorkspace(options: any = {}) {
         ].join('\n'),
         'utf8'
     );
+    const renderProbePath = path.join(
+        workspacePath,
+        'src',
+        'components',
+        'renderProbe'
+    );
+    fs.mkdirSync(renderProbePath, { recursive: true });
+    fs.writeFileSync(
+        path.join(renderProbePath, 'renderFramework.ts'),
+        [
+            'export type OakComponentOption<IsList extends boolean, ED, T, Cxt, FrontCxt, AD, FD, FormedData, TData, TProperty, TMethod, EMethod = {}> = {',
+            '    entity?: T;',
+            '    isList?: IsList;',
+            '    data?: TData;',
+            '    properties?: TProperty;',
+            '    formData?: () => FormedData;',
+            '    methods?: TMethod;',
+            '};',
+            'export declare function OakComponent<IsList extends boolean, ED, T, Cxt, FrontCxt, AD, FD, FormedData, TData, TProperty, TMethod, EMethod = {}>(options: OakComponentOption<IsList, ED, T, Cxt, FrontCxt, AD, FD, FormedData, TData, TProperty, TMethod, EMethod>): unknown;',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(renderProbePath, 'index.ts'),
+        [
+            "import { OakComponent } from './renderFramework';",
+            'type ProbeData = { count: number };',
+            'type ProbeProperties = { label?: string };',
+            'type ProbeMethods = { setCount: (value: number) => void };',
+            'export default OakComponent({',
+            "    entity: 'probe' as const,",
+            '    isList: false as const,',
+            '    data: { count: 0 } as ProbeData,',
+            "    properties: { label: '' } as ProbeProperties,",
+            "    formData: () => ({ summary: '' }),",
+            '    methods: {} as ProbeMethods,',
+            '});',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(renderProbePath, 'web.tsx'),
+        [
+            'export default function Render(props) {',
+            '    const { data, methods } = props;',
+            '    data.count.toFixed();',
+            '    data.count;',
+            '    methods.setCount(data.count);',
+            '    data.missing;',
+            '    return null;',
+            '}',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
     fs.writeFileSync(
         path.join(pagePath, 'index.less'),
         '@import "./shared.less";\n.declaredClass { color: green; }\n',
@@ -347,6 +404,11 @@ function createTestWorkspace(options: any = {}) {
     fs.writeFileSync(
         path.join(frontendBasePath, 'index.d.ts'),
         [
+            'export type ComponentProps<ED, T, TProperty> = TProperty & { width?: string; oakPath?: string; oakId?: string };',
+            'export type WebComponentProps<ED, T, IsList extends boolean, TData, TMethod> = {',
+            '    data: TData;',
+            '    methods: TMethod;',
+            '};',
             'export declare function OakComponent<',
             '    D extends Record<string, unknown>,',
             '    P extends Record<string, unknown> = {},',

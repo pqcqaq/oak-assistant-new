@@ -40,6 +40,22 @@ async function waitForDiagnostics(uri, predicate, description) {
     return diagnostics;
 }
 
+async function waitForTypeScriptDiagnostics(uri, predicate, description) {
+    const startedAt = Date.now();
+    let diagnostics = vscode.languages.getDiagnostics(uri);
+    while (!predicate(diagnostics)) {
+        if (Date.now() - startedAt >= DIAGNOSTIC_TIMEOUT) {
+            throw new Error([
+                `Timed out waiting for ${description}.`,
+                formatDiagnostics(diagnostics) || '(no TypeScript diagnostics)',
+            ].join('\n'));
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        diagnostics = vscode.languages.getDiagnostics(uri);
+    }
+    return diagnostics;
+}
+
 async function waitForFile(filePath, description) {
     const startedAt = Date.now();
     while (!fs.existsSync(filePath)) {
@@ -154,6 +170,8 @@ async function run() {
     await extension.activate();
     assert.equal(extension.isActive, true);
     const oakCliPublicExports = [
+        'render-types/runtime',
+        'render-types/runtime/tsserverPlugin',
         'wechat-mp/runtime',
         'wechat-mp/shared/native-components',
         'wechat-mp/shared/less-classes',
@@ -363,6 +381,93 @@ async function run() {
         'Oak tsserver completion should include imageUrl.'
     );
     console.log('PASS Oak TypeScript server protocol handler is registered');
+
+    if (process.env.OAK_MP_XML_TEST_TYPESCRIPT_FALLBACK !== '1') {
+        const renderPath = path.join(
+            workspacePath,
+            'src',
+            'components',
+            'renderProbe',
+            'web.tsx'
+        );
+        const renderDocument = await vscode.workspace.openTextDocument(
+            vscode.Uri.file(renderPath)
+        );
+        await vscode.window.showTextDocument(renderDocument, { preview: false });
+        const renderCompletions = await waitForCompletion(
+            renderDocument,
+            'data.',
+            'count'
+        );
+        assert.ok(
+            renderCompletions.some((label) => label.startsWith('label')),
+            `Expected render data label completion: ${renderCompletions.join(', ')}`
+        );
+        assert.ok(
+            renderCompletions.includes('summary'),
+            `Expected render data summary completion: ${renderCompletions.join(', ')}`
+        );
+        assert.ok(
+            renderCompletions.some((label) => label.startsWith('width')),
+            `Expected render data width completion: ${renderCompletions.join(', ')}`
+        );
+        const countOffset = renderDocument.getText().indexOf('data.count') + 6;
+        const countHovers = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            renderDocument.uri,
+            renderDocument.positionAt(countOffset)
+        );
+        assert.match(getHoverText(countHovers), /count: number/u);
+        const countDefinitions = await vscode.commands.executeCommand(
+            'vscode.executeDefinitionProvider',
+            renderDocument.uri,
+            renderDocument.positionAt(countOffset)
+        );
+        assert.ok(countDefinitions?.length > 0);
+        assert.ok(
+            countDefinitions[0].uri || countDefinitions[0].targetUri,
+            `Unexpected render definition result: ${JSON.stringify(countDefinitions)}`
+        );
+        const countDefinitionUri = countDefinitions[0].uri || countDefinitions[0].targetUri;
+        assert.equal(
+            path.normalize(countDefinitionUri.fsPath).toLowerCase(),
+            path.normalize(path.join(
+                workspacePath,
+                'src',
+                'components',
+                'renderProbe',
+                'index.ts'
+            )).toLowerCase()
+        );
+        const signatureCallOffset = renderDocument.getText().indexOf(
+            'methods.setCount(data.count)'
+        );
+        assert.ok(signatureCallOffset >= 0);
+        const signatureHelp = await vscodeApi.commands.executeCommand<vscodeApi.SignatureHelp>(
+            'vscode.executeSignatureHelpProvider',
+            renderDocument.uri,
+            renderDocument.positionAt(
+                signatureCallOffset + 'methods.setCount('.length
+            ),
+            '('
+        );
+        assert.ok(signatureHelp?.signatures.length);
+        assert.match(signatureHelp.signatures[0].label, /value: number/u);
+        const renderDiagnostics = await waitForTypeScriptDiagnostics(
+            renderDocument.uri,
+            (diagnostics) => diagnostics.some((diagnostic) => (
+                String(diagnostic.code) === '2339'
+                && renderDocument.getText(diagnostic.range) === 'missing'
+            )),
+            'render props TypeScript diagnostic'
+        );
+        assert.equal(
+            renderDiagnostics.some((diagnostic) => String(diagnostic.code) === '7006'),
+            false,
+            'Automatically typed render props must not retain implicit-any diagnostics.'
+        );
+        console.log('PASS render props are inferred from sibling OakComponent in the real Extension Host');
+    }
 
     if (existingDocument) {
         const document = await vscode.workspace.openTextDocument(

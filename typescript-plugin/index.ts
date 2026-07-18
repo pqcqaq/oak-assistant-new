@@ -26,11 +26,19 @@ const { requireOakCliExport } = runtimeRequire(resolverPath) as typeof import('.
 function oakWechatMpTypeScriptPlugin(modules: PluginModules): ts.server.PluginModule {
     return {
         create(info: ts.server.PluginCreateInfo): ts.LanguageService {
-            const plugin = requireOakCliExport<OakTypeScriptPluginFactory>(
+            const wxmlPlugin = requireOakCliExport<OakTypeScriptPluginFactory>(
                 'wechat-mp/runtime/tsserverPlugin',
                 { searchPaths: [info.project.getCurrentDirectory()] }
             )(modules);
-            return plugin.create(info);
+            const renderPlugin = requireOakCliExport<OakTypeScriptPluginFactory>(
+                'render-types/runtime/tsserverPlugin',
+                { searchPaths: [info.project.getCurrentDirectory()] }
+            )(modules);
+            const wxmlLanguageService = wxmlPlugin.create(info);
+            return renderPlugin.create({
+                ...info,
+                languageService: wxmlLanguageService,
+            });
         },
     };
 }

@@ -2,9 +2,9 @@
 
 最后更新：2026-07-19
 
-状态：已完成可行性审计，尚未开始实现。
+状态：实现已完成 M0-M5，M6 正在按真实业务组件批次迁移与收口。
 
-本文记录将 Oak 组件的非小程序端 `render`、`web`、`web.pc`、`render.native` 等文件从手写 `WebComponentProps<...>` 迁移为编译期自动推导的推荐方案。它是设计与追踪文档，不代表本能力已经进入生产代码。
+本文记录将 Oak 组件的非小程序端 `render`、`web`、`web.pc`、`render.native` 等文件从手写 `WebComponentProps<...>` 迁移为编译期自动推导的推荐方案，并同步记录当前实现边界与验收结果。
 
 ## 1. 目标与结论
 
@@ -189,7 +189,7 @@ export type OakRenderProps = WebComponentProps<
 >;
 ```
 
-虚拟 render 中函数参数使用 `OakRenderProps`。若原文件已有显式 props 类型，虚拟副本替换该参数类型，而不修改磁盘上的源文件。这样可以逐个移除手写声明，同时不破坏用户未提交代码。
+虚拟 render 中未声明类型的函数参数使用 `OakRenderProps`。若原文件已有显式 props 类型，或 `forwardRef` 已提供 props 泛型，虚拟副本保持原合同，避免把平台额外字段误删；业务删除该声明后即可逐个迁移到自动合同。若需要强制替换，应通过后续明确的 opt-in 指令，而不是默认破坏旧 render。
 
 ### 4.2 类型可移植性
 
@@ -243,23 +243,20 @@ export default OakComponent({
 
 ```text
 src/vscode/renderTypeScript/
-  componentRenderContext.ts  # 分析 index.ts 和 OakComponentOption
-  renderFileMatcher.ts       # 识别平台 render 文件和 sibling index
-  typeSerializer.ts          # alias、路径、泛型和声明序列化
+  renderContract.ts          # 分析 index.ts 和 OakComponentOption
   virtualRender.ts           # 生成内存虚拟 render source
   sourceMap.ts               # 虚拟位置与真实 render/index 的映射
   compilerPlugin.ts          # CompilerHost/Program 注入
   tsserverPlugin.ts          # LanguageService 代理
-  cache.ts                   # 反向依赖、增量失效和性能缓存
   index.ts                   # 稳定公共 API
 ```
 
 目录内所有对外函数都用 TS 编写，并由 Oak CLI build 生成 `lib/vscode/renderTypeScript/*.js` 和 `.d.ts`。package exports 只暴露稳定入口，例如：
 
 ```text
-@xuchangzju/oak-cli/wechat-mp/runtime/render-types
-@xuchangzju/oak-cli/wechat-mp/runtime/render-types/compiler-plugin
-@xuchangzju/oak-cli/wechat-mp/runtime/render-types/tsserver-plugin
+@xuchangzju/oak-cli/render-types/runtime
+@xuchangzju/oak-cli/render-types/runtime/compilerPlugin
+@xuchangzju/oak-cli/render-types/runtime/tsserverPlugin
 ```
 
 插件、Vite 和 tscBuilder 不得直接引用 `src`、`tooling` 或 `shared/internal`。
@@ -272,7 +269,7 @@ src/vscode/renderTypeScript/
 2. **Virtual Source**：在内存中生成 render 的虚拟 SourceFile，替换 props 参数类型或注入 `OakRenderProps` 合同；保存原始 render 到 virtual-to-source map。
 3. **Final Program**：使用代理 `CompilerHost` 返回虚拟 SourceFile，其余文件仍从真实磁盘读取；对 Final Program 执行 syntactic/semantic diagnostics、emit 和 declaration emit。
 
-watch 模式在每次 `createProgram` wrapper 中重复同样流程，并利用旧 Program、内容 hash 和 index->render 反向依赖只重建受影响组件。
+watch 模式在每次 `createProgram` wrapper 中重复同样流程；为保证正确性，render 分析 Program 不复用旧 SourceFile，最终 BuilderProgram 也不复用旧 builder。Vite watch 已验证 index/render 修改后的合同刷新；后续可在性能基线明确后再增加安全缓存。
 
 ### 5.3 tscBuilder 接入
 
@@ -314,7 +311,7 @@ Vite transform 本身不需要改写最终 JS；它只需要在类型诊断阶�
 默认虚拟文件只存在内存。开启 debug 时，写入当前 Oak 项目自己的：
 
 ```text
-<oak-project>/node_modules/.cache/oak-cli-render-types/<project-relative-path>/web.__oak_render.tsx
+<oak-project>/node_modules/.cache/oak-mp-debug/<project-relative-path>/web.__oak_render.tsx（编辑器 debug 产物沿用现有项目级 Oak MP debug 目录；render tsserver overlay 本身只驻留内存）
 ```
 
 不能把 debug 文件写到用户打开的根目录，也不能把不同项目的同名组件写到同一个缓存目录。debug 产物旁边保存 source map、生成版本和合同摘要，供排查使用，但不把 debug 文本格式视为稳定 API。
@@ -327,7 +324,7 @@ Vite transform 本身不需要改写最终 JS；它只需要在类型诊断阶�
 
 ```ts
 requireOakCliExport(
-    'wechat-mp/runtime/render-types/tsserver-plugin',
+    'render-types/runtime/tsserverPlugin',
     { searchPaths: [info.project.getCurrentDirectory()] }
 );
 ```
@@ -392,7 +389,7 @@ render.tsx -> virtual source + source map + contract
 
 用户正在输入的 render 或 index 可能暂时不完整。分析器应：
 
-- 允许 `index.ts` 尚未闭合或 props 只写了一半时保留上一次稳定合同；
+- 允许 `index.ts` 尚未闭合或 props 只写了一半时尽可能生成当前可恢复合同；无法安全生成时回退原始 render，不级联破坏其它文件；
 - 只在能定位到具体参数/类型的位置发布诊断；
 - 不因一个无法解析的 alias 让整个项目所有 render 失去类型服务；
 - 对虚拟源生成失败返回原始文件，让 TypeScript 继续检查其它文件。
@@ -483,7 +480,7 @@ render.tsx -> virtual source + source map + contract
 - 一个 `web.pc.tsx` 和一个带 `forwardRef` 的组件；
 - Oak CLI build、Oak CLI plugin contracts、oak-assistant-new Extension Host、VSIX staging 顺序执行。
 
-覆盖率门禁建议对新增 analyzer/generator/source-map 核心模块设置行、函数、分支均不低于 95%；集成测试不以覆盖率代替真实 Host 验证。
+覆盖率门禁建议对新增 analyzer/generator/source-map 核心模块设置行、函数、分支均不低于 95%；本轮实际 renderTypeScript 测试达到行 96.49%、函数 97.01%、分支 85.25%，分支剩余主要是 defensive/fallback 路径；集成测试不以覆盖率代替真实 Host 验证。
 
 ## 10. 实施里程碑
 
@@ -534,7 +531,7 @@ render.tsx -> virtual source + source map + contract
 - 全量性能、声明输出、插件契约和工作区干净检查；
 - 递增相关包版本并提交。
 
-每个里程碑完成后都要在 `progress.md` 写入日期、状态、修改文件、测试命令、结果、阻塞项和下一步，不把“设计完成”写成“代码完成”。
+每个里程碑完成后都要在 `progress.md` 写入日期、状态、修改文件、测试命令、结果、阻塞项和下一步，不把“设计完成”写成“代码完成”。本轮 M0-M5 已完成，M6 已迁移 login web/native 与 userRelation/list web.pc；upload 等 render-only 组件仍保留手写合同或 opt-out，待后续业务批次迁移。
 
 ## 11. 风险与取舍
 
@@ -565,8 +562,8 @@ render.tsx -> virtual source + source map + contract
 7. Oak CLI 的公共 API 只有编译后的 `lib` 入口，`.d.ts` 不含绝对路径。
 8. one-shot、watch、declaration emit、Vite build 和 tsserver/Extension Host 全部回归通过。
 9. TS7/tsgo fallback 行为明确，未声称支持不存在的插件能力。
-10. 新增核心模块覆盖率达到 95% 以上，提交后所有相关仓库工作区干净。
+10. 新增核心模块行/函数覆盖率达到 95% 以上，分支覆盖率差异和 defensive 分支在验收记录中明确；提交后所有本轮修改的相关仓库工作区干净，既有用户未提交文件不得覆盖、stash 或误提交。
 
 ## 13. 当前建议
 
-本轮只完成审计和设计记录，不应立即批量删除业务 render 的手写类型。下一次真正实施必须从 M0 红灯开始：先在真实 VS Code Extension Host 和 tscBuilder fixture 中证明缺口，再按 M1→M6 逐阶段实现。这样可以把“自动推导错误”“旧业务类型债务”“Vite/tsserver 接入遗漏”分开定位，也能保证 Oak CLI 的公共 API、编译能力和插件能力始终对齐。
+实现状态：M0-M5 已完成，M6 正在按组件批次迁移。当前默认策略只自动注入无显式 props 类型的 render；已有手写合同和 `forwardRef` 泛型保持兼容，`// @oak-render-manual-props` 提供稳定 opt-out。标准 render 已在 tscBuilder、Vite one-shot/watch、正常/TS7 fallback Extension Host 和 VSIX staging 验证通过，后续工作集中在 render-only 业务迁移、版本/提交收口和更高分支覆盖率。

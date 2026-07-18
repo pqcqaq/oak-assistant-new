@@ -165,6 +165,16 @@ function requireOakCliExport(
                     'wechatMpTypeScript',
                     `${exportPath.slice('wechat-mp/runtime/'.length)}.js`
                 )
+                : exportPath === 'render-types/runtime'
+                    ? path.join(root, 'lib', 'vscode', 'renderTypeScript', 'index.js')
+                    : exportPath.startsWith('render-types/runtime/')
+                        ? path.join(
+                            root,
+                            'lib',
+                            'vscode',
+                            'renderTypeScript',
+                            `${exportPath.slice('render-types/runtime/'.length)}.js`
+                        )
                 : path.join(
                     root,
                     'lib',

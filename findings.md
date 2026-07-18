@@ -112,3 +112,21 @@
 - 不遗漏 declaration emit、watch、Vite one-shot/watch 或 TS7 fallback。
 
 完整方案、测试矩阵和验收标准见 `docs/render-props-type-inference-design.md`。
+
+## 2026-07-19 Render Props 实现启动发现
+
+- 当前 Oak CLI tsserver plugin 只注册 `_oak:wechatMpTemplate` 自定义协议并原样返回 `info.languageService`；真实 TSX 文件的标准 diagnostics/completion/hover/definition 没有代理层。
+- 现有 `createOakTemplateTypeScriptDiagnostics` 已实现自定义 CompilerHost，但只把 WXML 生成的虚拟文件加入 Program；它不能直接复用来替换真实 render 文件，需新增独立 render virtual overlay。
+- `oak-frontend-base` 的 `MakeOakComponent` 返回值只暴露 `ReactComponentProps<ED,T,IsList,TProperty>`，无法从 `typeof import('./index').default` 反推出 `TData/FormedData/TMethod`；必须由 Oak CLI checker 读取 sibling `OakComponentOption` 的 contextual type arguments。
+- 可避免复制 index.ts 运行代码的方案是生成同目录 companion virtual module（例如 `index.__oak_render_types.ts`）：复制 index 的 type/import support statements，再导出 `OakRenderProps`；render virtual source 只追加一个尾部 alias 并在 props 参数处做 AST/offset 注入。
+- 现有 `WebComponentProps` 没有 `FormedData` 和 wrapper `ComponentProps`，生成合同需要把 `TData & FormedData & ComponentProps<ED,T,TProperty>` 作为自定义 data 合同，再交给 `WebComponentProps` 合并 Oak runtime data；methods 需要组合 `TMethod`、必要的 `EMethod` 和 WebComponent runtime methods。
+- OGB 首次接入 tscBuilder overlay 时，直接替换所有已有 props 注解造成约 430 个旧错误，证明平台 render 合同包含 index.ts 无法推导的额外字段。兼容策略已收紧为只注入未声明 props 的 render；已有手写参数类型和 `forwardRef` 泛型保持原行为，迁移时删除注解后再获得自动合同。
+
+## 2026-07-19 Render Props 实现验证与修复
+
+- `methods` section 不能只使用 `OakComponentOption` 的 `TMethod` 泛型：匿名 methods 会被 `Record<string, Function>` 宽化，`{} as Methods` 又会在通用表达式解包后丢失别名。合同生成现在优先对 methods initializer 本身求 checker type，保留显式断言和方法签名。
+- render data 合同同时组合 `__OakRenderProperties` 与 `ComponentProps`。前者保留 index.ts 默认 property 的必填/精确类型，后者补充 `oakPath`、`width`、`oakId` 等运行时字段；这修复了自动推导后 `redirectUri` 等默认属性被错误视为 possibly undefined 的问题。
+- Vite/tscBuilder watch 的 virtual host 必须设置 `SourceFile.version`，每轮创建独立 host，清掉 watch host 自带 `resolveModuleNames/resolveModuleNameLiterals` 缓存；否则 companion `index.__oak_render_*_types.ts` 会报 TS2307 或复用上一轮 render 内容。
+- tsserver language service 使用 Proxy 绑定原服务方法，覆盖 syntactic/semantic/suggestion diagnostics、completion、quick info、signature help 和 definition；contract 诊断现在映射回真实 index.ts，completion replacementSpan 在 offset 0 时不会错误回退。
+- 真实 OGB 迁移中，`user/login` web/native 与 `userRelation/list/web.pc.tsx` 删除手写 props 后首次红灯暴露真实旧债；通过 `renderProps.native.data.oakFullpath`、`size: number | undefined`、可选回调保护和 relation/id narrowing 后 frontend build 通过。
+- renderTypeScript 11 个 contract/host 测试覆盖标准平台、解构参数、memo/forwardRef/manual opt-out、renderProps fallback、malformed input、declaration emit、source map、watch host 和 canonical path；行覆盖 96.49%、函数 97.01%、分支 85.25%。

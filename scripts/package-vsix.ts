@@ -127,6 +127,11 @@ function stageOakCliRuntime(): OakCliPackageManifest {
         path.join(packageRoot, 'lib', 'vscode', 'wechatMpShared'),
         { recursive: true }
     );
+    fs.cpSync(
+        path.join(oakCliRoot, 'lib', 'vscode', 'renderTypeScript'),
+        path.join(packageRoot, 'lib', 'vscode', 'renderTypeScript'),
+        { recursive: true }
+    );
     fs.writeFileSync(
         path.join(packageRoot, 'package.json'),
         `${JSON.stringify({
@@ -137,6 +142,8 @@ function stageOakCliRuntime(): OakCliPackageManifest {
                 './package.json': './package.json',
                 './wechat-mp/runtime': './lib/vscode/wechatMpTypeScript/index.js',
                 './wechat-mp/runtime/*': './lib/vscode/wechatMpTypeScript/*.js',
+                './render-types/runtime': './lib/vscode/renderTypeScript/index.js',
+                './render-types/runtime/*': './lib/vscode/renderTypeScript/*.js',
                 './wechat-mp/shared/native-components': './lib/vscode/wechatMpShared/native-components.js',
                 './wechat-mp/shared/less-classes': './lib/vscode/wechatMpShared/less-classes.js',
                 './wechat-mp/shared/template-checks': './lib/vscode/wechatMpShared/template-checks.js',

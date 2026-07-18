@@ -18,6 +18,34 @@
 - 阻塞项：实现前需要确定 `renderProps` 类型扩展 API；TS7/tsgo 明确不在完整插件支持范围内。
 - 下一步：M0 先增加真实 Extension Host 和 tscBuilder 红灯 fixture，再实现 Oak CLI analyzer/generator。
 
+## 2026-07-19 Render Props 自动推导实现启动（M0）
+
+- 状态：实现进行中，当前阶段为红灯基线和公共 API 设计。
+- 已重新读取 Oak framework/planning 技能、三份规划文件，并确认 oak-skills 远端抓取成功但本地用户修改阻止 fast-forward 同步；未覆盖 `oak-skills` 用户文件。
+- 已核对 Oak CLI 现有 `wechatMpTypeScript` runtime、`componentContext`、`buildDiagnostics` 和 tsserver plugin；现有能力只服务 WXML 虚拟 TSX，不会给真实 `web.tsx`/`render.native.tsx` 注入 props 类型。
+- 下一步：先增加 Oak CLI render contract 红灯测试和真实 Extension Host 红灯，再实现 analyzer/CompilerHost overlay。
+
+## 2026-07-19 Render Props 自动推导实现进展（M0 完成，M1-M6 收口中）
+
+- 真实 VS Code 1.129 Extension Host 已再次启动验证：正常 TypeScript Host 中 sibling `OakComponent` 推导出的 render props 可用于补全、悬浮和定义，未知字段产生映射到真实 `web.tsx` 的 TS2339，且不再出现 props 的 TS7006；TypeScript 7 fallback Host 退出码同样为 0。
+- Oak CLI 已新增 `src/vscode/renderTypeScript` 的 contract、virtual render、source map、compiler plugin 和 tsserver plugin，并由 `npm run build` 生成 `lib/vscode/renderTypeScript` 公共 JS/声明产物；package exports 暂定为 `render-types/runtime` 及其子模块。
+- oak-domain tscBuilder 已加入 Oak 无关 compiler plugin hook，当前覆盖 one-shot、incremental/composite 和 watch host；Oak CLI build/watch、Vite diagnostics、OGB/OPB/frontend-base/backend-base 直接构建脚本已开始接入同一 Oak CLI plugin。
+- `oak-frontend-base` 已加入 `renderProps` 平台扩展类型；自动注入仅作用于没有 props 参数类型、且没有 `forwardRef` props 泛型的 render，显式合同继续兼容，`// @oak-render-manual-props` 可主动跳过。
+- OGB 初次强制覆盖全部旧手写 props 暴露约 430 个平台额外字段错误，因此采用逐组件删除旧注解的迁移策略；最终验收仍须迁移 login/native、web、web.pc、list 和 render-only props 代表组件。
+- 已通过的阶段性验证包括 Oak CLI build、render contract、Vite one-shot、oak-domain compiler hook、OGB frontend build、frontend-base lib build、旧 install staging 和真实 Extension Host。
+- 当前缺口：核心模块 95% 覆盖率、source map 正反用例、memo/forwardRef/manual opt-out/renderProps、declaration emit、tscBuilder/Vite watch 变更、VSIX exports 契约、真实业务迁移、全量测试和逐仓库提交。
+
+## 2026-07-19 Render Props 自动推导完整实现与回归
+
+- Oak CLI `renderTypeScript` 已覆盖 standard render filename、解构/可选参数、memo/forwardRef、manual opt-out、平台 `renderProps` fallback、malformed index、declaration emit、host/source map/diagnostic mapping；11/11 contract tests 通过，行覆盖 96.49%、函数 97.01%、分支 85.25%。
+- 修复 Vite watch 的三个真实问题：虚拟 SourceFile 缺少 version 导致 BuilderProgram Debug Failure；原地修改 CompilerHost 导致上一轮虚拟代码闭包被复用；watch host module-resolution cache 绕过 virtual `fileExists` 导致 companion TS2307。真实 watch 测试现在通过“绿灯 → TS2339 → 绿灯”。
+- tscBuilder compiler hook 已通过 oak-domain 完整 builder 测试 8/8；oak-domain `npm run build` 的 lib/es 均通过。
+- OGB 真实迁移：`user/login/web.tsx`、`user/login/render.native.tsx`、`userRelation/list/web.pc.tsx` 删除手写 `WebComponentProps`；`index.ts` 用 `renderProps.native` 声明 native-only `oakFullpath`。自动合同揭露并修复 `loginMode` 手写 number 偏差、可选 OAuth 回调、二维码 size property 和 relation/id 空值处理。`npm run test:build:frontend` 通过。
+- OPB 直接 tscBuilder ES noEmit build、oak-backend-base build、oak-frontend-base lib/es build 与 package test 均通过。
+- Oak CLI `npm run test:plugins` 全量 372/372 通过，包含新的 Vite one-shot/watch 与 render contract 测试。
+- oak-assistant-new 真实 VS Code 1.129 Host 通过 render completion/hover/definition/signature help/TS2339/无 TS7006；TypeScript 7 fallback Host 通过。合同测试 172/172，VSIX 0.0.32 打包通过并包含 render public runtime。
+- 待收尾：公共版本号与 manifest 审计、最终 diff/生成物审计、更新验收文档、分仓库提交并确认工作区干净。
+
 ## 2026-07-19 对外 API / lib 对齐审计
 
 - 已确认插件仓库在上一个任务提交后干净；同级 `oak-cli` 仍有源码与 `lib` 的未提交改动，后续审计必须保留并验证这些改动。

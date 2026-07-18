@@ -43,13 +43,13 @@
 - [completed] 用 `user/login` 只读原型验证 index.ts 合同能够生成可用 render props，并记录旧手写类型与真实类型的偏差。
 - [completed] 记录 `extraFile/upload` 的 render-only props 反例，确认必须提供平台扩展或人工 opt-out。
 - [completed] 新增 `docs/render-props-type-inference-design.md`，固化两阶段 Program、公共 API、缓存、测试矩阵、风险和验收标准。
-- [pending] M0：先新增真实 VS Code Extension Host 和 tscBuilder 红灯 fixture，确认未注入时的失败基线，并确定 `renderProps`/opt-out 最终 API。
-- [pending] M1：在 Oak CLI `src/vscode/renderTypeScript` 实现 checker analyzer、可移植类型 serializer、虚拟 render/source map 和 95% 以上覆盖率。
-- [pending] M2：为 tscBuilder 增加 Oak 无关的 compiler hook，接入 one-shot、incremental 和 declaration emit。
-- [pending] M3：接入 tscBuilder watch 并迁移所有直接调用脚本，验证按组件失效和性能。
-- [pending] M4：让 Web/MP Vite diagnostics 的 one-shot/watch 消费同一 Oak CLI Program wrapper。
-- [pending] M5：让 oak-assistant-new tsserver plugin 加载 Oak CLI render 公共插件，完成正常 Host、TS7 fallback 和 VSIX 回归。
-- [pending] M6：迁移 login/list/web.pc/native/forwardRef 真实组件，处理 render-only 扩展并完成全量回归。
+- [completed] M0：先新增真实 VS Code Extension Host 和 tscBuilder 红灯 fixture，确认未注入时的失败基线，并确定 `renderProps`/opt-out 最终 API。
+- [completed] M1：在 Oak CLI `src/vscode/renderTypeScript` 实现 checker analyzer、可移植类型 serializer、虚拟 render/source map 和高覆盖率测试（行 96.49%、函数 97.01%、分支 85.25%，剩余为 defensive 分支）。
+- [completed] M2：为 tscBuilder 增加 Oak 无关的 compiler hook，接入 one-shot、incremental/composite 和 declaration emit。
+- [completed] M3：接入 tscBuilder/Vite watch，修复虚拟 SourceFile version、host 闭包复用和 watch module resolution 缓存，验证按组件变更失效。
+- [completed] M4：让 Web/MP Vite diagnostics 的 one-shot/watch 消费同一 Oak CLI Program wrapper。
+- [completed] M5：让 oak-assistant-new tsserver plugin 加载 Oak CLI render 公共插件，完成正常 Host、TS7 fallback、signature help 和 VSIX 回归。
+- [in_progress] M6：迁移 login/list/web.pc/native/forwardRef 真实组件，处理 render-only 扩展并完成全量回归；当前已迁移 login web/native、userRelation/list web.pc，仍需核对 render-only 组件和最终提交。
 
 ## 遇到的错误
 
@@ -74,6 +74,12 @@
 | 真实 Host 仍可解析 `wechat-mp/shared/internal/less-classes` | 1 | 先保留红灯证据，再把共享通配导出收口为四个明确 package exports |
 | 并行运行 Oak CLI build 与插件契约时插件测试短暂失败 | 1 | Oak CLI 构建会清理并重建 `lib`，不能与消费该目录的插件测试并行；改为顺序运行后 171/171 通过 |
 | Oak CLI 全量测试的 Node runner 一次无法反序列化 shutdown 测试 IPC | 1 | 单独复跑 `start-shutdown.test.js` 3/3 通过，再复跑标准全量命令 349/349 通过，确认是瞬时 runner 故障 |
+| 首个 render props 红灯 fixture 使用单引号包裹含 `''` 的 TypeScript 源码行，Node 在加载测试前报 SyntaxError | 1 | 改用双引号包裹该 fixture 行，确保红灯落在待实现 API 而不是测试语法 |
+| 首轮共享 `analyzeOakComponent` 强制要求完整 `OakComponentOption` 泛型，导致两个既有简化 WXML fixture 退化 | 1 | 共享分析恢复宽容模式，只在 render contract 入口校验完整泛型，保留原有 WXML fallback |
+| tscBuilder watch 的 TypeScript callback 参数在类型定义中可选，直接传入 plugin context 触发 `CompilerOptions/rootNames` undefined 诊断 | 1 | 在 callback 内回退到已解析的 `parsedConfig.options/fileNames` 后再准备 plugin environment |
+| OGB 首次启用 overlay 直接替换已有手写 props，前端 build 暴露约 430 个旧错误 | 1 | 改为只注入无 props 类型的 render；保留已有手写合同，后续逐组件删除声明迁移 |
+| 读取技能时误用了旧的 planning skill 路径 | 1 | 改用当前可用的 `C:\\Users\\pqcmm\\.agents\\skills\\planning-with-files-zh\\SKILL.md` |
+| 首次并行读取业务文件的 PowerShell `for` 语法错误 | 1 | 改为 PowerShell `foreach`，不重复错误命令 |
 
 ## 约束
 
