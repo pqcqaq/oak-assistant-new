@@ -1,7 +1,7 @@
 # Oak WeChat MP XML 进度记录
 
 最后更新：2026-07-18
-当前扩展版本：`0.0.24`
+当前扩展版本：`0.0.26`
 当前仓库提交：`caebc20 feat: initialize Oak WeChat MP XML extension`
 
 ## 当前结论
@@ -11,9 +11,9 @@
 当前验证结果：
 
 - `npm install`：通过。
-- `npm run test:contracts`：159/159 通过，包含 ES Module 源码风格、生产 `any` 门禁、工作区 peer dependency、公开导出解析和已安装 VSIX tsserver plugin 布局测试。
+- `npm run test:contracts`：162/162 通过，包含 config 无 metadata 组件发现、ES Module 源码风格、生产 `any` 门禁、工作区 peer dependency、公开导出解析和已安装 VSIX tsserver plugin 布局测试。
 - `npm run test:vscode`：正常 TypeScript Extension Host 通过，TypeScript 7 fallback Extension Host 通过。
-- `npm run package:vsix`：通过，生成约 5.97 MB 的 VSIX；包内只包含 `dist` 编译产物和已编译的 tsserver plugin，不包含 `oak-cli-lib`、TypeScript 源码或完整 Oak CLI。
+- `npm run package:vsix`：通过，生成约 6.04 MB 的 VSIX；包内只包含 `dist` 编译产物和已编译的 tsserver plugin，不包含 `oak-cli-lib`、TypeScript 源码或完整 Oak CLI。
 - 使用 VSIX 安装目录作为 `OAK_MP_XML_EXTENSION_PATH`，并让测试 workspace 通过 `node_modules/@xuchangzju/oak-cli` 解析：再次通过完整 Extension Host 测试。
 - `npm run build`：通过，先清理 `dist`，再由生产 `tsconfig.json`（`strict: true`、`noImplicitAny: true`）和独立的 `tsconfig.test.json` 生成扩展、测试和工具的 JavaScript；生产源码 0 个隐式或显式 `any`，源码目录已无维护中的 `.js` 文件。
 - `npm ls --omit=dev`：退出码为 0；独立插件 checkout 中显示预期的 `UNMET OPTIONAL DEPENDENCY @xuchangzju/oak-cli`，真实 Extension Host 测试由 workspace dependency 提供该 peer。

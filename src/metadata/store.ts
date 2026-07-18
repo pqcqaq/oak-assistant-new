@@ -19,6 +19,10 @@ import {
     getConfiguredMetadataPaths,
     getWorkspaceFolder,
 } from '../support/workspace';
+import {
+    findSiblingComponentConfigPath,
+    loadConfiguredComponents,
+} from './component-config';
 import type * as vscodeTypes from 'vscode';
 import type {
     ComponentMetadata,
@@ -296,6 +300,17 @@ function normalizeMetadataComponents(
     return byTagName;
 }
 
+function mergeComponentMaps(
+    primary: Map<string, ComponentMetadata>,
+    fallback: Map<string, ComponentMetadata>
+): Map<string, ComponentMetadata> {
+    const merged = new Map(fallback);
+    primary.forEach((component, tagName) => {
+        merged.set(tagName, component);
+    });
+    return merged;
+}
+
 class MetadataStore {
     readonly vscode: VscodeApi;
     readonly context: vscodeTypes.ExtensionContext;
@@ -308,6 +323,11 @@ class MetadataStore {
     readonly byFile = new Map<string, Map<string, ComponentMetadata>>();
     readonly fileMetadataPaths = new Map<string, string>();
     readonly metadataDocuments = new Map<string, NormalizedMetadataDocument>();
+    readonly configuredComponentsByFile = new Map<string, {
+        configFilePath: string;
+        mtimeMs?: number;
+        components: Map<string, ComponentMetadata>;
+    }>();
     watchers: vscodeTypes.FileSystemWatcher[] = [];
     readonly analysisByFile = new Map<string, {
         version?: number;
@@ -346,6 +366,7 @@ class MetadataStore {
         this.byFile.clear();
         this.fileMetadataPaths.clear();
         this.metadataDocuments.clear();
+        this.configuredComponentsByFile.clear();
         this.invalidateAnalysis();
 
         (this.vscode.workspace.workspaceFolders || []).forEach((folder) => {
@@ -435,16 +456,60 @@ class MetadataStore {
         document: VscodeTextDocumentLike
     ): Map<string, ComponentMetadata> {
         const folder = getWorkspaceFolder(this.vscode, document);
+        const configuredComponents = this.getConfiguredComponentsByTag(
+            document,
+            folder
+        );
         const documentMetadata = this.getNearestDocumentMetadata(document, folder);
         if (documentMetadata) {
-            return documentMetadata;
+            return mergeComponentMaps(documentMetadata, configuredComponents);
         }
 
         if (!folder) {
-            return new Map();
+            return configuredComponents;
         }
 
-        return this.byWorkspace.get(folder.uri.toString()) || new Map();
+        return mergeComponentMaps(
+            this.byWorkspace.get(folder.uri.toString()) || new Map(),
+            configuredComponents
+        );
+    }
+
+    getConfiguredComponentsByTag(
+        document: VscodeTextDocumentLike,
+        folder: vscodeTypes.WorkspaceFolder | undefined
+    ): Map<string, ComponentMetadata> {
+        if (!document?.uri?.fsPath) {
+            return new Map();
+        }
+        const configFilePath = findSiblingComponentConfigPath(
+            document.uri.fsPath,
+            this.fileSystem
+        );
+        if (!configFilePath) {
+            return new Map();
+        }
+        const cacheKey = normalizePath(document.uri.fsPath);
+        const mtimeMs = this.fileSystem.statSync?.(configFilePath)?.mtimeMs;
+        const cached = this.configuredComponentsByFile.get(cacheKey);
+        if (
+            cached?.configFilePath === configFilePath &&
+            cached.mtimeMs === mtimeMs
+        ) {
+            return cached.components;
+        }
+        const components = normalizeMetadataComponents(
+            loadConfiguredComponents(document.uri.fsPath, {
+                fileSystem: this.fileSystem,
+                workspaceRootPath: folder?.uri?.fsPath,
+            })
+        );
+        this.configuredComponentsByFile.set(cacheKey, {
+            components,
+            configFilePath,
+            mtimeMs,
+        });
+        return components;
     }
 
     getNearestDocumentMetadata(

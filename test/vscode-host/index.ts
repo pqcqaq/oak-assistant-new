@@ -185,11 +185,20 @@ async function run() {
                 `<${project[0]}`,
                 `${project}-card`
             );
+            assert.ok(labels.includes(`${project}-child`));
             assert.equal(
                 labels.includes(`${other}-card`),
                 false,
                 `Metadata from ${other} must not leak into the ${project} project.`
             );
+            const childTagOffset = document.getText().indexOf(`${project}-child`) + 2;
+            const childTagHovers = await vscode.commands.executeCommand(
+                'vscode.executeHoverProvider',
+                document.uri,
+                document.positionAt(childTagOffset)
+            );
+            const childHoverText = getHoverText(childTagHovers);
+            assert.match(childHoverText, /OakComponent|title: string/u);
         }
         console.log('PASS nested Oak projects keep metadata scoped inside one workspace');
     }
@@ -324,6 +333,31 @@ async function run() {
             `bindings=${analysis.wxmlAnalysis.bindings.length}`,
             `semanticTokens=${analysis.semanticTokens.length}`,
         ].join(' '));
+        if (
+            existingDocument.replace(/\\/gu, '/').includes('/oak-general-business/') &&
+            document.getText().includes('<oak-icon')
+        ) {
+            await vscode.window.showTextDocument(document, { preview: false });
+            const tagOffset = document.getText().indexOf('<oak-icon') + 2;
+            const tagHovers = await vscode.commands.executeCommand(
+                'vscode.executeHoverProvider',
+                document.uri,
+                document.positionAt(tagOffset)
+            );
+            const hoverText = getHoverText(tagHovers);
+            assert.match(hoverText, /name: string/u);
+            assert.match(hoverText, /size/u);
+            console.log('PASS oak-general-business config components use TypeScript hover without metadata');
+            const buttonOffset = document.getText().indexOf('<l-button');
+            const sizeOffset = document.getText().indexOf('size', buttonOffset) + 2;
+            const propHovers = await vscode.commands.executeCommand(
+                'vscode.executeHoverProvider',
+                document.uri,
+                document.positionAt(sizeOffset)
+            );
+            assert.match(getHoverText(propHovers), /size\?: string/u);
+            console.log('PASS oak-general-business native config component props use source fallback');
+        }
         if (document.getText().includes('room.imageUrl')) {
             await vscode.window.showTextDocument(document, { preview: false });
             const completions = await getCompletionLabelsAt(document, 'room.');

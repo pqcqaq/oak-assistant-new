@@ -225,7 +225,47 @@ function createTestWorkspace(options: any = {}) {
             fs.mkdirSync(projectPagePath, { recursive: true });
             fs.writeFileSync(
                 projectTemplatePath,
-                `<${projectName}-card />\n`,
+                `<${projectName}-card /><${projectName}-child />\n`,
+                'utf8'
+            );
+            fs.writeFileSync(
+                path.join(projectPagePath, 'index.config.ts'),
+                [
+                    'export default CreateComponentConfig({',
+                    '    mp: {',
+                    '        usingComponents: {',
+                    `            '${projectName}-child': '../../components/child/index',`,
+                    '        },',
+                    '    },',
+                    '});',
+                ].join('\n'),
+                'utf8'
+            );
+            fs.writeFileSync(
+                path.join(projectPagePath, 'index.ts'),
+                [
+                    "import { OakComponent } from 'oak-frontend-base';",
+                    'export default OakComponent({',
+                    '    data: {},',
+                    '});',
+                ].join('\n'),
+                'utf8'
+            );
+            fs.mkdirSync(
+                path.join(projectRoot, 'src', 'components', 'child'),
+                { recursive: true }
+            );
+            fs.writeFileSync(
+                path.join(projectRoot, 'src', 'components', 'child', 'index.ts'),
+                [
+                    "import { OakComponent } from 'oak-frontend-base';",
+                    'export default OakComponent({',
+                    '    data: {},',
+                    '    properties: {',
+                    "        title: '',",
+                    '    },',
+                    '});',
+                ].join('\n'),
                 'utf8'
             );
             fs.mkdirSync(path.dirname(projectMetadataPath), { recursive: true });
@@ -238,12 +278,7 @@ function createTestWorkspace(options: any = {}) {
                         componentKind: 'native',
                         props: [],
                     }],
-                    templates: [{
-                        templatePath: projectTemplatePath,
-                        scriptPath: path.join(projectPagePath, 'index.ts'),
-                        complete: true,
-                        usingComponents: [`${projectName}-card`],
-                    }],
+                    templates: [],
                 }, null, 2),
                 'utf8'
             );
