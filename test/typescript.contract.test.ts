@@ -121,12 +121,12 @@ test('virtual TSX includes typed Oak runtime data and methods', () => {
         '  {{oakPagination.currentPage}}',
         '</view>',
     ].join('\n'));
-    assert.equal(virtual.contextTypeName, 'ExampleTemplateContext');
-    assert.equal(virtual.sourceContextTypeName, 'ExampleTemplateSourceContext');
-    assert.match(virtual.code, /type ExampleTemplateRuntimeContext = \{/u);
+    assert.equal(virtual.contextTypeName, 'OakTemplateContext');
+    assert.equal(virtual.sourceContextTypeName, 'OakTemplateSourceContext');
+    assert.match(virtual.code, /type OakTemplateRuntimeContext = \{/u);
     assert.match(
         virtual.code,
-        /type ExampleTemplateContext = ExampleTemplateSourceContext & ExampleTemplateRuntimeContext;/u
+        /type OakTemplateContext = OakTemplateSourceContext & OakTemplateRuntimeContext;/u
     );
     assert.doesNotMatch(virtual.code, /__OakContext|__OakPluginContext/u);
     assert.match(virtual.code, /oakLoading: boolean;/u);
@@ -170,7 +170,7 @@ test('virtual TSX emits used Oak and native component prop surfaces only', () =>
     assert.match(virtual.code, /accountId=\{ctx\.accountId\}/u);
     assert.match(
         virtual.code,
-        /autoStartPay=\{undefined as unknown as ExampleTemplateStaticValue<typeof ExampleTemplateComponent0, "autoStartPay", "true">\}/u
+        /autoStartPay=\{undefined as unknown as OakTemplateStaticValue<typeof OakTemplateComponent0, "autoStartPay", "true">\}/u
     );
     assert.doesNotMatch(virtual.code, /components\/unused/u);
 });
@@ -442,7 +442,7 @@ test('build diagnostics map imported component and context errors back to WXML',
                 byRangeText.get('missingValue').messageText,
                 '\n'
             ),
-            /FrontendOrderDetailTemplateContext/u
+            /OakTemplateContext/u
         );
         assert.ok(diagnostics.every((diagnostic) => (
             path.normalize(diagnostic.file.fileName) === path.normalize(templateFileName)

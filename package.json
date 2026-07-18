@@ -2,7 +2,7 @@
     "name": "oak-wechat-mp-xml",
     "displayName": "Oak WeChat MP XML",
     "description": "%extension.description%",
-    "version": "0.0.23",
+    "version": "0.0.24",
     "private": true,
     "publisher": "oak-team",
     "license": "GPL-3.0-or-later",

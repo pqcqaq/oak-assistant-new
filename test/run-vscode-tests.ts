@@ -205,6 +205,50 @@ function createTestWorkspace(options: any = {}) {
             'utf8'
         );
     }
+    if (options.multipleProjects) {
+        ['alpha', 'beta'].forEach((projectName) => {
+            const projectRoot = path.join(workspacePath, 'projects', projectName);
+            const projectPagePath = path.join(
+                projectRoot,
+                'src',
+                'pages',
+                'home'
+            );
+            const projectTemplatePath = path.join(projectPagePath, 'index.xml');
+            const projectMetadataPath = path.join(
+                projectRoot,
+                'node_modules',
+                '.cache',
+                'oak-cli-wechat-mp-props',
+                'wechat-mp-component-props.json'
+            );
+            fs.mkdirSync(projectPagePath, { recursive: true });
+            fs.writeFileSync(
+                projectTemplatePath,
+                `<${projectName}-card />\n`,
+                'utf8'
+            );
+            fs.mkdirSync(path.dirname(projectMetadataPath), { recursive: true });
+            fs.writeFileSync(
+                projectMetadataPath,
+                JSON.stringify({
+                    version: 2,
+                    components: [{
+                        tagName: `${projectName}-card`,
+                        componentKind: 'native',
+                        props: [],
+                    }],
+                    templates: [{
+                        templatePath: projectTemplatePath,
+                        scriptPath: path.join(projectPagePath, 'index.ts'),
+                        complete: true,
+                        usingComponents: [`${projectName}-card`],
+                    }],
+                }, null, 2),
+                'utf8'
+            );
+        });
+    }
     const frontendBasePath = path.join(
         workspacePath,
         'node_modules',
@@ -249,6 +293,7 @@ function createTestWorkspace(options: any = {}) {
 
 async function main() {
     const projectRoot = path.resolve(__dirname, '..', '..');
+    const bundledRuntime = process.env.OAK_MP_XML_TEST_BUNDLED_RUNTIME === '1';
     const oakCliRoot = path.resolve(
         process.env.OAK_CLI_ROOT || path.join(projectRoot, '..', 'oak-cli')
     );
@@ -289,16 +334,21 @@ async function main() {
     }
     const existingWorkspace = process.env.OAK_MP_XML_TEST_EXISTING_WORKSPACE;
     const workspaces = existingWorkspace
-        ? [{ path: existingWorkspace, typeScriptFallback: false }]
+        ? [{ path: existingWorkspace, typeScriptFallback: false, multipleProjects: false }]
         : [
             {
-                path: createTestWorkspace({ oakCliRoot }),
+                path: createTestWorkspace({
+                    oakCliRoot: bundledRuntime ? undefined : oakCliRoot,
+                    multipleProjects: true,
+                }),
                 typeScriptFallback: false,
+                multipleProjects: true,
             },
             {
                 path: createTestWorkspace({
-                    oakCliRoot,
+                    oakCliRoot: bundledRuntime ? undefined : oakCliRoot,
                     typeScriptFallback: true,
+                    multipleProjects: false,
                 }),
                 typeScriptFallback: true,
             },
@@ -311,10 +361,11 @@ async function main() {
                 extensionDevelopmentPath,
                 extensionTestsPath,
                 extensionTestsEnv: {
-                    ...(process.env.OAK_CLI_ROOT
+                    ...(process.env.OAK_CLI_ROOT && !bundledRuntime
                         ? { OAK_CLI_ROOT: process.env.OAK_CLI_ROOT }
                         : {}),
                     OAK_MP_XML_TEST_WORKSPACE: workspace.path,
+                    OAK_MP_XML_TEST_MULTI_PROJECT: workspace.multipleProjects ? '1' : '',
                     OAK_MP_XML_TEST_DOCUMENT: process.env.OAK_MP_XML_TEST_DOCUMENT,
                     OAK_MP_XML_TEST_TYPESCRIPT_FALLBACK:
                         workspace.typeScriptFallback ? '1' : '',

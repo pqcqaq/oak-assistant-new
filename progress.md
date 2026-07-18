@@ -1,7 +1,7 @@
 # Oak WeChat MP XML 进度记录
 
 最后更新：2026-07-18
-当前扩展版本：`0.0.23`
+当前扩展版本：`0.0.24`
 当前仓库提交：`caebc20 feat: initialize Oak WeChat MP XML extension`
 
 ## 当前结论

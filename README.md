@@ -2,7 +2,7 @@
 
 Oak WeChat MP XML 是面向 Oak 小程序项目的 VS Code 编辑器扩展。它为 `index.xml`、`index.wxml` 以及 Oak 页面/组件目录中的 WXML 模板提供语法高亮、诊断、补全、悬浮、跳转、格式化和 TypeScript 级别的模板智能提示。
 
-当前项目是从 `oak-cli/tooling/vscode/oak-wechat-mp-xml` 拆出的独立插件项目，当前扩展版本为 `0.0.23`。编辑器能力独立演进，但仍复用 Oak CLI 生成的 metadata、共享 WXML 分析器和虚拟 TSX runtime。
+当前项目是从 `oak-cli/tooling/vscode/oak-wechat-mp-xml` 拆出的独立插件项目，当前扩展版本为 `0.0.24`。编辑器能力独立演进，但仍复用 Oak CLI 生成的 metadata、共享 WXML 分析器和虚拟 TSX runtime。
 
 ## 能力边界
 
@@ -13,7 +13,7 @@ Oak WeChat MP XML 是面向 Oak 小程序项目的 VS Code 编辑器扩展。它
 | Oak CLI | 小程序编译期 WXML/XML 检查、原生组件属性数据、模板符号 metadata、虚拟 TSX、TypeScript build diagnostics、共享 LESS/WXML 分析器 | `oak-cli` 构建流程 |
 | Oak WeChat MP XML | VS Code 语言服务、编辑器诊断、补全、悬浮、跳转、格式化、语义着色、Rainbow Tags、tsserver plugin 接入 | VS Code Extension Host |
 
-本项目不复制 Oak CLI runtime，也不把完整 Oak CLI 打进 VSIX。扩展把 `@xuchangzju/oak-cli` 声明为 peer dependency，优先从当前 Oak 工作区的 `node_modules/@xuchangzju/oak-cli` 读取公开的 `wechat-mp/runtime` 与 `wechat-mp/shared/*` 导出。本地联调时可以直接使用同级 `../oak-cli`，非常规目录通过 `OAK_CLI_ROOT` 指定。
+扩展把 `@xuchangzju/oak-cli` 声明为 peer dependency，开发时优先从当前 Oak 项目的 `node_modules/@xuchangzju/oak-cli` 读取公开的 `wechat-mp/runtime` 与 `wechat-mp/shared/*` 导出；找不到项目依赖时，VSIX 自身会提供同名的精简公共 runtime 快照。快照只包含编辑器所需的虚拟 TSX、WXML/LESS 分析器和原生组件数据，不包含完整 CLI 命令行实现。本地联调时也可以使用同级 `../oak-cli`，非常规目录通过 `OAK_CLI_ROOT` 指定。
 
 ## 支持范围
 
@@ -147,7 +147,7 @@ npm run package:vsix
 Extension Host 测试默认使用 VS Code `1.129.0`。可以通过 `OAK_VSCODE_EXECUTABLE` 指定本机 Code.exe；如果已经安装了打包后的扩展，可以通过 `OAK_MP_XML_EXTENSION_PATH` 让测试直接加载安装目录：
 
 ```powershell
-$env:OAK_MP_XML_EXTENSION_PATH = "$env:USERPROFILE\.vscode\extensions\oak-team.oak-wechat-mp-xml-0.0.23"
+$env:OAK_MP_XML_EXTENSION_PATH = "$env:USERPROFILE\.vscode\extensions\oak-team.oak-wechat-mp-xml-0.0.24"
 $env:OAK_VSCODE_EXECUTABLE = 'D:\Develop\Projects\oak\oak-cli\.vscode-test\vscode-win32-x64-archive-1.129.0\Code.exe'
 npm run test:vscode
 ```
@@ -156,10 +156,10 @@ npm run test:vscode
 
 ```powershell
 npm run package:vsix
-code --install-extension .\oak-wechat-mp-xml-0.0.23.vsix --force
+code --install-extension .\oak-wechat-mp-xml-0.0.24.vsix --force
 ```
 
-VSIX 使用临时 staging 目录，只包含扩展运行文件、生产依赖、Oak CLI resolver、语法文件和语言包；完整 Oak CLI、测试、`.vscode-test`、`package-lock.json`、构建脚本和项目进度文档不会进入安装包。扩展运行时从当前 Oak 工作区的项目依赖读取语言 runtime。
+VSIX 使用临时 staging 目录，包含扩展运行文件、生产依赖、`@xuchangzju/oak-cli` 公共 WXML runtime 快照、语法文件和语言包；完整 Oak CLI、测试、`.vscode-test`、`package-lock.json`、构建脚本和项目进度文档不会进入安装包。这样在一个上级目录中打开多个 Oak 项目时，每个项目仍优先读取自己的 `node_modules`，没有本地依赖时则回退到 VSIX 快照。
 
 ## 故障排查
 
@@ -175,7 +175,7 @@ TypeScript 7/tsgo 当前不能加载 VS Code TypeScript server plugin。请在 T
 
 确认：
 
-1. 当前工作区已安装 `@xuchangzju/oak-cli`，并包含 `wechat-mp/runtime` 和 `wechat-mp/shared/*` 导出；本地源码联调可改用 `OAK_CLI_ROOT`。
+1. 当前 Oak 项目已安装 `@xuchangzju/oak-cli`，并包含 `wechat-mp/runtime` 和 `wechat-mp/shared/*` 导出；没有安装时 VSIX 应回退到内置 runtime，本地源码联调可改用 `OAK_CLI_ROOT`。
 2. 工作区存在 `node_modules/.cache/oak-cli-wechat-mp-props/wechat-mp-component-props.json`，或已配置 `metadataPath`。
 3. 当前组件出现在模板 metadata 的 `usingComponents` 中，或属于当前工作区可解析的 Oak 组件。
 4. OakComponent 类型能从同级 `index.ts` 和组件相对路径解析。

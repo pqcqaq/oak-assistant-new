@@ -10,6 +10,8 @@ import {
     requireOakCliExport,
     resolvePackageRoot,
 } from '../oak-cli-resolver';
+import { collectOakCliSearchPaths } from '../src/support/bootstrap';
+import type { VscodeApi } from '../src/types';
 
 const runtimeRequire = createRequire(__filename);
 
@@ -68,6 +70,39 @@ test('resolves Oak CLI language exports from the current workspace dependency', 
         configureOakCliSearchPaths([]);
         fs.rmSync(workspace, { recursive: true, force: true });
     }
+});
+
+test('collects nested project document directories for Oak CLI resolution', () => {
+    const vscode = {
+        window: {
+            activeTextEditor: {
+                document: {
+                    uri: {
+                        fsPath: 'D:/workspace/TripSlayer/src/pages/demo/index.xml',
+                        scheme: 'file',
+                    },
+                },
+            },
+        },
+        workspace: {
+            textDocuments: [{
+                uri: {
+                    fsPath: 'D:/workspace/TripSlayer/src/pages/demo/index.xml',
+                    scheme: 'file',
+                },
+            }],
+            workspaceFolders: [{
+                uri: {
+                    fsPath: 'D:/workspace',
+                },
+            }],
+        },
+    } as unknown as VscodeApi;
+
+    assert.deepEqual(collectOakCliSearchPaths(vscode), [
+        'D:/workspace',
+        'D:/workspace/TripSlayer/src/pages/demo',
+    ]);
 });
 
 test('loads the checked-out Oak CLI through its public language exports', () => {

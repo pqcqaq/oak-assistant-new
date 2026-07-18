@@ -13,6 +13,11 @@ type PackageManifest = {
     [key: string]: unknown;
 };
 
+type OakCliPackageManifest = {
+    name: string;
+    version: string;
+};
+
 const projectRoot = path.resolve(__dirname, '../..');
 const packageJson = JSON.parse(
     fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8')
@@ -73,10 +78,78 @@ function stageTypeScriptServerPlugin() {
     }
 }
 
+function resolveOakCliRoot(): string {
+    const candidates = [
+        process.env.OAK_CLI_ROOT,
+        path.resolve(projectRoot, '..', 'oak-cli'),
+    ].filter((candidate): candidate is string => Boolean(candidate));
+    try {
+        candidates.push(path.dirname(
+            runtimeRequire.resolve('@xuchangzju/oak-cli/package.json', {
+                paths: [projectRoot],
+            })
+        ));
+    } catch (_error) {
+        // The sibling checkout is the normal source for the local VSIX build.
+    }
+    const root = candidates.find((candidate) => (
+        fs.existsSync(path.join(candidate, 'package.json')) &&
+        fs.existsSync(path.join(candidate, 'lib', 'vscode', 'wechatMpTypeScript')) &&
+        fs.existsSync(path.join(candidate, 'tooling', 'shared', 'wechat-mp'))
+    ));
+    if (!root) {
+        throw new Error(
+            'Cannot package the Oak CLI WXML runtime. Set OAK_CLI_ROOT or place oak-cli beside oak-assistant-new.'
+        );
+    }
+    return root;
+}
+
+function stageOakCliRuntime(): OakCliPackageManifest {
+    const oakCliRoot = resolveOakCliRoot();
+    const oakCliManifest = JSON.parse(
+        fs.readFileSync(path.join(oakCliRoot, 'package.json'), 'utf8')
+    ) as OakCliPackageManifest;
+    const packageRoot = path.join(
+        stagingRoot,
+        'node_modules',
+        '@xuchangzju',
+        'oak-cli'
+    );
+    fs.mkdirSync(packageRoot, { recursive: true });
+    fs.cpSync(
+        path.join(oakCliRoot, 'lib', 'vscode', 'wechatMpTypeScript'),
+        path.join(packageRoot, 'lib', 'vscode', 'wechatMpTypeScript'),
+        { recursive: true }
+    );
+    fs.cpSync(
+        path.join(oakCliRoot, 'tooling', 'shared', 'wechat-mp'),
+        path.join(packageRoot, 'tooling', 'shared', 'wechat-mp'),
+        { recursive: true }
+    );
+    fs.writeFileSync(
+        path.join(packageRoot, 'package.json'),
+        `${JSON.stringify({
+            name: '@xuchangzju/oak-cli',
+            version: oakCliManifest.version,
+            private: true,
+            exports: {
+                './package.json': './package.json',
+                './wechat-mp/runtime': './lib/vscode/wechatMpTypeScript/index.js',
+                './wechat-mp/runtime/*': './lib/vscode/wechatMpTypeScript/*.js',
+                './wechat-mp/shared/*': './tooling/shared/wechat-mp/*.js',
+            },
+        }, null, 4)}\n`,
+        'utf8'
+    );
+    return oakCliManifest;
+}
+
 try {
     projectEntries.forEach((entry) => copyEntry(entry));
     copyEntry('node_modules', { dereference: true });
     stageTypeScriptServerPlugin();
+    const oakCliManifest = stageOakCliRuntime();
 
     const stagingManifest = {
         ...packageJson,
@@ -85,6 +158,8 @@ try {
             // The compiled local plugin is staged as an ordinary dependency so
             // VS Code can discover it without following a development symlink.
             'oak-wechat-mp-typescript-plugin': '0.0.1',
+            // Ship the public Oak CLI WXML runtime under its real package name.
+            '@xuchangzju/oak-cli': oakCliManifest.version,
         },
     };
     fs.writeFileSync(

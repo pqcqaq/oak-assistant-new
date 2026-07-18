@@ -162,6 +162,38 @@ async function run() {
         `PASS extension locale follows VS Code language (${vscode.env.language} -> ${expectedLocale})`
     );
 
+    if (process.env.OAK_MP_XML_TEST_MULTI_PROJECT === '1') {
+        const multiProjectCases = [
+            { project: 'alpha', other: 'beta' },
+            { project: 'beta', other: 'alpha' },
+        ];
+        for (const { project, other } of multiProjectCases) {
+            const document = await vscode.workspace.openTextDocument(
+                vscode.Uri.file(path.join(
+                    workspacePath,
+                    'projects',
+                    project,
+                    'src',
+                    'pages',
+                    'home',
+                    'index.xml'
+                ))
+            );
+            await vscode.window.showTextDocument(document, { preview: false });
+            const labels = await waitForCompletion(
+                document,
+                `<${project[0]}`,
+                `${project}-card`
+            );
+            assert.equal(
+                labels.includes(`${other}-card`),
+                false,
+                `Metadata from ${other} must not leak into the ${project} project.`
+            );
+        }
+        console.log('PASS nested Oak projects keep metadata scoped inside one workspace');
+    }
+
     if (process.env.OAK_MP_XML_TEST_TYPESCRIPT_FALLBACK === '1') {
         const compatibility = await extensionApi.detectTypeScriptCompatibility(vscode);
         assert.equal(compatibility.enabled, false);
@@ -190,7 +222,7 @@ async function run() {
         assert.match(hoverText, /OakComponent/u);
         assert.match(hoverText, /legacyOnly/u);
         assert.match(hoverText, /oakPath/u);
-        assert.doesNotMatch(hoverText, /DiagnosticsTemplateComponent/u);
+        assert.doesNotMatch(hoverText, /OakTemplateComponent/u);
         await new Promise((resolve) => setTimeout(resolve, 350));
         assert.equal(
             fs.existsSync(path.join(
@@ -545,7 +577,7 @@ async function run() {
         );
         assert.match(
             debugVirtualSource,
-            /type DiagnosticsTemplateSourceContext = \{/u,
+            /type OakTemplateSourceContext = \{/u,
             'Debug output must include the component context appended by tsserver.'
         );
         const debugSourceMap = JSON.parse(
@@ -741,7 +773,7 @@ async function run() {
         );
         const oakTagHoverText = getHoverText(oakTagHovers);
         assert.match(oakTagHoverText, /oakValue: string/u);
-        assert.match(oakTagHoverText, /DiagnosticsTemplateComponent/u);
+        assert.match(oakTagHoverText, /OakTemplateComponent/u);
         assert.doesNotMatch(oakTagHoverText, /No declared props|没有已声明的属性/u);
         const oakValueOffset = document.getText().indexOf('oakValue') + 2;
         const oakValueHovers = await vscode.commands.executeCommand(
@@ -783,7 +815,7 @@ async function run() {
         assert.match(nativeTagHoverText, /native-popup/u);
         assert.match(nativeTagHoverText, /WeChat Component/u);
         assert.match(nativeTagHoverText, /show/u);
-        assert.doesNotMatch(nativeTagHoverText, /DiagnosticsTemplateComponent/u);
+        assert.doesNotMatch(nativeTagHoverText, /OakTemplateComponent/u);
         console.log('PASS Oak tags use TypeScript hover while native tags retain metadata hover');
 
         const invalidOakPropSource = document.getText().replace(

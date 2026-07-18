@@ -938,6 +938,45 @@ test('finds nearest project metadata from a parent workspace', () => {
     }
 });
 
+test('keeps metadata resolution independent for multiple Oak projects in one workspace', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oak-mp-multi-project-'));
+    const projectPaths = ['TripSlayer', 'AnotherOakApp'].map((projectName) => {
+        const projectRoot = path.join(root, projectName);
+        const xmlPath = path.join(projectRoot, 'src', 'pages', 'home', 'index.xml');
+        const metadataPath = path.join(
+            projectRoot,
+            'node_modules',
+            '.cache',
+            'oak-cli-wechat-mp-props',
+            'wechat-mp-component-props.json'
+        );
+        fs.mkdirSync(path.dirname(xmlPath), { recursive: true });
+        fs.mkdirSync(path.dirname(metadataPath), { recursive: true });
+        fs.writeFileSync(metadataPath, JSON.stringify({
+            components: [{
+                tagName: projectName === 'TripSlayer' ? 'trip-card' : 'another-card',
+            }],
+        }), 'utf8');
+        return { metadataPath, xmlPath };
+    });
+
+    try {
+        projectPaths.forEach(({ metadataPath, xmlPath }) => {
+            assert.equal(
+                __test.findNearestDefaultMetadataPath(xmlPath, {
+                    uri: { fsPath: root },
+                }),
+                metadataPath
+            );
+        });
+    } finally {
+        fs.rmSync(root, {
+            force: true,
+            recursive: true,
+        });
+    }
+});
+
 test('provides builtin WXML directive completions on builtin tags', () => {
     const document = createDocument('<block wx:el');
     const position = new Position(0, '<block wx:el'.length);
