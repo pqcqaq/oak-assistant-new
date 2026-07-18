@@ -1,0 +1,335 @@
+'use strict';
+
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { runTests } = require('@vscode/test-electron');
+
+function createTestWorkspace(options = {}) {
+    const workspacePath = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'oak-mp-xml-vscode-test-')
+    );
+    const pagePath = path.join(
+        workspacePath,
+        'src',
+        'pages',
+        'diagnostics'
+    );
+    fs.mkdirSync(pagePath, { recursive: true });
+    const templatePath = path.join(pagePath, 'index.xml');
+    const scriptPath = path.join(pagePath, 'index.ts');
+    fs.writeFileSync(
+        templatePath,
+        [
+            '<view class="declaredClass importedClass missingClass" wx:if="{{index < missingLimit || oakLoading || oakExecuting}}" bindtap="onConfirm">{{t(\'title\')}} {{count <= maximum}} {{visible}} {{summary}}</view>',
+            '<button bindtap="refresh">refresh</button>',
+            '<oak-card oakValue="value" cardCount="3" enabled="true" />',
+            '<native-popup show="{{visible}}" />',
+            '<swiper circular="{{hotelGroups.length > 1}}" bindchange="onHotelChange" />',
+            '<image src="./assets/photo.png" mode="aspectFit" />',
+            '<view wx:for="{{hotelGroups}}" wx:for-item="item" wx:for-index="index" wx:key="id"><view wx:for="{{item.rooms}}" wx:for-item="room" wx:for-index="roomIndex" wx:key="id"><image wx:if="{{room.imageUrl}}" src="{{room.imageUrl}}" data-hotel-index="{{index}}" data-room-index="{{roomIndex}}" /></view></view>',
+            '<view wx:for="{{defaultRows}}" wx:key="id"><text>{{item.defaultName}} {{index + defaultOffset}}</text></view>',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(pagePath, 'index.less'),
+        '@import "./shared.less";\n.declaredClass { color: green; }\n',
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(pagePath, 'shared.less'),
+        '.importedClass { color: purple; }\n',
+        'utf8'
+    );
+    fs.mkdirSync(path.join(pagePath, 'assets'), { recursive: true });
+    fs.writeFileSync(
+        path.join(pagePath, 'assets', 'photo.png'),
+        'png',
+        'utf8'
+    );
+    const oakCardPath = path.join(
+        workspacePath,
+        'src',
+        'components',
+        'oakCard'
+    );
+    fs.mkdirSync(oakCardPath, { recursive: true });
+    fs.writeFileSync(
+        path.join(oakCardPath, 'index.ts'),
+        [
+            "import { OakComponent } from 'oak-frontend-base';",
+            'export default OakComponent({',
+            '    data: {},',
+            '    properties: {',
+            "        oakValue: '',",
+            '        cardCount: 0,',
+            '        enabled: false,',
+            '    },',
+            '});',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    const refreshedOakCardPath = path.join(
+        workspacePath,
+        'src',
+        'components',
+        'refreshedOakCard'
+    );
+    fs.mkdirSync(refreshedOakCardPath, { recursive: true });
+    fs.writeFileSync(
+        path.join(refreshedOakCardPath, 'index.ts'),
+        [
+            "import { OakComponent } from 'oak-frontend-base';",
+            'export default OakComponent({',
+            '    data: {},',
+            '    properties: {',
+            "        refreshedValue: '',",
+            '    },',
+            '});',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    fs.writeFileSync(
+        scriptPath,
+        [
+            'type Room = { id: string; imageUrl: string; name: string };',
+            'type Hotel = { id: string; rooms: Room[] };',
+            "import { OakComponent } from 'oak-frontend-base';",
+            'export default OakComponent({',
+            '    data: {',
+            '        index: 0,',
+            '        count: 0,',
+            '        maximum: 1,',
+            '        visible: true,',
+            '        hotelGroups: [] as Hotel[],',
+            '        defaultRows: [] as Array<{ defaultName: string }>,',
+            '        defaultOffset: 0,',
+            '    },',
+            '    formData() {',
+            "        return { summary: 'done' };",
+            '    },',
+            '    methods: {',
+            '        onConfirm() {},',
+            '        onHotelChange() {},',
+            '    },',
+            '});',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    const metadataPath = path.join(
+        workspacePath,
+        'node_modules',
+        '.cache',
+        'oak-cli-wechat-mp-props',
+        'wechat-mp-component-props.json'
+    );
+    fs.mkdirSync(path.dirname(metadataPath), { recursive: true });
+    fs.writeFileSync(
+        metadataPath,
+        JSON.stringify({
+            version: 2,
+            generatedAt: new Date().toISOString(),
+            components: [
+                {
+                    tagName: 'oak-card',
+                    componentKind: 'oak',
+                    sourcePath: path.join(workspacePath, 'src', 'components', 'oakCard', 'index.ts'),
+                    props: [{ name: 'legacyOnly', type: 'number' }],
+                },
+                {
+                    tagName: 'native-popup',
+                    componentKind: 'native',
+                    sourcePath: path.join(workspacePath, 'miniprogram_npm', 'native-popup', 'index.js'),
+                    props: [{ name: 'show', type: 'boolean' }],
+                },
+                {
+                    tagName: 'unrelated-component',
+                    componentKind: 'oak',
+                    sourcePath: path.join(workspacePath, 'src', 'components', 'unrelated', 'index.ts'),
+                    props: [],
+                },
+            ],
+            templates: [{
+                templatePath,
+                scriptPath,
+                scriptMtimeMs: fs.statSync(scriptPath).mtimeMs,
+                complete: true,
+                usingComponents: ['native-popup', 'oak-card'],
+                data: [
+                    { name: 'index', type: 'number' },
+                    { name: 'count', type: 'number' },
+                    { name: 'maximum', type: 'number' },
+                    { name: 'visible', type: 'boolean' },
+                    { name: 'hotelGroups', type: 'array' },
+                    { name: 'defaultRows', type: 'array' },
+                    { name: 'defaultOffset', type: 'number' },
+                ],
+                properties: [],
+                methods: [
+                    { name: 'onConfirm', type: 'function' },
+                    { name: 'onHotelChange', type: 'function' },
+                ],
+                formData: [{ name: 'summary', type: 'string' }],
+            }],
+        }, null, 2),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(workspacePath, 'tsconfig.json'),
+        JSON.stringify({
+            compilerOptions: {
+                allowJs: true,
+                jsx: 'preserve',
+                module: 'esnext',
+                moduleResolution: 'bundler',
+                skipLibCheck: true,
+                strict: true,
+                target: 'esnext',
+            },
+            include: ['src/**/*.ts', 'src/**/*.tsx'],
+        }, null, 2),
+        'utf8'
+    );
+    if (options.typeScriptFallback) {
+        const vscodePath = path.join(workspacePath, '.vscode');
+        fs.mkdirSync(vscodePath, { recursive: true });
+        fs.writeFileSync(
+            path.join(vscodePath, 'settings.json'),
+            JSON.stringify({
+                'oak.wechatMpXml.debug.enabled': true,
+                'js/ts.experimental.useTsgo': true,
+            }, null, 2),
+            'utf8'
+        );
+    }
+    const frontendBasePath = path.join(
+        workspacePath,
+        'node_modules',
+        'oak-frontend-base'
+    );
+    fs.mkdirSync(frontendBasePath, { recursive: true });
+    fs.writeFileSync(
+        path.join(frontendBasePath, 'package.json'),
+        JSON.stringify({
+            name: 'oak-frontend-base',
+            types: 'index.d.ts',
+            version: '0.0.0-test',
+        }, null, 2),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(frontendBasePath, 'index.d.ts'),
+        [
+            'export declare function OakComponent<',
+            '    D extends Record<string, unknown>,',
+            '    P extends Record<string, unknown> = {},',
+            '    M extends Record<string, unknown> = {},',
+            '    F = undefined,',
+            '>(options: { data: D; properties?: P; methods?: M; formData?: F }):',
+            '    (props: P & { oakPath?: string; oakId?: string }) => unknown;',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    return workspacePath;
+}
+
+async function main() {
+    const projectRoot = path.resolve(__dirname, '..');
+    const extensionDevelopmentPath = path.resolve(
+        process.env.OAK_MP_XML_EXTENSION_PATH || projectRoot
+    );
+    const extensionTestsPath = path.resolve(__dirname, 'vscode-host');
+    const testVersion = process.env.OAK_VSCODE_TEST_VERSION || 'stable';
+    const siblingVsCodeExecutable = process.platform === 'win32'
+        ? path.resolve(
+            projectRoot,
+            '..',
+            'oak-cli',
+            '.vscode-test',
+            `vscode-win32-x64-archive-${testVersion}`,
+            'Code.exe'
+        )
+        : undefined;
+    const vscodeExecutablePath = process.env.OAK_VSCODE_EXECUTABLE || (
+        siblingVsCodeExecutable && fs.existsSync(siblingVsCodeExecutable)
+            ? siblingVsCodeExecutable
+            : undefined
+    );
+    const pluginInstallPath = path.join(
+        extensionDevelopmentPath,
+        'node_modules',
+        'oak-wechat-mp-typescript-plugin'
+    );
+    let removePluginLink = false;
+    if (!fs.existsSync(pluginInstallPath)) {
+        fs.mkdirSync(path.dirname(pluginInstallPath), { recursive: true });
+        fs.symlinkSync(
+            path.join(extensionDevelopmentPath, 'typescript-plugin'),
+            pluginInstallPath,
+            'junction'
+        );
+        removePluginLink = true;
+    }
+    const existingWorkspace = process.env.OAK_MP_XML_TEST_EXISTING_WORKSPACE;
+    const workspaces = existingWorkspace
+        ? [{ path: existingWorkspace, typeScriptFallback: false }]
+        : [
+            { path: createTestWorkspace(), typeScriptFallback: false },
+            {
+                path: createTestWorkspace({ typeScriptFallback: true }),
+                typeScriptFallback: true,
+            },
+        ];
+
+    try {
+        for (const workspace of workspaces) {
+            const runOptions = {
+                version: testVersion,
+                extensionDevelopmentPath,
+                extensionTestsPath,
+                extensionTestsEnv: {
+                    OAK_MP_XML_TEST_WORKSPACE: workspace.path,
+                    OAK_MP_XML_TEST_DOCUMENT: process.env.OAK_MP_XML_TEST_DOCUMENT,
+                    OAK_MP_XML_TEST_TYPESCRIPT_FALLBACK:
+                        workspace.typeScriptFallback ? '1' : '',
+                },
+                launchArgs: [
+                    workspace.path,
+                    '--disable-extensions',
+                    '--skip-release-notes',
+                    '--skip-welcome',
+                ],
+            };
+            if (vscodeExecutablePath) {
+                runOptions.vscodeExecutablePath = vscodeExecutablePath;
+            }
+            await runTests(runOptions);
+        }
+    } finally {
+        if (removePluginLink) {
+            fs.rmSync(pluginInstallPath, {
+                force: true,
+                recursive: true,
+            });
+        }
+        if (!existingWorkspace) {
+            workspaces.forEach((workspace) => {
+                fs.rmSync(workspace.path, {
+                    force: true,
+                    recursive: true,
+                });
+            });
+        }
+    }
+}
+
+main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+});

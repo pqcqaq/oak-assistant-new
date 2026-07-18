@@ -1,0 +1,137 @@
+{
+    "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+    "name": "WXML",
+    "scopeName": "text.xml.wxml",
+    "patterns": [
+        {
+            "include": "#comment"
+        },
+        {
+            "include": "#mustache"
+        },
+        {
+            "include": "#tag"
+        }
+    ],
+    "repository": {
+        "comment": {
+            "name": "comment.block.xml.wxml",
+            "begin": "<!--",
+            "end": "-->"
+        },
+        "mustache": {
+            "name": "meta.embedded.expression.wxml",
+            "begin": "\\{\\{",
+            "beginCaptures": {
+                "0": {
+                    "name": "meta.brace.curly.wxml"
+                }
+            },
+            "end": "\\}\\}",
+            "endCaptures": {
+                "0": {
+                    "name": "meta.brace.curly.wxml"
+                }
+            },
+            "patterns": [
+                {
+                    "match": "\\b(true|false|null|undefined)\\b",
+                    "name": "constant.language.javascript.wxml"
+                },
+                {
+                    "match": "\\b([A-Za-z_$][\\w$]*)(?=\\s*\\()",
+                    "name": "entity.name.function.javascript.wxml"
+                },
+                {
+                    "match": "\\b([A-Za-z_$][\\w$]*)\\b",
+                    "name": "variable.other.javascript.wxml"
+                },
+                {
+                    "match": "\\.\\.\\.",
+                    "name": "keyword.operator.spread.javascript.wxml"
+                },
+                {
+                    "match": "[?:+\\-*/%!=<>|&]+",
+                    "name": "keyword.operator.javascript.wxml"
+                },
+                {
+                    "match": "\\b\\d+(?:\\.\\d+)?\\b",
+                    "name": "constant.numeric.javascript.wxml"
+                },
+                {
+                    "begin": "\"",
+                    "end": "\"",
+                    "name": "string.quoted.double.javascript.wxml"
+                },
+                {
+                    "begin": "'",
+                    "end": "'",
+                    "name": "string.quoted.single.javascript.wxml"
+                }
+            ]
+        },
+        "tag": {
+            "begin": "(</?)([A-Za-z_][\\w.-]*)",
+            "beginCaptures": {
+                "1": {
+                    "name": "punctuation.definition.tag.begin.xml.wxml"
+                },
+                "2": {
+                    "name": "entity.name.tag.xml.wxml"
+                }
+            },
+            "end": "(/?>)",
+            "endCaptures": {
+                "1": {
+                    "name": "punctuation.definition.tag.end.xml.wxml"
+                }
+            },
+            "name": "meta.tag.xml.wxml",
+            "patterns": [
+                {
+                    "include": "#mustache"
+                },
+                {
+                    "match": "\\b(wx:(?:if|elif|else|for|for-item|for-index|key))\\b",
+                    "name": "keyword.control.directive.wxml"
+                },
+                {
+                    "match": "\\b((?:capture-)?(?:bind|catch):[A-Za-z][\\w-]*|(?:bind|catch)[A-Za-z][\\w-]*|mut-bind:[A-Za-z][\\w-]*)\\b",
+                    "name": "entity.name.function.event.wxml"
+                },
+                {
+                    "match": "\\b(name|is|data|src|module)\\b",
+                    "name": "support.type.property-name.wxml"
+                },
+                {
+                    "match": "\\b([A-Za-z_:@.-][\\w:@.-]*)\\b",
+                    "name": "entity.other.attribute-name.xml.wxml"
+                },
+                {
+                    "match": "=",
+                    "name": "punctuation.separator.key-value.xml.wxml"
+                },
+                {
+                    "begin": "\"",
+                    "end": "\"",
+                    "name": "string.quoted.double.xml.wxml",
+                    "patterns": [
+                        {
+                            "include": "#mustache"
+                        }
+                    ]
+                },
+                {
+                    "begin": "'",
+                    "end": "'",
+                    "name": "string.quoted.single.xml.wxml",
+                    "patterns": [
+                        {
+                            "include": "#mustache"
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}

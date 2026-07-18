@@ -1,0 +1,344 @@
+'use strict';
+
+const { requireWechatMpShared } = require('./shared');
+const {
+    COMMON_ATTRIBUTES: WECHAT_COMMON_ATTRIBUTES,
+    COMPONENTS: WECHAT_NATIVE_COMPONENTS,
+} = requireWechatMpShared('native-components');
+const {
+    localizeExternalText,
+    t,
+} = require('../i18n');
+
+const DEFAULT_METADATA_PATH =
+    'node_modules/.cache/oak-cli-wechat-mp-props/wechat-mp-component-props.json';
+const OUTPUT_CHANNEL_NAME = 'Oak WeChat MP XML';
+const TEMPLATE_LANGUAGES = ['xml', 'html', 'wxml'];
+const TEMPLATE_FILE_PATTERNS = [
+    '**/src/pages/**/index.xml',
+    '**/src/pages/**/index.wxml',
+    '**/src/components/**/index.xml',
+    '**/src/components/**/index.wxml',
+    '**/src/**/*.wxml',
+];
+
+const OAK_RUNTIME_PROPS = [
+    { name: 'oakId', type: 'string', source: 'Oak runtime' },
+    { name: 'oakPath', type: 'string', source: 'Oak runtime' },
+    { name: 'oakFullpath', type: 'string', source: 'Oak runtime' },
+    { name: 'oakParent', type: 'string', source: 'Oak runtime' },
+    { name: 'oakParentEntity', type: 'string', source: 'Oak runtime' },
+    { name: 'oakFrom', type: 'string', source: 'Oak runtime' },
+    { name: 'oakActions', type: 'array', source: 'Oak runtime' },
+    { name: 'oakCascadeActions', type: 'object', source: 'Oak runtime' },
+    { name: 'oakFilters', type: 'array', source: 'Oak runtime' },
+    { name: 'oakZombie', type: 'boolean', source: 'Oak runtime' },
+    { name: 'oakStale', type: 'boolean', source: 'Oak runtime' },
+    {
+        name: 'oakAutoUnmount',
+        type: 'boolean',
+        source: 'Oak runtime',
+        deprecated: true,
+    },
+    {
+        name: 'oakDisablePulldownRefresh',
+        type: 'boolean',
+        source: 'Oak runtime',
+    },
+].map((prop) => ({
+    ...prop,
+    source: t('source.oakRuntime'),
+}));
+
+const OAK_TEMPLATE_GLOBALS = [
+    't',
+    'oakExecuting',
+    'oakFocused',
+    'oakModified',
+    'oakDirty',
+    'oakLoading',
+    'oakLoadingMore',
+    'oakPullDownRefreshLoading',
+    'oakEntity',
+    'oakLegalActions',
+    'oakLocales',
+    'oakLocalesVersion',
+    'oakLng',
+    'oakDefaultLng',
+    'oakPagination',
+    'width',
+];
+
+const OAK_TEMPLATE_METHODS = [
+    'loadMore',
+    'refresh',
+    'execute',
+    'navigateBack',
+    'navigateTo',
+    'redirectTo',
+    'switchTab',
+    'reRender',
+    'clean',
+];
+
+function appendDocumentationUrl(documentation, documentationUrl) {
+    return [
+        documentation,
+        documentationUrl
+            ? `[${t('common.wechatDocumentation')}](${documentationUrl})`
+            : '',
+    ].filter(Boolean).join('\n\n');
+}
+
+function createNativeAttribute(attribute, tagName) {
+    return {
+        name: attribute.name,
+        type: attribute.type,
+        detail: t('native.attributeDetail', { tag: tagName }),
+        documentation: appendDocumentationUrl(
+            localizeExternalText(
+                attribute.documentation,
+                'native.attributeDocumentation',
+                { attribute: attribute.name, tag: tagName }
+            ),
+            attribute.documentationUrl
+        ),
+        values: (attribute.values || []).map((value) => ({
+            ...value,
+            documentation: localizeExternalText(
+                value.documentation,
+                'native.valueDocumentation',
+                {
+                    attribute: attribute.name,
+                    value: value.name,
+                }
+            ),
+        })),
+        snippet: attribute.type === 'boolean'
+            ? `${attribute.name}="{{\${1:true}}}"`
+            : `${attribute.name}="\${1}"`,
+    };
+}
+
+const BUILTIN_TAGS = WECHAT_NATIVE_COMPONENTS.map((component) => ({
+    name: component.name,
+    detail: t('native.componentDetail'),
+    documentation: appendDocumentationUrl(
+        localizeExternalText(
+            component.documentation,
+            'native.componentDocumentation',
+            { tag: component.name }
+        ),
+        component.documentationUrl
+    ),
+    documentationUrl: component.documentationUrl,
+    attributes: component.attributes.map((attribute) => (
+        createNativeAttribute(attribute, component.name)
+    )),
+}));
+
+const WXML_COMMON_ATTRIBUTES = WECHAT_COMMON_ATTRIBUTES.map((attribute) => ({
+    ...createNativeAttribute(attribute, 'common'),
+    detail: t('source.wxmlBuiltin'),
+}));
+
+const WXML_DIRECTIVE_ATTRIBUTES = [
+    {
+        name: 'wx:if',
+        detail: t('directive.conditionalDetail'),
+        documentation: t('directive.ifDocumentation'),
+        snippet: 'wx:if="{{${1:condition}}}"',
+    },
+    {
+        name: 'wx:elif',
+        detail: t('directive.conditionalDetail'),
+        documentation: t('directive.elifDocumentation'),
+        snippet: 'wx:elif="{{${1:condition}}}"',
+    },
+    {
+        name: 'wx:else',
+        detail: t('directive.conditionalDetail'),
+        documentation: t('directive.elseDocumentation'),
+        snippet: 'wx:else',
+    },
+    {
+        name: 'hidden',
+        detail: t('directive.visibilityDetail'),
+        documentation: t('directive.hiddenDocumentation'),
+        snippet: 'hidden="{{${1:condition}}}"',
+    },
+    {
+        name: 'wx:for',
+        detail: t('directive.listDetail'),
+        documentation: t('directive.forDocumentation'),
+        snippet: 'wx:for="{{${1:list}}}"',
+    },
+    {
+        name: 'wx:for-item',
+        detail: t('directive.itemDetail'),
+        documentation: t('directive.itemDocumentation'),
+        snippet: 'wx:for-item="${1:item}"',
+    },
+    {
+        name: 'wx:for-index',
+        detail: t('directive.indexDetail'),
+        documentation: t('directive.indexDocumentation'),
+        snippet: 'wx:for-index="${1:index}"',
+    },
+    {
+        name: 'wx:key',
+        detail: t('directive.keyDetail'),
+        documentation: t('directive.keyDocumentation'),
+        snippet: 'wx:key="${1:id}"',
+    },
+];
+
+const TEMPLATE_AND_IMPORT_ATTRIBUTES = [
+    {
+        name: 'name',
+        detail: t('template.declarationDetail'),
+        documentation: t('template.declarationDocumentation'),
+        snippet: 'name="${1:templateName}"',
+        tags: ['template'],
+    },
+    {
+        name: 'is',
+        detail: t('template.usageDetail'),
+        documentation: t('template.usageDocumentation'),
+        snippet: 'is="${1:templateName}"',
+        tags: ['template'],
+    },
+    {
+        name: 'data',
+        detail: t('template.dataDetail'),
+        documentation: t('template.dataDocumentation'),
+        snippet: 'data="{{${1:...item}}}"',
+        tags: ['template'],
+    },
+    {
+        name: 'src',
+        detail: t('template.sourceDetail'),
+        documentation: t('template.sourceDocumentation'),
+        snippet: 'src="${1:path/to/file.wxml}"',
+        tags: ['import', 'include', 'wxs'],
+    },
+    {
+        name: 'module',
+        detail: t('template.moduleDetail'),
+        documentation: t('template.moduleDocumentation'),
+        snippet: 'module="${1:utils}"',
+        tags: ['wxs'],
+    },
+];
+
+const WXML_TOUCH_EVENTS = [
+    'touchstart',
+    'touchmove',
+    'touchcancel',
+    'touchend',
+];
+
+const WXML_BUBBLING_EVENTS = [
+    'touchstart',
+    'touchmove',
+    'touchcancel',
+    'touchend',
+    'tap',
+    'longpress',
+    'longtap',
+    'transitionend',
+    'animationstart',
+    'animationiteration',
+    'animationend',
+    'touchforcechange',
+    'input',
+    'change',
+    'confirm',
+    'blur',
+    'focus',
+    'scroll',
+    'scrolltoupper',
+    'scrolltolower',
+];
+
+const WXML_EVENT_PREFIXES = [
+    {
+        prefix: 'bind',
+        separator: '',
+        detail: t('event.bubbleDetail'),
+        documentation: t('event.bubbleDocumentation'),
+        events: WXML_BUBBLING_EVENTS,
+    },
+    {
+        prefix: 'bind',
+        separator: ':',
+        detail: t('event.bubbleDetail'),
+        documentation: t('event.bubbleColonDocumentation'),
+        events: WXML_BUBBLING_EVENTS,
+    },
+    {
+        prefix: 'catch',
+        separator: '',
+        detail: t('event.catchDetail'),
+        documentation: t('event.catchDocumentation'),
+        events: WXML_BUBBLING_EVENTS,
+    },
+    {
+        prefix: 'catch',
+        separator: ':',
+        detail: t('event.catchDetail'),
+        documentation: t('event.catchColonDocumentation'),
+        events: WXML_BUBBLING_EVENTS,
+    },
+    {
+        prefix: 'mut-bind',
+        separator: ':',
+        detail: t('event.mutDetail'),
+        documentation: t('event.mutDocumentation'),
+        events: WXML_BUBBLING_EVENTS,
+    },
+    {
+        prefix: 'capture-bind',
+        separator: ':',
+        detail: t('event.captureDetail'),
+        documentation: t('event.captureDocumentation'),
+        events: WXML_TOUCH_EVENTS,
+    },
+    {
+        prefix: 'capture-catch',
+        separator: ':',
+        detail: t('event.captureCatchDetail'),
+        documentation: t('event.captureCatchDocumentation'),
+        events: WXML_TOUCH_EVENTS,
+    },
+];
+
+const WXML_EVENT_BINDINGS = WXML_EVENT_PREFIXES.flatMap((definition) => (
+    definition.events.map((eventName) => ({
+        name: `${definition.prefix}${definition.separator}${eventName}`,
+        detail: `${definition.detail}: ${eventName}`,
+        documentation: definition.documentation,
+        snippet: `${definition.prefix}${definition.separator}${eventName}="\${1:handlerName}"`,
+    }))
+));
+
+const WXML_SEMANTIC_TOKEN_TYPES = ['keyword', 'function', 'type'];
+
+module.exports = {
+    BUILTIN_TAGS,
+    DEFAULT_METADATA_PATH,
+    OAK_RUNTIME_PROPS,
+    OAK_TEMPLATE_GLOBALS,
+    OAK_TEMPLATE_METHODS,
+    OUTPUT_CHANNEL_NAME,
+    TEMPLATE_AND_IMPORT_ATTRIBUTES,
+    TEMPLATE_FILE_PATTERNS,
+    TEMPLATE_LANGUAGES,
+    WXML_COMMON_ATTRIBUTES,
+    WXML_BUBBLING_EVENTS,
+    WXML_DIRECTIVE_ATTRIBUTES,
+    WXML_EVENT_BINDINGS,
+    WXML_EVENT_PREFIXES,
+    WXML_SEMANTIC_TOKEN_TYPES,
+    WXML_TOUCH_EVENTS,
+};

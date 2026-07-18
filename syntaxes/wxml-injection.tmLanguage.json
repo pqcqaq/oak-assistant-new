@@ -1,0 +1,72 @@
+{
+    "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+    "name": "WXML in XML",
+    "scopeName": "text.xml.wxml.injection",
+    "injectionSelector": "L:text.xml -comment.block.xml",
+    "patterns": [
+        {
+            "include": "#mustache"
+        },
+        {
+            "match": "\\b(wx:(?:if|elif|else|for|for-item|for-index|key))(?=\\s*(?:=|/?>))",
+            "name": "keyword.control.directive.wxml"
+        },
+        {
+            "match": "\\b((?:capture-)?(?:bind|catch):[A-Za-z][\\w-]*|(?:bind|catch)[A-Za-z][\\w-]*|mut-bind:[A-Za-z][\\w-]*)(?=\\s*=)",
+            "name": "entity.name.function.event.wxml"
+        }
+    ],
+    "repository": {
+        "mustache": {
+            "name": "meta.embedded.expression.wxml",
+            "begin": "\\{\\{",
+            "beginCaptures": {
+                "0": {
+                    "name": "meta.brace.curly.wxml"
+                }
+            },
+            "end": "\\}\\}",
+            "endCaptures": {
+                "0": {
+                    "name": "meta.brace.curly.wxml"
+                }
+            },
+            "patterns": [
+                {
+                    "match": "\\b(true|false|null|undefined)\\b",
+                    "name": "constant.language.javascript.wxml"
+                },
+                {
+                    "match": "\\b([A-Za-z_$][\\w$]*)(?=\\s*\\()",
+                    "name": "entity.name.function.javascript.wxml"
+                },
+                {
+                    "match": "\\b([A-Za-z_$][\\w$]*)\\b",
+                    "name": "variable.other.javascript.wxml"
+                },
+                {
+                    "match": "\\.\\.\\.",
+                    "name": "keyword.operator.spread.javascript.wxml"
+                },
+                {
+                    "match": "[?:+\\-*/%!=<>|&]+",
+                    "name": "keyword.operator.javascript.wxml"
+                },
+                {
+                    "match": "\\b\\d+(?:\\.\\d+)?\\b",
+                    "name": "constant.numeric.javascript.wxml"
+                },
+                {
+                    "begin": "\"",
+                    "end": "\"",
+                    "name": "string.quoted.double.javascript.wxml"
+                },
+                {
+                    "begin": "'",
+                    "end": "'",
+                    "name": "string.quoted.single.javascript.wxml"
+                }
+            ]
+        }
+    }
+}

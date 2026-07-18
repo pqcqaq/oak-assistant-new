@@ -1,0 +1,13 @@
+{
+    "extension.description": "Oak XML/WXML formatting, completion, navigation, diagnostics, and depth-aware rainbow tags.",
+    "command.reloadMetadata": "Oak WeChat MP XML: Reload Component Metadata",
+    "command.showStatus": "Oak WeChat MP XML: Show Metadata Status",
+    "command.showCurrentProps": "Oak WeChat MP XML: Show Current Component Props",
+    "command.pickCurrentProp": "Oak WeChat MP XML: Pick Current Component Prop",
+    "command.toggleComponentTagHover": "Oak WeChat MP XML: Toggle Component Tag Hover",
+    "configuration.metadataPath": "Workspace-relative path or paths to oak-cli generated mini-program component metadata.",
+    "configuration.hoverComponentTags": "Show declared props when hovering mini-program component tag names. Disable when it interferes with Ctrl+click navigation.",
+    "configuration.rainbowTags.enabled": "Color XML and WXML tag syntax by nesting depth with a muted theme-aware palette.",
+    "configuration.format.maxLineLength": "Maximum formatted XML/WXML line length before attributes are placed on separate lines.",
+    "configuration.debug.enabled": "Write generated virtual TSX and source maps under node_modules/.cache/oak-mp-debug while Oak template TypeScript checks run."
+}

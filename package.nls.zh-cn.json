@@ -1,0 +1,13 @@
+{
+    "extension.description": "为 Oak XML/WXML 提供格式化、补全、跳转、诊断和按嵌套层级显示的柔和标签色。",
+    "command.reloadMetadata": "Oak WeChat MP XML：重新加载组件元数据",
+    "command.showStatus": "Oak WeChat MP XML：显示元数据状态",
+    "command.showCurrentProps": "Oak WeChat MP XML：显示当前组件属性",
+    "command.pickCurrentProp": "Oak WeChat MP XML：选择当前组件属性",
+    "command.toggleComponentTagHover": "Oak WeChat MP XML：切换组件标签悬浮提示",
+    "configuration.metadataPath": "oak-cli 生成的小程序组件元数据路径，可填写一个或多个工作区相对路径。",
+    "configuration.hoverComponentTags": "悬浮在小程序组件标签名上时显示已声明的属性；如果影响 Ctrl+单击跳转，可以关闭此项。",
+    "configuration.rainbowTags.enabled": "使用适配主题的柔和配色，按嵌套层级显示 XML 和 WXML 标签语法。",
+    "configuration.format.maxLineLength": "XML/WXML 格式化后的最大行宽；超过后会将属性拆分到独立行。",
+    "configuration.debug.enabled": "Oak 模板 TypeScript 检查运行时，将生成的虚拟 TSX 和 source map 写入 node_modules/.cache/oak-mp-debug。"
+}

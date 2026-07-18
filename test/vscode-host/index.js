@@ -1,0 +1,1191 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vscode = require('vscode');
+
+const EXTENSION_ID = 'oak-team.oak-wechat-mp-xml';
+const DIAGNOSTIC_SOURCE = 'oak-wechat-mp-xml';
+const DIAGNOSTIC_TIMEOUT = 10000;
+
+function getOakDiagnostics(uri) {
+    return vscode.languages.getDiagnostics(uri)
+        .filter((diagnostic) => diagnostic.source === DIAGNOSTIC_SOURCE);
+}
+
+function formatDiagnostics(diagnostics) {
+    return diagnostics
+        .map((diagnostic) => `${diagnostic.severity}: ${diagnostic.message}`)
+        .join('\n');
+}
+
+async function waitForDiagnostics(uri, predicate, description) {
+    const startedAt = Date.now();
+    let diagnostics = getOakDiagnostics(uri);
+
+    while (!predicate(diagnostics)) {
+        if (Date.now() - startedAt >= DIAGNOSTIC_TIMEOUT) {
+            throw new Error([
+                `Timed out waiting for ${description}.`,
+                formatDiagnostics(diagnostics) || '(no Oak diagnostics)',
+            ].join('\n'));
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        diagnostics = getOakDiagnostics(uri);
+    }
+
+    return diagnostics;
+}
+
+async function waitForFile(filePath, description) {
+    const startedAt = Date.now();
+    while (!fs.existsSync(filePath)) {
+        if (Date.now() - startedAt >= DIAGNOSTIC_TIMEOUT) {
+            throw new Error(`Timed out waiting for ${description}: ${filePath}`);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+}
+
+function getCompletionLabels(result) {
+    return (result?.items || result || []).map((item) => (
+        typeof item.label === 'string' ? item.label : item.label?.label
+    ));
+}
+
+function getHoverText(hovers) {
+    return (hovers || []).flatMap((hover) => hover.contents || [])
+        .map((content) => typeof content === 'string' ? content : content.value || '')
+        .join('\n');
+}
+
+async function getCompletionLabelsAt(document, marker) {
+    const offset = document.getText().indexOf(marker);
+    assert.notEqual(offset, -1, `Completion marker ${marker} was not found.`);
+    const result = await vscode.commands.executeCommand(
+        'vscode.executeCompletionItemProvider',
+        document.uri,
+        document.positionAt(offset + marker.length)
+    );
+    return getCompletionLabels(result);
+}
+
+async function waitForCompletion(document, marker, expectedLabel) {
+    const startedAt = Date.now();
+    let labels = await getCompletionLabelsAt(document, marker);
+    while (!labels.includes(expectedLabel)) {
+        if (Date.now() - startedAt >= DIAGNOSTIC_TIMEOUT) {
+            throw new Error(
+                `Timed out waiting for completion ${expectedLabel}: ${labels.join(', ')}`
+            );
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        labels = await getCompletionLabelsAt(document, marker);
+    }
+    return labels;
+}
+
+async function getFormattedDocumentText(document, options = {}) {
+    const edits = await vscode.commands.executeCommand(
+        'vscode.executeFormatDocumentProvider',
+        document.uri,
+        {
+            insertSpaces: options.insertSpaces ?? true,
+            tabSize: options.tabSize ?? 4,
+        }
+    );
+    assert.ok(edits?.length, 'Expected Oak XML/WXML formatting edits.');
+    const edit = new vscode.WorkspaceEdit();
+    edit.set(document.uri, edits);
+    assert.equal(await vscode.workspace.applyEdit(edit), true);
+    return document.getText();
+}
+
+function assertAnalysisFailureDiagnostic(document, extensionApi) {
+    const diagnosticsCollection = vscode.languages.createDiagnosticCollection(
+        'oak-wechat-mp-xml-failure-probe'
+    );
+    try {
+        extensionApi.safeUpdateDiagnostics(
+            {
+                output: {
+                    appendLine() {},
+                },
+                getAnalysis() {
+                    throw new Error('host diagnostic failure probe');
+                },
+            },
+            diagnosticsCollection,
+            document
+        );
+        const diagnostics = diagnosticsCollection.get(document.uri);
+        assert.equal(diagnostics.length, 1);
+        assert.equal(diagnostics[0].severity, vscode.DiagnosticSeverity.Error);
+        assert.equal(diagnostics[0].code, 'oak-wxml-analysis-failed');
+        assert.equal(diagnostics[0].source, DIAGNOSTIC_SOURCE);
+        assert.match(diagnostics[0].message, /host diagnostic failure probe/u);
+    } finally {
+        diagnosticsCollection.dispose();
+    }
+}
+
+function replaceDocument(document, text) {
+    const edit = new vscode.WorkspaceEdit();
+    edit.replace(
+        document.uri,
+        new vscode.Range(
+            document.positionAt(0),
+            document.positionAt(document.getText().length)
+        ),
+        text
+    );
+    return vscode.workspace.applyEdit(edit);
+}
+
+async function run() {
+    const workspacePath = process.env.OAK_MP_XML_TEST_WORKSPACE;
+    assert.ok(workspacePath, 'OAK_MP_XML_TEST_WORKSPACE is required.');
+
+    const extension = vscode.extensions.getExtension(EXTENSION_ID);
+    assert.ok(extension, `${EXTENSION_ID} was not loaded in the Extension Host.`);
+    await extension.activate();
+    assert.equal(extension.isActive, true);
+    const extensionApi = require('../../extension').__test;
+    const expectedLocale = /^zh(?:[-_]|$)/iu.test(vscode.env.language)
+        ? 'zh_CN'
+        : 'en_US';
+    assert.equal(extensionApi.getLocale(), expectedLocale);
+    console.log(
+        `PASS extension locale follows VS Code language (${vscode.env.language} -> ${expectedLocale})`
+    );
+
+    if (process.env.OAK_MP_XML_TEST_TYPESCRIPT_FALLBACK === '1') {
+        const compatibility = await extensionApi.detectTypeScriptCompatibility(vscode);
+        assert.equal(compatibility.enabled, false);
+        assert.equal(compatibility.isTypeScript7, true);
+        const document = await vscode.workspace.openTextDocument(
+            vscode.Uri.file(path.join(
+                workspacePath,
+                'src',
+                'pages',
+                'diagnostics',
+                'index.xml'
+            ))
+        );
+        await vscode.window.showTextDocument(document, { preview: false });
+        const completions = await getCompletionLabelsAt(document, '<oak-card ');
+        assert.ok(completions.includes('legacyOnly'));
+        assert.ok(completions.includes('oakPath'));
+        assert.equal(completions.includes('oakValue'), false);
+        const tagOffset = document.getText().indexOf('<oak-card') + 2;
+        const hovers = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            document.uri,
+            document.positionAt(tagOffset)
+        );
+        const hoverText = getHoverText(hovers);
+        assert.match(hoverText, /OakComponent/u);
+        assert.match(hoverText, /legacyOnly/u);
+        assert.match(hoverText, /oakPath/u);
+        assert.doesNotMatch(hoverText, /DiagnosticsTemplateComponent/u);
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        assert.equal(
+            fs.existsSync(path.join(
+                workspacePath,
+                'node_modules',
+                '.cache',
+                'oak-mp-debug'
+            )),
+            false,
+            'TypeScript 7 fallback must not emit unchecked virtual artifacts.'
+        );
+        console.log('PASS TypeScript 7 keeps metadata completion and hover fallback');
+        console.log('PASS TypeScript 7 fallback skips virtual debug artifacts');
+        return;
+    }
+
+    const existingDocument = process.env.OAK_MP_XML_TEST_DOCUMENT;
+    const protocolScriptPath = existingDocument
+        ? path.join(path.dirname(existingDocument), 'index.ts')
+        : path.join(
+            workspacePath,
+            'src',
+            'pages',
+            'diagnostics',
+            'index.ts'
+        );
+    const protocolScript = await vscode.workspace.openTextDocument(
+        vscode.Uri.file(protocolScriptPath)
+    );
+    await vscode.commands.executeCommand(
+        'vscode.executeHoverProvider',
+        protocolScript.uri,
+        protocolScript.positionAt(0)
+    );
+    const directVirtualCode = [
+        'const room = {} as { imageUrl: string; name: string };',
+        'room.',
+        'export {};',
+    ].join('\n');
+    const directTsResponse = await vscode.commands.executeCommand(
+        'typescript.tsserverRequest',
+        '_oak:wechatMpTemplate',
+        {
+            kind: 'completion',
+            position: directVirtualCode.indexOf('room.') + 'room.'.length,
+            projectRootPath: workspacePath,
+            scriptFileName: protocolScriptPath,
+            virtualCode: directVirtualCode,
+            virtualFileName: path.join(
+                path.dirname(protocolScriptPath),
+                'protocol.__oak_wxml.tsx'
+            ),
+        },
+        { isAsync: true }
+    );
+    assert.ok(directTsResponse, 'Oak tsserver request should return a response.');
+    assert.ok(
+        directTsResponse.body?.entries?.some((entry) => entry.name === 'imageUrl'),
+        'Oak tsserver completion should include imageUrl.'
+    );
+    console.log('PASS Oak TypeScript server protocol handler is registered');
+
+    if (existingDocument) {
+        const document = await vscode.workspace.openTextDocument(
+            vscode.Uri.file(existingDocument)
+        );
+        assertAnalysisFailureDiagnostic(document, extensionApi);
+        const analysis = extensionApi.analyzeDocument(document);
+        assert.equal(
+            analysis.diagnostics.some((diagnostic) => (
+                diagnostic.message.includes('`t` is not declared')
+            )),
+            false,
+            'Compiler injected i18n `t(...)` must not be reported as undeclared.'
+        );
+        const diagnosticProbe = vscode.languages.createDiagnosticCollection(
+            'oak-wechat-mp-xml-probe'
+        );
+        try {
+            analysis.diagnostics.forEach((diagnostic, index) => {
+                try {
+                    diagnosticProbe.set(document.uri, [diagnostic]);
+                } catch (error) {
+                    throw new Error([
+                        `Diagnostic ${index} was rejected by VS Code.`,
+                        diagnostic.message,
+                        `range=${diagnostic.range.start.line}:${diagnostic.range.start.character}-${diagnostic.range.end.line}:${diagnostic.range.end.character}`,
+                        error instanceof Error ? error.stack : String(error),
+                    ].join('\n'));
+                }
+            });
+            diagnosticProbe.set(document.uri, analysis.diagnostics);
+        } finally {
+            diagnosticProbe.dispose();
+        }
+        console.log([
+            `ANALYZED ${existingDocument}`,
+            `diagnostics=${analysis.diagnostics.length}`,
+            `bindings=${analysis.wxmlAnalysis.bindings.length}`,
+            `semanticTokens=${analysis.semanticTokens.length}`,
+        ].join(' '));
+        if (document.getText().includes('room.imageUrl')) {
+            await vscode.window.showTextDocument(document, { preview: false });
+            const completions = await getCompletionLabelsAt(document, 'room.');
+            assert.ok(
+                completions.includes('imageUrl'),
+                `Expected imageUrl in real completions: ${completions.join(', ')}`
+            );
+            assert.ok(completions.includes('name'));
+            const roomOffset = document.getText().indexOf('room.imageUrl') + 6;
+            const hovers = await vscode.commands.executeCommand(
+                'vscode.executeHoverProvider',
+                document.uri,
+                document.positionAt(roomOffset)
+            );
+            assert.match(getHoverText(hovers), /imageUrl/u);
+            console.log('PASS real workspace nested wx:for TypeScript inference');
+        }
+        if (
+            document.getText().includes('oakLoading') &&
+            document.getText().includes('oakExecuting')
+        ) {
+            const typeDiagnostics = await waitForDiagnostics(
+                document.uri,
+                (diagnostics) => diagnostics.some((diagnostic) => (
+                    String(diagnostic.code).startsWith('TS')
+                )),
+                'real workspace TypeScript diagnostics'
+            );
+            const runtimeNames = new Set(['oakLoading', 'oakExecuting']);
+            assert.equal(
+                typeDiagnostics.some((diagnostic) => (
+                    runtimeNames.has(document.getText(diagnostic.range))
+                )),
+                false,
+                'Oak runtime fields must not produce TypeScript diagnostics.'
+            );
+            if (
+                document.getText().includes('myRefreshMp') &&
+                existingDocument.replace(/\\/gu, '/').includes(
+                    '/tripOption/recommendList/'
+                )
+            ) {
+                assert.ok(
+                    typeDiagnostics.some((diagnostic) => (
+                        diagnostic.code === 'TS2339' &&
+                        document.getText(diagnostic.range) === 'myRefreshMp'
+                    )),
+                    'An app-specific method missing from index.ts must remain diagnosable.'
+                );
+            }
+            console.log('PASS real workspace Oak runtime fields are typed without hiding app omissions');
+        }
+        if (document.getText().includes('<order-pay')) {
+            const orderPayCompletions = await getCompletionLabelsAt(
+                document,
+                '<order-pay\n'
+            );
+            assert.ok(orderPayCompletions.includes('accountId'));
+            assert.ok(orderPayCompletions.includes('accountAvailMax'));
+            assert.ok(orderPayCompletions.includes('accountTips'));
+            const autoStartPayOffset = document.getText().indexOf('autoStartPay') + 2;
+            const autoStartPayHovers = await vscode.commands.executeCommand(
+                'vscode.executeHoverProvider',
+                document.uri,
+                document.positionAt(autoStartPayOffset)
+            );
+            assert.match(getHoverText(autoStartPayHovers), /autoStartPay\??: boolean/u);
+            const autoStartPayDefinitions = await vscode.commands.executeCommand(
+                'vscode.executeDefinitionProvider',
+                document.uri,
+                document.positionAt(autoStartPayOffset)
+            );
+            assert.ok(autoStartPayDefinitions.length > 0);
+            assert.equal(
+                path.normalize(autoStartPayDefinitions[0].uri.fsPath).toLowerCase(),
+                path.normalize(path.join(
+                    workspacePath,
+                    'node_modules',
+                    'oak-pay-business',
+                    'src',
+                    'components',
+                    'order',
+                    'pay',
+                    'index.ts'
+                )).toLowerCase()
+            );
+            console.log('PASS real workspace Oak component props come from imported TypeScript');
+        }
+        if (document.getText().includes('<option-baseRoom-detail')) {
+            const tagOffset = document.getText().indexOf('<option-baseRoom-detail') + 2;
+            const tagHovers = await vscode.commands.executeCommand(
+                'vscode.executeHoverProvider',
+                document.uri,
+                document.positionAt(tagOffset)
+            );
+            const tagHoverText = getHoverText(tagHovers);
+            assert.match(tagHoverText, /TemplateComponent/u);
+            assert.doesNotMatch(
+                tagHoverText,
+                /No declared props|没有已声明的属性/u
+            );
+            console.log('PASS real workspace Oak component tag hover comes from TypeScript');
+        }
+        console.log('PASS analysis failures publish a visible fallback diagnostic');
+        return;
+    }
+
+    const documentUri = vscode.Uri.file(path.join(
+        workspacePath,
+        'src',
+        'pages',
+        'diagnostics',
+        'index.xml'
+    ));
+    const document = await vscode.workspace.openTextDocument(documentUri);
+    await vscode.window.showTextDocument(document, {
+        preview: false,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(vscode.window.activeTextEditor?.document.uri.fsPath, document.uri.fsPath);
+    console.log('PASS rainbow tags controller decorates a visible XML editor');
+    const originalSource = document.getText();
+    const tagCompletions = await getCompletionLabelsAt(document, '<');
+    assert.ok(tagCompletions.includes('view'));
+    assert.ok(tagCompletions.includes('swiper'));
+    assert.ok(tagCompletions.includes('oak-card'));
+    assert.ok(tagCompletions.includes('native-popup'));
+    assert.equal(tagCompletions.includes('unrelated-component'), false);
+    console.log('PASS tag completion combines native and current usingComponents tags');
+
+    const editor = vscode.window.activeTextEditor;
+    assert.equal(await replaceDocument(document, '<oa>'), true);
+    const tagCompletionResult = await vscode.commands.executeCommand(
+        'vscode.executeCompletionItemProvider',
+        document.uri,
+        document.positionAt('<oa'.length)
+    );
+    const oakCardTagCompletion = tagCompletionResult.items.find((item) => (
+        item.label === 'oak-card'
+    ));
+    assert.ok(oakCardTagCompletion);
+    assert.equal(oakCardTagCompletion.insertText.value, 'oak-card>$0</oak-card>');
+    assert.equal(
+        await editor.insertSnippet(
+            oakCardTagCompletion.insertText,
+            oakCardTagCompletion.range
+        ),
+        true
+    );
+    assert.equal(document.getText(), '<oak-card></oak-card>');
+    assert.equal(document.offsetAt(editor.selection.active), '<oak-card>'.length);
+    assert.equal(await replaceDocument(document, originalSource), true);
+    console.log('PASS accepting a tag completion inserts its closing tag and inner caret');
+
+    const semanticAnalysis = extensionApi.analyzeDocument(document);
+    const functionTokenTexts = semanticAnalysis.semanticTokens
+        .filter((token) => token.tokenType === 'function')
+        .map((token) => document.getText(token.range));
+    assert.ok(functionTokenTexts.includes('bindchange'));
+    assert.ok(functionTokenTexts.includes('onHotelChange'));
+    console.log('PASS event names and handler values use function semantic tokens');
+    const debugConfiguration = vscode.workspace.getConfiguration(
+        'oak.wechatMpXml',
+        document.uri
+    );
+    assert.equal(debugConfiguration.get('debug.enabled', false), false);
+    await debugConfiguration.update(
+        'debug.enabled',
+        true,
+        vscode.ConfigurationTarget.Workspace
+    );
+    assert.equal(
+        vscode.workspace.getConfiguration(
+            'oak.wechatMpXml',
+            document.uri
+        ).get('debug.enabled', false),
+        true
+    );
+    for (const extension of ['xml', 'wxml']) {
+        const formattedFilePath = path.join(
+            workspacePath,
+            'src',
+            'pages',
+            'diagnostics',
+            `format-probe.${extension}`
+        );
+        fs.writeFileSync(
+            formattedFilePath,
+            '<view><text>{{name}}</text><image src="./assets/photo.png" mode="aspectFit" /></view>',
+            'utf8'
+        );
+        const formattedFile = await vscode.workspace.openTextDocument(
+            vscode.Uri.file(formattedFilePath)
+        );
+        const formattedSource = await getFormattedDocumentText(formattedFile, {
+            insertSpaces: true,
+            tabSize: 2,
+        });
+        assert.equal(formattedSource.replace(/\r\n/gu, '\n'), [
+            '<view>',
+            '  <text>{{name}}</text>',
+            '  <image src="./assets/photo.png" mode="aspectFit" />',
+            '</view>',
+        ].join('\n'));
+        fs.rmSync(formattedFilePath, { force: true });
+    }
+    console.log('PASS XML and WXML document formatter is registered');
+    const lessDocument = await vscode.workspace.openTextDocument(
+        vscode.Uri.file(path.join(
+            workspacePath,
+            'src',
+            'pages',
+            'diagnostics',
+            'index.less'
+        ))
+    );
+    const originalLessSource = lessDocument.getText();
+
+    assertAnalysisFailureDiagnostic(document, extensionApi);
+    console.log('PASS analysis failures publish a visible fallback diagnostic');
+
+    try {
+        const comparisonDiagnostics = await waitForDiagnostics(
+            documentUri,
+            (diagnostics) => diagnostics.some((diagnostic) => (
+                diagnostic.message.includes('missingLimit')
+            )) && diagnostics.some((diagnostic) => (
+                diagnostic.code === 'oak-wxml-class-not-found'
+            )) && diagnostics.some((diagnostic) => (
+                diagnostic.code === 'oak-wxml-formdata-not-declared-in-data'
+            )),
+            'raw WXML comparison analysis'
+        );
+        const debugVirtualPath = path.join(
+            workspacePath,
+            'node_modules',
+            '.cache',
+            'oak-mp-debug',
+            'src',
+            'pages',
+            'diagnostics',
+            'index.__oak_xml.tsx'
+        );
+        const debugSourceMapPath = `${debugVirtualPath}.map`;
+        await waitForFile(debugVirtualPath, 'debug virtual TSX');
+        await waitForFile(debugSourceMapPath, 'debug source map');
+        const debugVirtualSource = fs.readFileSync(debugVirtualPath, 'utf8');
+        assert.match(
+            debugVirtualSource,
+            /Generated by oak-cli for WXML TypeScript analysis/u
+        );
+        assert.match(
+            debugVirtualSource,
+            /type DiagnosticsTemplateSourceContext = \{/u,
+            'Debug output must include the component context appended by tsserver.'
+        );
+        const debugSourceMap = JSON.parse(
+            fs.readFileSync(debugSourceMapPath, 'utf8')
+        );
+        assert.equal(debugSourceMap.version, 3);
+        assert.equal(debugSourceMap.x_oakTemplateFile, document.uri.fsPath);
+        assert.ok(debugSourceMap.x_oakMappings.length > 0);
+        console.log('PASS debug mode writes virtual TSX and source map artifacts');
+        const debugSourceMapBeforeDisable = fs.readFileSync(
+            debugSourceMapPath,
+            'utf8'
+        );
+        await vscode.workspace.getConfiguration(
+            'oak.wechatMpXml',
+            document.uri
+        ).update(
+            'debug.enabled',
+            false,
+            vscode.ConfigurationTarget.Workspace
+        );
+        assert.equal(
+            vscode.workspace.getConfiguration(
+                'oak.wechatMpXml',
+                document.uri
+            ).get('debug.enabled', true),
+            false
+        );
+        assert.equal(
+            comparisonDiagnostics.filter((diagnostic) => (
+                !String(diagnostic.code).startsWith('TS')
+            )).length,
+            3
+        );
+        assert.equal(
+            comparisonDiagnostics.some((diagnostic) => (
+                diagnostic.message.includes('visible') ||
+                diagnostic.message.includes('onConfirm')
+            )),
+            false,
+            'Fresh version 2 metadata must declare cached data and methods.'
+        );
+        const formDataDiagnostic = comparisonDiagnostics.find((diagnostic) => (
+            diagnostic.code === 'oak-wxml-formdata-not-declared-in-data'
+        ));
+        assert.equal(document.getText(formDataDiagnostic.range), 'summary');
+        assert.equal(
+            formDataDiagnostic.severity,
+            vscode.DiagnosticSeverity.Warning
+        );
+        const dataCompletions = await getCompletionLabelsAt(document, '{{visible');
+        assert.ok(dataCompletions.includes('visible'));
+        assert.ok(dataCompletions.includes('count'));
+        assert.ok(dataCompletions.includes('summary'));
+        const methodCompletions = await getCompletionLabelsAt(
+            document,
+            'bindtap="onConfirm'
+        );
+        assert.ok(methodCompletions.includes('onConfirm'));
+        console.log('PASS TypeScript context provides data, formData, and method completions');
+
+        const keyCompletions = await getCompletionLabelsAt(document, 'wx:key="');
+        assert.ok(keyCompletions.includes('id'));
+        assert.ok(keyCompletions.includes('rooms'));
+        const keyOffset = document.getText().indexOf('wx:key="id"') + 'wx:key="'.length;
+        const keyHovers = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            document.uri,
+            document.positionAt(keyOffset)
+        );
+        assert.match(getHoverText(keyHovers), /id: string/u);
+        console.log('PASS wx:key provides typed completion and hover');
+
+        const invalidKeySource = document.getText().replace(
+            'wx:key="id"',
+            'wx:key="missingHotelKey"'
+        );
+        await replaceDocument(document, invalidKeySource);
+        await waitForDiagnostics(
+            documentUri,
+            (diagnostics) => diagnostics.some((diagnostic) => (
+                diagnostic.code === 'TS2339' &&
+                document.getText(diagnostic.range) === 'missingHotelKey'
+            )),
+            'wx:key TypeScript diagnostic'
+        );
+        await replaceDocument(document, originalSource);
+        await waitForDiagnostics(
+            documentUri,
+            (diagnostics) => diagnostics.every((diagnostic) => (
+                document.getText(diagnostic.range) !== 'missingHotelKey'
+            )),
+            'wx:key diagnostic restoration'
+        );
+        console.log('PASS wx:key missing fields publish mapped TypeScript diagnostics');
+
+        const roomCompletions = await getCompletionLabelsAt(document, 'room.');
+        assert.ok(roomCompletions.includes('imageUrl'));
+        assert.ok(roomCompletions.includes('name'));
+        const roomHoverOffset = document.getText().indexOf('room.imageUrl') + 6;
+        const roomHovers = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            document.uri,
+            document.positionAt(roomHoverOffset)
+        );
+        assert.match(getHoverText(roomHovers), /imageUrl: string/u);
+        const roomDefinitions = await vscode.commands.executeCommand(
+            'vscode.executeDefinitionProvider',
+            document.uri,
+            document.positionAt(roomHoverOffset)
+        );
+        assert.ok(roomDefinitions.length > 0);
+        assert.equal(
+            path.normalize(roomDefinitions[0].uri.fsPath).toLowerCase(),
+            path.normalize(path.join(
+                workspacePath,
+                'src',
+                'pages',
+                'diagnostics',
+                'index.ts'
+            )).toLowerCase()
+        );
+        console.log('PASS virtual TSX provides nested wx:for completion, hover, and definition');
+
+        const invalidMemberSource = document.getText().replace(
+            'room.imageUrl',
+            'room.missingMember'
+        );
+        assert.equal(await replaceDocument(document, invalidMemberSource), true);
+        const typeDiagnostics = await waitForDiagnostics(
+            documentUri,
+            (diagnostics) => diagnostics.some((diagnostic) => (
+                diagnostic.code === 'TS2339' &&
+                document.getText(diagnostic.range) === 'missingMember'
+            )),
+            'TypeScript member diagnostic'
+        );
+        const missingMemberDiagnostic = typeDiagnostics.find((diagnostic) => (
+            diagnostic.code === 'TS2339' &&
+            document.getText(diagnostic.range) === 'missingMember'
+        ));
+        assert.equal(missingMemberDiagnostic.severity, vscode.DiagnosticSeverity.Error);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        assert.equal(
+            fs.readFileSync(debugSourceMapPath, 'utf8'),
+            debugSourceMapBeforeDisable,
+            'Disabling debug mode must stop writes for later document versions.'
+        );
+        console.log('PASS disabling debug mode stops artifact writes');
+        assert.equal(await replaceDocument(document, originalSource), true);
+        console.log('PASS TypeScript diagnostics map to exact WXML member ranges');
+
+        const invalidPropSource = document.getText().replace(
+            'show="{{visible}}"',
+            'show="{{count}}"'
+        );
+        assert.equal(await replaceDocument(document, invalidPropSource), true);
+        const propDiagnostics = await waitForDiagnostics(
+            documentUri,
+            (diagnostics) => diagnostics.some((diagnostic) => (
+                diagnostic.code === 'TS2322' &&
+                document.getText(diagnostic.range).includes('count')
+            )),
+            'native component prop TypeScript diagnostic'
+        );
+        const propDiagnostic = propDiagnostics.find((diagnostic) => (
+            diagnostic.code === 'TS2322'
+        ));
+        assert.equal(document.getText(propDiagnostic.range), 'count');
+        assert.equal(await replaceDocument(document, originalSource), true);
+        console.log('PASS virtual TSX checks component prop value types');
+
+        const oakCompletionProbeSource = document.getText().replace(
+            '<oak-card oakValue="value" cardCount="3" enabled="true" />',
+            '<oak-card />'
+        );
+        assert.equal(await replaceDocument(document, oakCompletionProbeSource), true);
+        const oakComponentCompletions = await getCompletionLabelsAt(
+            document,
+            '<oak-card '
+        );
+        assert.ok(oakComponentCompletions.includes('oakValue'));
+        assert.ok(oakComponentCompletions.includes('cardCount'));
+        assert.ok(oakComponentCompletions.includes('enabled'));
+        assert.ok(oakComponentCompletions.includes('oakPath'));
+        assert.equal(oakComponentCompletions.includes('legacyOnly'), false);
+        assert.equal(await replaceDocument(document, originalSource), true);
+        const oakTagOffset = document.getText().indexOf('<oak-card') + 2;
+        const oakTagHovers = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            document.uri,
+            document.positionAt(oakTagOffset)
+        );
+        const oakTagHoverText = getHoverText(oakTagHovers);
+        assert.match(oakTagHoverText, /oakValue: string/u);
+        assert.match(oakTagHoverText, /DiagnosticsTemplateComponent/u);
+        assert.doesNotMatch(oakTagHoverText, /No declared props|没有已声明的属性/u);
+        const oakValueOffset = document.getText().indexOf('oakValue') + 2;
+        const oakValueHovers = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            document.uri,
+            document.positionAt(oakValueOffset)
+        );
+        assert.match(getHoverText(oakValueHovers), /oakValue: string/u);
+        const oakValueDefinitions = await vscode.commands.executeCommand(
+            'vscode.executeDefinitionProvider',
+            document.uri,
+            document.positionAt(oakValueOffset)
+        );
+        assert.ok(oakValueDefinitions.length > 0);
+        assert.equal(
+            path.normalize(oakValueDefinitions[0].uri.fsPath).toLowerCase(),
+            path.normalize(path.join(
+                workspacePath,
+                'src',
+                'components',
+                'oakCard',
+                'index.ts'
+            )).toLowerCase()
+        );
+        const nativeComponentCompletions = await getCompletionLabelsAt(
+            document,
+            '<native-popup sho'
+        );
+        assert.ok(nativeComponentCompletions.includes('show'));
+        assert.equal(nativeComponentCompletions.includes('oakPath'), false);
+        assert.equal(nativeComponentCompletions.includes('oakId'), false);
+        const nativeTagOffset = document.getText().indexOf('<native-popup') + 2;
+        const nativeTagHovers = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            document.uri,
+            document.positionAt(nativeTagOffset)
+        );
+        const nativeTagHoverText = getHoverText(nativeTagHovers);
+        assert.match(nativeTagHoverText, /native-popup/u);
+        assert.match(nativeTagHoverText, /WeChat Component/u);
+        assert.match(nativeTagHoverText, /show/u);
+        assert.doesNotMatch(nativeTagHoverText, /DiagnosticsTemplateComponent/u);
+        console.log('PASS Oak tags use TypeScript hover while native tags retain metadata hover');
+
+        const invalidOakPropSource = document.getText().replace(
+            'oakValue="value"',
+            'oakValue="{{count}}"'
+        );
+        assert.equal(await replaceDocument(document, invalidOakPropSource), true);
+        const oakPropDiagnostics = await waitForDiagnostics(
+            documentUri,
+            (diagnostics) => diagnostics.some((diagnostic) => (
+                diagnostic.code === 'TS2322' &&
+                document.getText(diagnostic.range) === 'count'
+            )),
+            'Oak component imported prop TypeScript diagnostic'
+        );
+        assert.ok(oakPropDiagnostics.some((diagnostic) => (
+            diagnostic.code === 'TS2322' &&
+            document.getText(diagnostic.range) === 'count'
+        )));
+
+        const invalidStaticBooleanSource = originalSource.replace(
+            'enabled="true"',
+            'enabled="yes"'
+        );
+        assert.equal(
+            await replaceDocument(document, invalidStaticBooleanSource),
+            true
+        );
+        const booleanDiagnostics = await waitForDiagnostics(
+            documentUri,
+            (diagnostics) => diagnostics.some((diagnostic) => (
+                diagnostic.code === 'TS2322' &&
+                document.getText(diagnostic.range) === 'yes'
+            )),
+            'Oak component static boolean TypeScript diagnostic'
+        );
+        assert.ok(booleanDiagnostics.some((diagnostic) => (
+            diagnostic.code === 'TS2322' &&
+            document.getText(diagnostic.range) === 'yes'
+        )));
+
+        const invalidStaticNumberSource = originalSource.replace(
+            'cardCount="3"',
+            'cardCount="many"'
+        );
+        assert.equal(await replaceDocument(document, invalidStaticNumberSource), true);
+        const numberDiagnostics = await waitForDiagnostics(
+            documentUri,
+            (diagnostics) => diagnostics.some((diagnostic) => (
+                diagnostic.code === 'TS2322' &&
+                document.getText(diagnostic.range) === 'many'
+            )),
+            'Oak component static number TypeScript diagnostic'
+        );
+        assert.ok(numberDiagnostics.some((diagnostic) => (
+            diagnostic.code === 'TS2322' &&
+            document.getText(diagnostic.range) === 'many'
+        )));
+        assert.equal(await replaceDocument(document, originalSource), true);
+        await waitForDiagnostics(
+            documentUri,
+            (diagnostics) => !diagnostics.some((diagnostic) => (
+                diagnostic.code === 'TS2322' &&
+                ['count', 'yes', 'many'].includes(document.getText(diagnostic.range))
+            )),
+            'valid Oak component static prop values'
+        );
+        console.log('PASS imported Oak component types validate dynamic and static props');
+
+        const imageCompletions = await getCompletionLabelsAt(
+            document,
+            '<image src'
+        );
+        assert.ok(imageCompletions.includes('src'));
+        assert.ok(imageCompletions.includes('mode'));
+        assert.ok(imageCompletions.includes('bindload'));
+        const imageModeCompletions = await getCompletionLabelsAt(
+            document,
+            'mode="aspect'
+        );
+        assert.ok(imageModeCompletions.includes('aspectFit'));
+        assert.ok(imageModeCompletions.includes('aspectFill'));
+        const imageTagOffset = document.getText().indexOf('<image') + 2;
+        const imageHovers = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            document.uri,
+            document.positionAt(imageTagOffset)
+        );
+        assert.match(
+            getHoverText(imageHovers),
+            expectedLocale === 'zh_CN' ? /微信官方文档/u : /WeChat documentation/u
+        );
+        const imagePathOffset = document.getText().indexOf('./assets/photo.png') + 2;
+        const imageDefinitions = await vscode.commands.executeCommand(
+            'vscode.executeDefinitionProvider',
+            document.uri,
+            document.positionAt(imagePathOffset)
+        );
+        assert.equal(imageDefinitions.length, 1);
+        assert.equal(
+            path.normalize(imageDefinitions[0].uri.fsPath).toLowerCase(),
+            path.join(
+                workspacePath,
+                'src',
+                'pages',
+                'diagnostics',
+                'assets',
+                'photo.png'
+            ).toLowerCase()
+        );
+        console.log('PASS native component metadata and relative resource navigation');
+
+        const localScopeSource = document.getText();
+        const localDefinitionCases = [
+            {
+                declaration: 'wx:for-item="room"',
+                name: 'room',
+                usage: 'room.imageUrl',
+            },
+            {
+                declaration: 'wx:for-index="roomIndex"',
+                name: 'roomIndex',
+                usage: 'roomIndex}}',
+            },
+            {
+                declaration: 'wx:for-index="index"',
+                name: 'index',
+                usage: 'index}}',
+            },
+        ];
+        for (const entry of localDefinitionCases) {
+            const usageOffset = localScopeSource.indexOf(entry.usage);
+            const definitions = await vscode.commands.executeCommand(
+                'vscode.executeDefinitionProvider',
+                document.uri,
+                document.positionAt(usageOffset + 1)
+            );
+            const declarationOffset = localScopeSource.indexOf(entry.declaration) +
+                entry.declaration.indexOf('="') + 2;
+            assert.equal(definitions.length, 1, entry.name);
+            assert.equal(definitions[0].uri.fsPath, document.uri.fsPath);
+            assert.equal(
+                document.offsetAt(definitions[0].range.start),
+                declarationOffset,
+                entry.name
+            );
+            assert.equal(document.getText(definitions[0].range), entry.name);
+        }
+        const defaultLoopTarget = localScopeSource.indexOf(
+            'wx:for="{{defaultRows}}"'
+        );
+        for (const usage of ['item.defaultName', 'index + defaultOffset']) {
+            const usageOffset = localScopeSource.indexOf(usage);
+            const definitions = await vscode.commands.executeCommand(
+                'vscode.executeDefinitionProvider',
+                document.uri,
+                document.positionAt(usageOffset + 1)
+            );
+            assert.equal(definitions.length, 1, usage);
+            assert.equal(definitions[0].uri.fsPath, document.uri.fsPath);
+            assert.equal(
+                document.offsetAt(definitions[0].range.start),
+                defaultLoopTarget,
+                usage
+            );
+            assert.equal(document.getText(definitions[0].range), 'wx:for');
+        }
+        console.log('PASS wx:for locals navigate to lexical and default declarations');
+
+        const declaredClassOffset = document.getText().indexOf('declaredClass');
+        const declaredClassPosition = document.positionAt(declaredClassOffset + 2);
+        const declaredDefinitions = await vscode.commands.executeCommand(
+            'vscode.executeDefinitionProvider',
+            document.uri,
+            declaredClassPosition
+        );
+        assert.equal(declaredDefinitions.length, 1);
+        assert.equal(
+            path.normalize(declaredDefinitions[0].uri.fsPath).toLowerCase(),
+            path.join(
+                workspacePath,
+                'src',
+                'pages',
+                'diagnostics',
+                'index.less'
+            ).toLowerCase()
+        );
+        const importedClassOffset = document.getText().indexOf('importedClass');
+        const importedClassPosition = document.positionAt(importedClassOffset + 2);
+        const importedDefinitions = await vscode.commands.executeCommand(
+            'vscode.executeDefinitionProvider',
+            document.uri,
+            importedClassPosition
+        );
+        assert.equal(importedDefinitions.length, 1);
+        assert.equal(
+            path.normalize(importedDefinitions[0].uri.fsPath).toLowerCase(),
+            path.join(
+                workspacePath,
+                'src',
+                'pages',
+                'diagnostics',
+                'shared.less'
+            ).toLowerCase()
+        );
+        const classHovers = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            document.uri,
+            importedClassPosition
+        );
+        const classHoverText = getHoverText(classHovers);
+        assert.match(classHoverText, /importedClass/u);
+        assert.match(classHoverText, /shared\.less:1/u);
+        console.log('PASS LESS class definitions and hover resolve local imports');
+
+        const metadataPath = path.join(
+            workspacePath,
+            'node_modules',
+            '.cache',
+            'oak-cli-wechat-mp-props',
+            'wechat-mp-component-props.json'
+        );
+        const originalMetadataSource = fs.readFileSync(metadataPath, 'utf8');
+        const metadata = JSON.parse(originalMetadataSource);
+        metadata.components.find((component) => (
+            component.tagName === 'oak-card'
+        )).sourcePath = path.join(
+            workspacePath,
+            'src',
+            'components',
+            'refreshedOakCard',
+            'index.ts'
+        );
+        fs.writeFileSync(metadataPath, JSON.stringify(metadata, null, 2), 'utf8');
+        assert.equal(
+            await replaceDocument(
+                document,
+                document.getText().replace(
+                    '<oak-card oakValue="value" cardCount="3" enabled="true" />',
+                    '<oak-card />'
+                )
+            ),
+            true
+        );
+        const refreshedCompletions = await waitForCompletion(
+            document,
+            '<oak-card ',
+            'refreshedValue'
+        );
+        assert.ok(refreshedCompletions.includes('refreshedValue'));
+        assert.equal(refreshedCompletions.includes('legacyOnly'), false);
+        fs.writeFileSync(metadataPath, originalMetadataSource, 'utf8');
+        await waitForCompletion(document, '<oak-card ', 'oakValue');
+        assert.equal(await replaceDocument(document, originalSource), true);
+        console.log('PASS metadata source mapping updates refresh imported component types');
+        const missingClass = comparisonDiagnostics.find((diagnostic) => (
+            diagnostic.code === 'oak-wxml-class-not-found'
+        ));
+        assert.equal(document.getText(missingClass.range), 'missingClass');
+        assert.match(missingClass.message, /index\.less/u);
+        assert.equal(
+            await replaceDocument(
+                lessDocument,
+                `${originalLessSource}.missingClass { color: blue; }\n`
+            ),
+            true
+        );
+        const styleFixedDiagnostics = await waitForDiagnostics(
+            documentUri,
+            (diagnostics) => (
+                diagnostics.some((diagnostic) => diagnostic.message.includes('missingLimit')) &&
+                !diagnostics.some((diagnostic) => diagnostic.code === 'oak-wxml-class-not-found')
+            ),
+            'unsaved sibling LESS class update'
+        );
+        assert.equal(
+            styleFixedDiagnostics.filter((diagnostic) => !String(diagnostic.code).startsWith('TS')).length,
+            2
+        );
+        console.log('PASS sibling LESS classes refresh diagnostics before save');
+        const comparisonDiagnostic = styleFixedDiagnostics.find((diagnostic) => (
+            diagnostic.message.includes('missingLimit')
+        ));
+        assert.equal(
+            comparisonDiagnostic.severity,
+            vscode.DiagnosticSeverity.Hint
+        );
+        assert.equal(
+            document.getText(comparisonDiagnostic.range),
+            'missingLimit'
+        );
+        assert.doesNotMatch(
+            comparisonDiagnostic.message,
+            /WXML syntax error/u
+        );
+        console.log('PASS raw WXML comparisons publish linked diagnostics');
+
+        assert.equal(
+            await replaceDocument(
+                document,
+                '<view wx:for="{{hotelGroups}}" wx:for-item="row" wx:for-index="row" wx:key="id" />'
+            ),
+            true
+        );
+        const duplicateScopeDiagnostics = await waitForDiagnostics(
+            documentUri,
+            (diagnostics) => diagnostics.some((diagnostic) => (
+                diagnostic.code === 'oak-mp-xml-duplicate-loop-scope-name'
+            )),
+            'duplicate wx:for scope declaration diagnostic'
+        );
+        const duplicateScopeDiagnostic = duplicateScopeDiagnostics.find((diagnostic) => (
+            diagnostic.code === 'oak-mp-xml-duplicate-loop-scope-name'
+        ));
+        assert.equal(document.getText(duplicateScopeDiagnostic.range), 'row');
+        assert.equal(
+            duplicateScopeDiagnostic.severity,
+            vscode.DiagnosticSeverity.Warning
+        );
+        console.log('PASS duplicate wx:for scope declarations publish an exact diagnostic');
+
+        assert.equal(
+            await replaceDocument(document, '<view><block></view>'),
+            true
+        );
+        const malformedDiagnostics = await waitForDiagnostics(
+            documentUri,
+            (diagnostics) => diagnostics.length === 1 && (
+                diagnostics[0].code === 'wxml-tag-unclosed'
+            ),
+            'mismatched WXML tag diagnostic'
+        );
+        assert.equal(
+            malformedDiagnostics[0].severity,
+            vscode.DiagnosticSeverity.Error
+        );
+        assert.equal(
+            document.getText(malformedDiagnostics[0].range),
+            '<block'
+        );
+        assert.match(
+            malformedDiagnostics[0].message,
+            expectedLocale === 'zh_CN'
+                ? /在 `<\/view>` 之前/u
+                : /before `<\/view>`/u
+        );
+        console.log('PASS mismatched WXML tags publish an exact diagnostic');
+
+        assert.equal(
+            await replaceDocument(document, '<view></view></view>'),
+            true
+        );
+        const extraClosingDiagnostics = await waitForDiagnostics(
+            documentUri,
+            (diagnostics) => diagnostics.length === 1 && (
+                diagnostics[0].code === 'wxml-tag-unexpected-close'
+            ),
+            'extra WXML closing tag diagnostic'
+        );
+        assert.equal(
+            document.getText(extraClosingDiagnostics[0].range),
+            '</view'
+        );
+        assert.match(
+            extraClosingDiagnostics[0].message,
+            expectedLocale === 'zh_CN'
+                ? /没有找到对应/u
+                : /no matching opening/u
+        );
+        console.log('PASS extra WXML closing tags publish an exact diagnostic');
+
+        assert.equal(
+            await replaceDocument(document, '<view><block /></view'),
+            true
+        );
+        const incompleteClosingDiagnostics = await waitForDiagnostics(
+            documentUri,
+            (diagnostics) => diagnostics.some((diagnostic) => (
+                diagnostic.code === 'wxml-tag-incomplete'
+            )),
+            'incomplete WXML closing tag diagnostic'
+        );
+        const incompleteClosing = incompleteClosingDiagnostics.find((diagnostic) => (
+            diagnostic.code === 'wxml-tag-incomplete'
+        ));
+        assert.equal(document.getText(incompleteClosing.range), '</view');
+        assert.match(
+            incompleteClosing.message,
+            expectedLocale === 'zh_CN'
+                ? /补上末尾的 `>`/u
+                : /add the final `>`/u
+        );
+        console.log('PASS incomplete WXML tags publish an exact diagnostic');
+    } finally {
+        if (lessDocument.getText() !== originalLessSource) {
+            await replaceDocument(lessDocument, originalLessSource);
+        }
+        if (document.getText() !== originalSource) {
+            await replaceDocument(document, originalSource);
+        }
+        await document.save();
+    }
+}
+
+module.exports = {
+    run,
+};

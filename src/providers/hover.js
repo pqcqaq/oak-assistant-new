@@ -1,0 +1,212 @@
+'use strict';
+
+const vscode = require('vscode');
+const {
+    getBuiltinTag,
+    getComponentPropsForEditor,
+    getComponentPropsWithBuiltins,
+} = require('../metadata/store');
+const {
+    isMpTemplateDocument,
+    normalizePath,
+} = require('../support/paths');
+const {
+    getAttributeAtPosition,
+    getOpenTagRangeAt,
+} = require('./template-context');
+const { provideStyleHover } = require('./style-navigation');
+const { provideResourceHover } = require('./resource-navigation');
+const { t } = require('../i18n');
+
+function formatComponentHover(component, options = {}) {
+    const markdown = new vscode.MarkdownString();
+    markdown.appendMarkdown(`**${component.originalTagName || component.tagName}**\n\n`);
+    const componentKind = component.componentKind === 'native'
+        ? t('source.wechatComponent')
+        : t('source.oakComponent');
+    markdown.appendMarkdown(`${t('hover.kind')}: \`${componentKind}\`\n\n`);
+    const sourcePath = normalizePath(component.sourcePath || component.componentPath);
+    if (sourcePath) {
+        markdown.appendMarkdown(`${t('hover.source')}: \`${sourcePath}\`\n\n`);
+    }
+
+    // Native Component definitions retain the metadata table. OakComponent
+    // attribute hover is provided by the imported TypeScript component type.
+    const props = component.componentKind === 'native' ||
+        options.useOakComponentMetadata === true
+        ? getComponentPropsForEditor(component)
+        : [];
+    if (!props.length) {
+        markdown.appendMarkdown(t('hover.noDeclaredProps'));
+        return markdown;
+    }
+
+    markdown.appendMarkdown(`| ${t('hover.prop')} | ${t('hover.type')} |\n`);
+    markdown.appendMarkdown('| --- | --- |\n');
+    props.forEach((prop) => {
+        const suffix = prop.deprecated ? ` ${t('common.deprecated')}` : '';
+        markdown.appendMarkdown(`| \`${prop.name}\` | \`${prop.type || t('common.unknown')}\`${suffix} |\n`);
+    });
+    return markdown;
+}
+
+function formatBuiltinTagHover(tag) {
+    const markdown = new vscode.MarkdownString();
+    markdown.appendMarkdown(`**${tag.name}**\n\n`);
+    markdown.appendMarkdown(`${tag.documentation}\n`);
+    if (tag.attributes?.length) {
+        markdown.appendMarkdown(`\n| ${t('hover.attribute')} | ${t('hover.type')} |\n`);
+        markdown.appendMarkdown('| --- | --- |\n');
+        tag.attributes.forEach((attribute) => {
+            markdown.appendMarkdown(
+                `| \`${attribute.name}\` | \`${attribute.type || t('common.unknown')}\` |\n`
+            );
+        });
+    }
+    return markdown;
+}
+
+function formatPropHover(component, prop) {
+    const markdown = new vscode.MarkdownString();
+    markdown.appendMarkdown(`**${component.originalTagName || component.tagName}.${prop.name}**\n\n`);
+    markdown.appendMarkdown(`| ${t('hover.field')} | ${t('hover.value')} |\n`);
+    markdown.appendMarkdown('| --- | --- |\n');
+    markdown.appendMarkdown(`| ${t('hover.type')} | \`${prop.type || t('common.unknown')}\` |\n`);
+    if (prop.source) {
+        markdown.appendMarkdown(`| ${t('hover.source')} | ${prop.source} |\n`);
+    }
+    if (prop.deprecated) {
+        markdown.appendMarkdown(`| ${t('hover.status')} | ${t('common.deprecated')} |\n`);
+    }
+    const sourcePath = normalizePath(component.sourcePath || component.componentPath);
+    if (!prop.source && sourcePath) {
+        markdown.appendMarkdown(`| ${t('hover.source')} | \`${sourcePath}\` |\n`);
+    }
+    if (prop.documentation) {
+        markdown.appendMarkdown(`\n${prop.documentation}\n`);
+    }
+    if (prop.values?.length) {
+        markdown.appendMarkdown(`\n${t('hover.allowedValues')}\n\n`);
+        prop.values.forEach((value) => {
+            const description = value.documentation
+                ? ` - ${value.documentation}`
+                : '';
+            markdown.appendMarkdown(`- \`${value.name}\`${description}\n`);
+        });
+    }
+    return markdown;
+}
+
+function findComponentProp(component, attributeName) {
+    return getComponentPropsForEditor(component).find((prop) => (
+        prop.name === attributeName ||
+        prop.kebabName === attributeName
+    ));
+}
+
+function findKnownProp(component, tagName, attributeName) {
+    return getComponentPropsWithBuiltins(component, tagName).find((prop) => (
+        prop.name === attributeName ||
+        prop.kebabName === attributeName
+    ));
+}
+
+function isComponentTagHoverEnabled(document) {
+    const config = vscode.workspace?.getConfiguration?.('oak.wechatMpXml', document?.uri);
+    return config?.get?.('hoverComponentTags', true) !== false;
+}
+
+function provideHover(metadataStore, document, position) {
+    if (!isMpTemplateDocument(document)) {
+        return undefined;
+    }
+
+    if (typeof metadataStore.getAnalysis === 'function') {
+        const styleHover = provideStyleHover(
+            vscode,
+            metadataStore.getAnalysis(document),
+            position
+        );
+        if (styleHover) {
+            return styleHover;
+        }
+        const resourceHover = provideResourceHover(
+            vscode,
+            metadataStore.getAnalysis(document),
+            position
+        );
+        if (resourceHover) {
+            return resourceHover;
+        }
+    }
+
+    const tag = getOpenTagRangeAt(document, position, {
+        allowClosingTag: true,
+    });
+    if (!tag) {
+        return undefined;
+    }
+
+    const component = metadataStore.getComponent(document, tag.tagName);
+    const builtinTag = getBuiltinTag(tag.tagName);
+    if (!component && !builtinTag) {
+        return undefined;
+    }
+
+    if (tag.tagNameRange.contains(position)) {
+        const contents = component
+            ? formatComponentHover(component, metadataStore)
+            : formatBuiltinTagHover(builtinTag);
+        return isComponentTagHoverEnabled(document)
+            ? new vscode.Hover(contents, tag.tagNameRange)
+            : undefined;
+    }
+
+    const attribute = getAttributeAtPosition(document, tag, position);
+    if (!attribute) {
+        return new vscode.Hover(
+            component ? formatComponentHover(component, metadataStore) : formatBuiltinTagHover(builtinTag),
+            tag.openTagRange
+        );
+    }
+
+    const prop = findKnownProp(component, tag.tagName, attribute.name);
+    if (!prop) {
+        return undefined;
+    }
+
+    return new vscode.Hover(
+        formatPropHover(component || {
+            originalTagName: tag.tagName,
+            tagName: tag.tagName,
+        }, prop),
+        attribute.range
+    );
+}
+
+async function toggleComponentTagHover() {
+    const editor = vscode.window.activeTextEditor;
+    const config = vscode.workspace.getConfiguration('oak.wechatMpXml', editor?.document?.uri);
+    const current = config.get('hoverComponentTags', true) !== false;
+    await config.update(
+        'hoverComponentTags',
+        !current,
+        vscode.ConfigurationTarget.Workspace
+    );
+    vscode.window.showInformationMessage(
+        t('command.componentHoverToggled', {
+            state: t(!current ? 'common.enabled' : 'common.disabled'),
+        })
+    );
+}
+
+module.exports = {
+    findComponentProp,
+    findKnownProp,
+    formatBuiltinTagHover,
+    formatComponentHover,
+    formatPropHover,
+    isComponentTagHoverEnabled,
+    provideHover,
+    toggleComponentTagHover,
+};

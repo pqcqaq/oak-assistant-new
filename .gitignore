@@ -1,0 +1,5 @@
+node_modules/
+oak-cli-lib/
+.vscode-test/
+*.vsix
+npm-debug.log*

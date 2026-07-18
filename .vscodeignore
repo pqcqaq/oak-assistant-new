@@ -1,0 +1,6 @@
+extension.test.js
+test/**
+*.vsix
+package-lock.json
+typescript-plugin/**
+scripts/**
