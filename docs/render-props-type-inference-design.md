@@ -529,7 +529,7 @@ render.tsx -> virtual source + source map + contract
 - 为 upload 等组件增加 render-only 扩展或 opt-out；
 - 清理不再需要的普通手写类型；
 - 全量性能、声明输出、插件契约和工作区干净检查；
-- 递增相关包版本并提交。
+- 按发布流程递增相关包版本并提交；本轮沿用仓库现有版本策略，不在功能提交中改版本号。
 
 每个里程碑完成后都要在 `progress.md` 写入日期、状态、修改文件、测试命令、结果、阻塞项和下一步，不把“设计完成”写成“代码完成”。本轮 M0-M5 已完成，M6 已迁移 login web/native 与 userRelation/list web.pc；upload 等 render-only 组件仍保留手写合同或 opt-out，待后续业务批次迁移。
 
@@ -566,4 +566,4 @@ render.tsx -> virtual source + source map + contract
 
 ## 13. 当前建议
 
-实现状态：M0-M5 已完成，M6 正在按组件批次迁移。当前默认策略只自动注入无显式 props 类型的 render；已有手写合同和 `forwardRef` 泛型保持兼容，`// @oak-render-manual-props` 提供稳定 opt-out。标准 render 已在 tscBuilder、Vite one-shot/watch、正常/TS7 fallback Extension Host 和 VSIX staging 验证通过，后续工作集中在 render-only 业务迁移、版本/提交收口和更高分支覆盖率。
+实现状态：M0-M6 已完成本轮验收，按组件批次迁移了 login、userRelation/list，并为 upload 明确 opt-out。当前默认策略只自动注入无显式 props 类型的 render；已有手写合同和 `forwardRef` 泛型保持兼容，`// @oak-render-manual-props` 提供稳定 opt-out。标准 render 已在 tscBuilder、Vite one-shot/watch、正常/TS7 fallback Extension Host 和 VSIX staging 验证通过；版本号沿用仓库既有发布策略，未在功能提交中改动。
