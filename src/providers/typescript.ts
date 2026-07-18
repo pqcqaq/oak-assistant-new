@@ -16,6 +16,7 @@ import type {
     ComponentMetadata,
     OffsetRange,
     TypeScriptCompletionEntry,
+    TypeScriptCompletionDetailsResponse,
     TypeScriptDefinition,
     TypeScriptDiagnostic,
     TypeScriptDisplayPart,
@@ -25,7 +26,7 @@ import type {
     VirtualTemplate,
 } from '../types';
 
-type RequestKind = 'completion' | 'hover' | 'definition' | 'diagnostics';
+type RequestKind = 'completion' | 'completionDetails' | 'hover' | 'definition' | 'diagnostics';
 
 interface TemplateResponseBody {
     entries?: TypeScriptCompletionEntry[];
@@ -48,6 +49,13 @@ interface CachedVirtual {
     scriptFileName: string;
     version?: number;
     virtual: VirtualTemplate;
+}
+
+interface CompletionDetailsRequest {
+    document: vscode.TextDocument;
+    entryName: string;
+    position: vscode.Position;
+    version?: number;
 }
 
 interface TypeScriptServiceOptions {
@@ -195,6 +203,37 @@ function isInsideMustache(source: string, offset: number): boolean {
     return source.lastIndexOf('}}', offset) < open;
 }
 
+function isInsideEventHandler(
+    metadataStore: MetadataStore,
+    document: vscode.TextDocument,
+    sourceOffset: number
+): boolean {
+    return metadataStore.getAnalysis(document).wxmlAnalysis.eventHandlers.some((handler) => {
+        const start = document.offsetAt(handler.range.start);
+        const end = document.offsetAt(handler.range.end);
+        return sourceOffset >= start && sourceOffset <= end;
+    });
+}
+
+function writeProjectDebugArtifacts(
+    document: vscode.TextDocument,
+    virtual: VirtualTemplate,
+    virtualCode: string
+): DebugArtifactPaths {
+    const workspaceRootPath = vscode.workspace
+        .getWorkspaceFolder(document.uri)
+        ?.uri.fsPath;
+    return writeDebugArtifacts({
+        source: document.getText(),
+        templateFileName: document.uri.fsPath,
+        virtual: {
+            ...virtual,
+            code: virtualCode,
+        },
+        workspaceRootPath,
+    });
+}
+
 class OakTypeScriptTemplateService {
     readonly metadataStore: MetadataStore;
     readonly diagnosticsCollection: vscode.DiagnosticCollection;
@@ -204,6 +243,10 @@ class OakTypeScriptTemplateService {
     readonly onError?: TypeScriptServiceOptions['onError'];
     readonly runtime: OakTypeScriptRuntime;
     readonly virtualByDocument = new Map<string, CachedVirtual>();
+    readonly completionDetailsByItem = new WeakMap<
+        vscode.CompletionItem,
+        CompletionDetailsRequest
+    >();
     readonly diagnosticTimers = new Map<string, ReturnType<typeof setTimeout>>();
     activationPromise?: Promise<boolean>;
     disposed = false;
@@ -312,19 +355,11 @@ class OakTypeScriptTemplateService {
             return;
         }
         try {
-            const workspaceRootPath = vscode.workspace
-                .getWorkspaceFolder(document.uri)
-                ?.uri.fsPath;
-            const artifacts = writeDebugArtifacts({
-                projectRootPath: workspaceRootPath,
-                source: document.getText(),
-                templateFileName: document.uri.fsPath,
-                virtual: {
-                    ...virtual,
-                    code: virtualCode,
-                },
-                workspaceRootPath,
-            });
+            const artifacts = writeProjectDebugArtifacts(
+                document,
+                virtual,
+                virtualCode
+            );
             cached.debugWritten = true;
             this.onDebugArtifacts?.(artifacts, document);
         } catch (error) {
@@ -335,7 +370,8 @@ class OakTypeScriptTemplateService {
     async request(
         document: vscode.TextDocument,
         kind: RequestKind,
-        position?: vscode.Position
+        position?: vscode.Position,
+        entryName?: string
     ): Promise<TemplateRequestResult | undefined> {
         if (!this.enabled || !isMpTemplateDocument(document)) {
             return undefined;
@@ -349,6 +385,8 @@ class OakTypeScriptTemplateService {
             : document.offsetAt(position);
         const insideMustache = sourceOffset !== undefined &&
             isInsideMustache(document.getText(), sourceOffset);
+        const insideEventHandler = sourceOffset !== undefined &&
+            isInsideEventHandler(this.metadataStore, document, sourceOffset);
         const mappedKind = sourceOffset === undefined
             ? undefined
             : getMappedKind(virtual, sourceOffset);
@@ -366,9 +404,10 @@ class OakTypeScriptTemplateService {
             'attributeAnchor',
             'expression',
             'loop',
-        ].includes(mappedKind) || (
-            ['definition', 'hover'].includes(kind) && isOakComponentTag
-        );
+        ].includes(mappedKind) ||
+            insideEventHandler || (
+                ['definition', 'hover'].includes(kind) && isOakComponentTag
+            );
         if (
             sourceOffset !== undefined &&
             kind !== 'diagnostics' &&
@@ -412,6 +451,7 @@ class OakTypeScriptTemplateService {
                     fallbackContextTypeName: virtual.fallbackContextTypeName,
                     includeVirtualCode: kind === 'diagnostics' &&
                         this.isDebugEnabled(document),
+                    entryName,
                     kind,
                     position: generatedOffset,
                     projectRootPath: folder?.uri.fsPath,
@@ -482,9 +522,43 @@ class OakTypeScriptTemplateService {
                     );
                 }
             }
+            this.completionDetailsByItem.set(item, {
+                document,
+                entryName: entry.name,
+                position,
+                version: document.version,
+            });
             return item;
         });
         return new vscode.CompletionList(items, false);
+    }
+
+    async resolveCompletionItem(
+        item: vscode.CompletionItem
+    ): Promise<vscode.CompletionItem> {
+        const request = this.completionDetailsByItem.get(item);
+        if (!request || request.version !== request.document.version) {
+            return item;
+        }
+        const result = await this.request(
+            request.document,
+            'completionDetails',
+            request.position,
+            request.entryName
+        );
+        if (!result || Array.isArray(result.body)) {
+            return item;
+        }
+        const body = result.body as TypeScriptCompletionDetailsResponse;
+        const display = displayPartsToString(body.displayParts);
+        if (display) {
+            item.detail = display;
+        }
+        const documentation = displayPartsToString(body.documentation);
+        if (documentation) {
+            item.documentation = new vscode.MarkdownString(documentation);
+        }
+        return item;
     }
 
     async provideHover(
@@ -678,4 +752,5 @@ export {
     loadOakTypeScriptRuntime,
     normalizeFileName,
     refineAssignmentRange,
+    writeProjectDebugArtifacts,
 };

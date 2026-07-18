@@ -23,10 +23,47 @@ function createTestWorkspace(options: any = {}) {
             '<button bindtap="refresh">refresh</button>',
             '<oak-card oakValue="value" cardCount="3" enabled="true" />',
             '<native-popup show="{{visible}}" />',
+            '<generic-picker genericValue="{{visible}}" />',
             '<swiper circular="{{hotelGroups.length > 1}}" bindchange="onHotelChange" />',
             '<image src="./assets/photo.png" mode="aspectFit" />',
             '<view wx:for="{{hotelGroups}}" wx:for-item="item" wx:for-index="index" wx:key="id"><view wx:for="{{item.rooms}}" wx:for-item="room" wx:for-index="roomIndex" wx:key="id"><image wx:if="{{room.imageUrl}}" src="{{room.imageUrl}}" data-hotel-index="{{index}}" data-room-index="{{roomIndex}}" /></view></view>',
             '<view wx:for="{{defaultRows}}" wx:key="id"><text>{{item.defaultName}} {{index + defaultOffset}}</text></view>',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(pagePath, 'index.config.ts'),
+        [
+            "import { CreateComponentConfig } from '@oak-frontend-base/config';",
+            'export default CreateComponentConfig({',
+            '    mp: {',
+            '        componentGenerics: {',
+            "            'generic-picker': { default: '../../components/genericPicker/index' },",
+            '        },',
+            '    },',
+            '});',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    const genericPickerPath = path.join(
+        workspacePath,
+        'src',
+        'components',
+        'genericPicker'
+    );
+    fs.mkdirSync(genericPickerPath, { recursive: true });
+    fs.writeFileSync(
+        path.join(genericPickerPath, 'index.ts'),
+        [
+            "import { OakComponent } from 'oak-frontend-base';",
+            'export default OakComponent({',
+            '    data: {},',
+            '    properties: {',
+            '        genericValue: false,',
+            '    },',
+            '});',
             '',
         ].join('\n'),
         'utf8'
@@ -208,6 +245,12 @@ function createTestWorkspace(options: any = {}) {
     if (options.multipleProjects) {
         ['alpha', 'beta'].forEach((projectName) => {
             const projectRoot = path.join(workspacePath, 'projects', projectName);
+            fs.mkdirSync(projectRoot, { recursive: true });
+            fs.writeFileSync(
+                path.join(projectRoot, 'package.json'),
+                JSON.stringify({ name: projectName, version: '0.0.0-test' }, null, 2),
+                'utf8'
+            );
             const projectPagePath = path.join(
                 projectRoot,
                 'src',

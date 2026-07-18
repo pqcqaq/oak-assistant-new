@@ -21,10 +21,14 @@ moduleLoader._load = function load(request, parent, isMain) {
 };
 
 let getTagNameCompletionContext;
+let mergeCompletionLists;
 let provideCompletionItems;
 try {
     ({ getTagNameCompletionContext } = runtimeRequire('../src/providers/template-context'));
-    ({ provideCompletionItems } = runtimeRequire('../src/providers/completion'));
+    ({
+        mergeCompletionLists,
+        provideCompletionItems,
+    } = runtimeRequire('../src/providers/completion'));
 } finally {
     moduleLoader._load = originalLoad;
 }
@@ -138,4 +142,98 @@ test('tag completion consumes an auto-inserted angle bracket and preserves expli
     ).items.find((item) => item.label === 'image');
     assert.equal(selfClosing.insertText, 'image');
     assert.equal(selfClosing.range.end.character, '<im'.length);
+});
+
+test('native component attribute completion includes names, types, and snippets', () => {
+    const source = '<button ty';
+    const document = createDocument(source, {
+        fsPath: 'D:/repo/src/pages/demo/index.wxml',
+        languageId: 'wxml',
+    });
+    const metadataStore = {
+        getAnalysis() {
+            return {};
+        },
+        getComponent() {
+            return undefined;
+        },
+    };
+    const completions = provideCompletionItems(
+        metadataStore,
+        document,
+        document.positionAt(source.length)
+    );
+    const type = completions.items.find((item) => item.label === 'type');
+    assert.ok(type);
+    assert.match(type.detail, /button: string/u);
+    assert.equal(type.insertText.value, 'type="${1}"');
+    assert.equal(type.range.start.character, '<button '.length);
+});
+
+test('native enum and boolean values complete before the closing quote exists', () => {
+    const metadataStore = {
+        getAnalysis() {
+            return {};
+        },
+        getComponent() {
+            return undefined;
+        },
+    };
+    const enumSource = '<button type="';
+    const enumDocument = createDocument(enumSource, {
+        fsPath: 'D:/repo/src/pages/demo/index.wxml',
+        languageId: 'wxml',
+    });
+    const enumCompletions = provideCompletionItems(
+        metadataStore,
+        enumDocument,
+        enumDocument.positionAt(enumSource.length)
+    );
+    assert.deepEqual(
+        enumCompletions.items.map((item) => item.label),
+        ['primary', 'default', 'warn']
+    );
+
+    const booleanSource = '<button disabled="';
+    const booleanDocument = createDocument(booleanSource, {
+        fsPath: 'D:/repo/src/pages/demo/index.wxml',
+        languageId: 'wxml',
+    });
+    const booleanCompletions = provideCompletionItems(
+        metadataStore,
+        booleanDocument,
+        booleanDocument.positionAt(booleanSource.length)
+    );
+    assert.deepEqual(
+        booleanCompletions.items.map((item) => [item.label, item.insertText]),
+        [
+            ['true', '{{true}}'],
+            ['false', '{{false}}'],
+        ]
+    );
+});
+
+test('metadata completion details win when TypeScript returns the same attribute', () => {
+    const metadataItem = new vscodeStub.CompletionItem(
+        'loading',
+        vscodeStub.CompletionItemKind.Field
+    );
+    metadataItem.detail = 'l-button: boolean';
+    const typeScriptItem = new vscodeStub.CompletionItem(
+        'loading',
+        vscodeStub.CompletionItemKind.Property
+    );
+    const extraTypeScriptItem = new vscodeStub.CompletionItem(
+        'oakPath',
+        vscodeStub.CompletionItemKind.Property
+    );
+    const merged = mergeCompletionLists(
+        new vscodeStub.CompletionList([metadataItem], false),
+        new vscodeStub.CompletionList([typeScriptItem, extraTypeScriptItem], false)
+    );
+    assert.deepEqual(
+        merged.items.map((item) => item.label),
+        ['loading', 'oakPath']
+    );
+    assert.equal(merged.items[0].detail, 'l-button: boolean');
 });

@@ -73,6 +73,81 @@ test('linked completion suggests sibling OakComponent methods in WXML event valu
     assert.equal(completions.items[0].range.start.character, '<view bind:confirm="'.length);
 });
 
+test('linked completion accepts standard bindtap and catchtap event attributes', () => {
+    const metadataStore = {
+        getAnalysis() {
+            return {
+                componentAnalysis: {
+                    dataEntries: [],
+                    propertyEntries: [],
+                    methodEntries: [{ name: 'onTap', type: 'function' }],
+                },
+            };
+        },
+    };
+    for (const attributeName of ['bindtap', 'catchtap']) {
+        const source = `<view ${attributeName}="on" />`;
+        const document = createDocument(source);
+        const completions = provideLinkedCompletionItems(
+            metadataStore,
+            document,
+            document.positionAt(source.indexOf('on"'))
+        );
+        assert.ok(completions);
+        assert.deepEqual(completions.items.map((item) => item.label), ['onTap']);
+    }
+});
+
+test('linked completion accepts native component eventhandle attributes', () => {
+    const source = '<button bindgetphonenumber="on" />';
+    const document = createDocument(source);
+    const metadataStore = {
+        getAnalysis() {
+            return {
+                componentAnalysis: {
+                    dataEntries: [],
+                    propertyEntries: [],
+                    methodEntries: [{ name: 'onPhone', type: 'function' }],
+                },
+            };
+        },
+        getComponent() {
+            return undefined;
+        },
+    };
+    const completions = provideLinkedCompletionItems(
+        metadataStore,
+        document,
+        document.positionAt(source.indexOf('on"'))
+    );
+    assert.ok(completions);
+    assert.deepEqual(completions.items.map((item) => item.label), ['onPhone']);
+});
+
+test('linked completion does not treat ordinary binding attributes as events', () => {
+    const metadataStore = {
+        getAnalysis() {
+            return {
+                componentAnalysis: {
+                    dataEntries: [],
+                    propertyEntries: [],
+                    methodEntries: [{ name: 'onTap', type: 'function' }],
+                },
+            };
+        },
+    };
+    const source = '<view binding="on" />';
+    const document = createDocument(source);
+    assert.equal(
+        provideLinkedCompletionItems(
+            metadataStore,
+            document,
+            document.positionAt(source.indexOf('on"'))
+        ),
+        undefined
+    );
+});
+
 test('linked completion suggests declared OakComponent data and properties in WXML text expressions', () => {
     const document = createDocument('<view>{{su}}</view>', {
         fsPath: 'D:/repo/src/components/demo/index.xml',

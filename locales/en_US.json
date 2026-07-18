@@ -79,6 +79,7 @@
         "lessParse": "Cannot parse `index.less`: {error}",
         "classNotFound": "Class `{className}` is not declared in `index.less` or its imports.",
         "syntaxError": "WXML syntax error: {error}",
+        "duplicateAttribute": "Attribute `{attribute}` is duplicated in the same tag; first declared at line {line}, column {column}.",
         "undeclaredMethod": "`{name}` is not declared in sibling OakComponent methods{source}.",
         "undeclaredData": "`{name}` is not declared in sibling OakComponent data or properties{source}.",
         "formDataNotDeclared": "`{name}` is returned by formData but must be declared in sibling OakComponent data first{source}.",
@@ -103,6 +104,9 @@
         "source": "Source",
         "noDeclaredProps": "No declared props.",
         "prop": "Prop",
+        "events": "Events",
+        "event": "Event",
+        "listeners": "Listener attributes",
         "attribute": "Attribute",
         "type": "Type",
         "field": "Field",
@@ -159,7 +163,8 @@
         "captureDetail": "Capture-phase event binding",
         "captureDocumentation": "Listen during the capture phase before bubbling. Only touch events support capture bindings.",
         "captureCatchDetail": "Capture-phase event binding that stops propagation",
-        "captureCatchDocumentation": "Interrupt capture and cancel the later bubbling phase. Only touch events support capture bindings."
+        "captureCatchDocumentation": "Interrupt capture and cancel the later bubbling phase. Only touch events support capture bindings.",
+        "customDocumentation": "Custom event `{event}` emitted by this component; bind a handler with this attribute."
     },
     "command": {
         "metadataReloaded": "Oak WeChat MP XML metadata reloaded.",

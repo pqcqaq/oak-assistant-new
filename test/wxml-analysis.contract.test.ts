@@ -252,6 +252,26 @@ test('wxml analyzer collects colon event bindings without prefix false positives
     assert.ok(analysis.semanticTokens.some((entry) => entry.tokenType === 'function'));
 });
 
+test('wxml analyzer recognizes native component eventhandle attributes', () => {
+    const vscode = createVscodeStub();
+    const document = createDocument(
+        '<button bindgetphonenumber="onPhone" />',
+        'D:/repo/src/pages/demo/index.wxml'
+    );
+    const analysis = analyzeWxmlDocument(document, { vscode });
+    assert.ok(analysis.eventHandlers.some((handler) => (
+        handler.attributeName === 'bindgetphonenumber' &&
+        handler.name === 'onPhone'
+    )));
+    assert.ok(analysis.semanticTokens.some((token) => (
+        token.tokenType === 'function' &&
+        document.getText().slice(
+            document.offsetAt(token.range.start),
+            document.offsetAt(token.range.end)
+        ) === 'bindgetphonenumber'
+    )));
+});
+
 test('wxml analyzer records lexical wx:for declarations for exact local references', () => {
     const vscode = createVscodeStub();
     const source = [

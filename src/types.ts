@@ -261,14 +261,27 @@ export interface ComponentProp {
 
 export type ComponentKind = 'native' | 'oak';
 
+export interface ComponentEvent {
+    name: string;
+}
+
+export interface ComponentGenericMetadata {
+    name: string;
+    defaultComponentPath?: string;
+    defaultSourcePath?: string;
+}
+
 export interface ComponentMetadata {
     tagName: string;
     originalTagName?: string;
     componentKind?: ComponentKind;
     props?: ComponentProp[];
+    events?: Array<string | ComponentEvent>;
     sourcePath?: string;
     componentPath?: string;
     externalClasses?: string[];
+    generic?: ComponentGenericMetadata;
+    componentGenerics?: ComponentGenericMetadata[];
     [key: string]: unknown;
 }
 
@@ -299,6 +312,11 @@ export interface LessClassDefinition {
 
 export interface LessStoreOptions {
     fileSystem?: FileSystemLike;
+    resolveAlias?: Record<string, string>;
+    resolveAliasProvider?: (
+        filePath: string,
+        fileSystem: FileSystemLike
+    ) => Record<string, string>;
     sourceProvider?: (filePath: string) => string | undefined;
 }
 
@@ -384,8 +402,14 @@ export interface TypeScriptCompletionEntry {
     replacementSpan?: SourceSpan;
 }
 
+export interface TypeScriptCompletionDetailsResponse {
+    displayParts?: TypeScriptDisplayPart[];
+    documentation?: TypeScriptDisplayPart[];
+    tags?: TypeScriptTag[];
+}
+
 export interface TypeScriptResponse {
-    body?: TypeScriptRequestBody | TypeScriptCompletionResponse | TypeScriptHoverResponse | TypeScriptDefinitionResponse | TypeScriptDiagnostic[];
+    body?: TypeScriptRequestBody | TypeScriptCompletionResponse | TypeScriptCompletionDetailsResponse | TypeScriptHoverResponse | TypeScriptDefinitionResponse | TypeScriptDiagnostic[];
 }
 
 export interface TypeScriptCompletionResponse {
@@ -500,6 +524,8 @@ export interface WxmlTag {
     tagEndOffset: number;
     attributes: Array<{
         name: string;
+        nameStartOffset?: number;
+        nameEndOffset?: number;
         valueStartOffset?: number;
         valueEndOffset?: number;
         value?: string;

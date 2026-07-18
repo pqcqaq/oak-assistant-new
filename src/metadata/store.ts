@@ -257,12 +257,56 @@ function getComponentPropsForEditor(component: ComponentMetadata): ComponentProp
     return props;
 }
 
+function getComponentEventNames(component: ComponentMetadata | undefined): string[] {
+    return Array.from(new Set(
+        (component?.events || []).flatMap((event) => {
+            const name = typeof event === 'string' ? event : event?.name;
+            return name ? [name] : [];
+        })
+    ));
+}
+
+function getComponentEventBindingNames(eventName: string): string[] {
+    return [
+        'bind',
+        'bind:',
+        'catch',
+        'catch:',
+        'mut-bind:',
+        'capture-bind:',
+        'capture-catch:',
+    ].map((prefix) => `${prefix}${eventName}`);
+}
+
+function createComponentEventProps(
+    component: ComponentMetadata | undefined
+): ComponentProp[] {
+    return getComponentEventNames(component).flatMap((eventName) => (
+        getComponentEventBindingNames(eventName).map((name) => {
+            return {
+                name,
+                type: 'event',
+                source: t('source.wechatComponent'),
+                documentation: t('event.customDocumentation', { event: eventName }),
+                snippet: `${name}="\${1:handlerName}"`,
+            };
+        })
+    ));
+}
+
 function getComponentPropsWithBuiltins(
     component: ComponentMetadata | undefined,
     tagName: string
 ): ComponentProp[] {
     const props = component ? getComponentPropsForEditor(component) : [];
     const seen = new Set(props.map((prop) => prop.name));
+
+    createComponentEventProps(component).forEach((prop) => {
+        if (!seen.has(prop.name)) {
+            props.push(prop);
+            seen.add(prop.name);
+        }
+    });
 
     getBuiltinAttributesForTag(tagName).forEach((prop) => {
         if (!seen.has(prop.name)) {
@@ -306,7 +350,13 @@ function mergeComponentMaps(
 ): Map<string, ComponentMetadata> {
     const merged = new Map(fallback);
     primary.forEach((component, tagName) => {
-        merged.set(tagName, component);
+        const fallbackComponent = merged.get(tagName);
+        const events = Array.isArray(component.events) && component.events.length
+            ? component.events
+            : fallbackComponent?.events;
+        merged.set(tagName, events
+            ? { ...fallbackComponent, ...component, events }
+            : component);
     });
     return merged;
 }
@@ -423,7 +473,14 @@ class MetadataStore {
     getComponentTagNames(document: VscodeTextDocumentLike): string[] {
         const template = this.getTemplateSymbols(document);
         if (Array.isArray(template?.usingComponents)) {
-            return Array.from(new Set(template.usingComponents.filter(Boolean)));
+            const folder = getWorkspaceFolder(this.vscode, document);
+            const configured = this.getConfiguredComponentsByTag(document, folder);
+            return Array.from(new Set([
+                ...template.usingComponents.filter(Boolean),
+                ...Array.from(configured.values()).map((component) => (
+                    component.originalTagName || component.tagName
+                )),
+            ].filter(Boolean)));
         }
         return Array.from(new Set<ComponentMetadata>(
             this.getUnscopedComponentsByTag(document).values()
@@ -442,8 +499,16 @@ class MetadataStore {
         if (!Array.isArray(template?.usingComponents)) {
             return components;
         }
+        const folder = getWorkspaceFolder(this.vscode, document);
+        const configured = this.getConfiguredComponentsByTag(document, folder);
+        const scopedTagNames = new Set([
+            ...template.usingComponents,
+            ...Array.from(configured.values()).map((component) => (
+                component.originalTagName || component.tagName
+            )),
+        ]);
         const scoped = new Map<string, ComponentMetadata>();
-        template.usingComponents.forEach((tagName) => {
+        scopedTagNames.forEach((tagName) => {
             const component = components.get(tagName);
             if (component) {
                 scoped.set(tagName, component);
@@ -673,6 +738,8 @@ export {
     createComponentAliases,
     createPropAliases,
     createPropCompletionNames,
+    getComponentEventBindingNames,
+    getComponentEventNames,
     findNearestDefaultMetadataPath,
     getBuiltinTag,
     getComponentPropsForEditor,

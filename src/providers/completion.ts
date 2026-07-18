@@ -19,7 +19,10 @@ import {
     getTagNameCompletionContext,
     isInsideQuotedValue,
 } from './template-context';
-import { BUILTIN_TAGS } from '../support/constants';
+import {
+    BUILTIN_TAGS,
+    WXML_EVENT_BINDINGS,
+} from '../support/constants';
 import { t } from '../i18n';
 import type {
     ComponentAnalysis,
@@ -60,8 +63,37 @@ interface PropCompletionContext {
     propNames?: string[];
 }
 
-const EVENT_BINDING_ATTRIBUTE_NAME = /^(?:bind|catch|mut-bind)(?::[A-Za-z_$][\w$-]*|[A-Za-z][\w$-]*)$/u;
+const KNOWN_EVENT_BINDINGS = new Set(
+    WXML_EVENT_BINDINGS.map((entry) => entry.name)
+);
+const CUSTOM_EVENT_ATTRIBUTE = /^(?:(?:bind|catch|mut-bind|capture-bind|capture-catch):[A-Za-z_$][\w$-]*)$/u;
 const IDENTIFIER_PREFIX = /[A-Za-z_$][\w$]*$/u;
+const EVENT_PROP_TYPES = new Set(['event', 'eventhandle', 'eventhandler']);
+
+function isEventBindingAttribute(
+    metadataStore: MetadataStore,
+    document: VscodeTextDocumentLike,
+    position: vscode.Position,
+    name: string
+): boolean {
+    if (KNOWN_EVENT_BINDINGS.has(name) || CUSTOM_EVENT_ATTRIBUTE.test(name)) {
+        return true;
+    }
+
+    const tag = getOpenTagRangeAt(document, position);
+    if (!tag) {
+        return false;
+    }
+    const component = typeof metadataStore.getComponent === 'function'
+        ? metadataStore.getComponent(document, tag.tagName)
+        : undefined;
+    const eventPropName = name.startsWith('catch')
+        ? `bind${name.slice('catch'.length)}`
+        : name;
+    const prop = getComponentPropsWithBuiltins(component, tag.tagName)
+        .find((entry) => entry.name === name || entry.name === eventPropName);
+    return Boolean(prop && EVENT_PROP_TYPES.has(String(prop.type || '').toLowerCase()));
+}
 
 function shouldUseMetadataProps(
     component: ComponentMetadata | undefined,
@@ -181,13 +213,8 @@ function getAttributeValueCompletionContext(
     }
 
     const attributeName = match[1];
-    const quote = match[2];
     const value = match[3];
     const valueStartOffset = offset - value.length;
-    const valueEndOffset = text.indexOf(quote, offset);
-    if (valueEndOffset < 0) {
-        return undefined;
-    }
 
     return {
         attributeName,
@@ -212,7 +239,30 @@ function provideAttributeValueCompletionItems(
     }
     const prop = getComponentPropsWithBuiltins(component, tag.tagName)
         .find((entry) => entry.name === context.attributeName);
-    if (!prop?.values?.length) {
+    const declaredValues = prop?.values || [];
+    const values: Array<{
+        name: string;
+        documentation?: string;
+        insertText?: string;
+    }> = declaredValues.length
+        ? declaredValues.map((value) => (
+            typeof value === 'string'
+                ? { name: value }
+                : {
+                    documentation: value.documentation,
+                    insertText: typeof value.insertText === 'string'
+                        ? value.insertText
+                        : undefined,
+                    name: value.name,
+                }
+        ))
+        : prop?.type === 'boolean'
+            ? [
+                { name: 'true', insertText: '{{true}}' },
+                { name: 'false', insertText: '{{false}}' },
+            ]
+            : [];
+    if (!values.length) {
         return undefined;
     }
     const range = createRangeFromOffsets(
@@ -220,12 +270,10 @@ function provideAttributeValueCompletionItems(
         context.valueStartOffset,
         offsetAt(document, position)
     );
-    const values = prop.values.map((value) => (
-        typeof value === 'string'
-            ? { name: value }
-            : value
-    ));
-    const items = values.map((value) => {
+    const items = values.map((rawValue) => {
+        const value = typeof rawValue === 'string'
+            ? { name: rawValue }
+            : rawValue;
         const item = new vscode.CompletionItem(
             value.name,
             vscode.CompletionItemKind.EnumMember || vscode.CompletionItemKind.Value
@@ -236,7 +284,9 @@ function provideAttributeValueCompletionItems(
                 attribute: context.attributeName,
             })
         );
-        item.insertText = value.name;
+        item.insertText = typeof value.insertText === 'string'
+            ? value.insertText
+            : value.name;
         item.range = range;
         item.sortText = `0_${value.name}`;
         return item;
@@ -361,7 +411,15 @@ function provideLinkedCompletionItems(
     }
 
     const attributeContext = getAttributeValueCompletionContext(document, position);
-    if (attributeContext && EVENT_BINDING_ATTRIBUTE_NAME.test(attributeContext.attributeName)) {
+    if (
+        attributeContext &&
+        isEventBindingAttribute(
+            metadataStore,
+            document,
+            position,
+            attributeContext.attributeName
+        )
+    ) {
         const prefix = IDENTIFIER_PREFIX.exec(attributeContext.value)?.[0] || attributeContext.value;
         const range = createRangeFromOffsets(
             document,
@@ -381,6 +439,48 @@ function provideLinkedCompletionItems(
     const items = getComponentDataCompletionEntries(componentAnalysis)
         .map((entry) => createLinkedCompletionItem(entry, mustacheContext.range));
     return items.length ? new vscode.CompletionList(items, false) : undefined;
+}
+
+function getCompletionItemLabel(item: vscode.CompletionItem): string {
+    const label = item.label;
+    return typeof label === 'string' ? label : label.label;
+}
+
+/**
+ * Combines metadata completions with TypeScript completions while keeping the
+ * metadata item when both providers describe the same attribute. Native
+ * component metadata contains the user-facing type/documentation details,
+ * whereas the TypeScript provider supplies the richer Oak component surface.
+ */
+function mergeCompletionLists(
+    ...lists: Array<vscode.CompletionList | undefined>
+): vscode.CompletionList | undefined {
+    const available = lists.filter(
+        (list): list is vscode.CompletionList => Boolean(list?.items?.length)
+    );
+    if (!available.length) {
+        return undefined;
+    }
+    if (available.length === 1) {
+        return available[0];
+    }
+
+    const items: vscode.CompletionItem[] = [];
+    const seen = new Set<string>();
+    available.forEach((list) => {
+        list.items.forEach((item) => {
+            const key = getCompletionItemLabel(item);
+            if (!key || seen.has(key)) {
+                return;
+            }
+            seen.add(key);
+            items.push(item);
+        });
+    });
+    return new vscode.CompletionList(
+        items,
+        available.some((list) => list.isIncomplete)
+    );
 }
 
 function getCompletionDebugInfo(
@@ -662,5 +762,6 @@ export {
     provideAttributeValueCompletionItems,
     provideLinkedCompletionItems,
     provideTagCompletionItems,
+    mergeCompletionLists,
     shouldUseMetadataProps,
 };

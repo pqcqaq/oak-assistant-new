@@ -2,7 +2,7 @@
 
 Oak WeChat MP XML 是面向 Oak 小程序项目的 VS Code 编辑器扩展。它为 `index.xml`、`index.wxml` 以及 Oak 页面/组件目录中的 WXML 模板提供语法高亮、诊断、补全、悬浮、跳转、格式化和 TypeScript 级别的模板智能提示。
 
-当前项目是从 `oak-cli/tooling/vscode/oak-wechat-mp-xml` 拆出的独立插件项目，当前扩展版本为 `0.0.26`。编辑器能力独立演进，但仍复用 Oak CLI 生成的 metadata、共享 WXML 分析器和虚拟 TSX runtime。
+当前项目是从 `oak-cli/tooling/vscode/oak-wechat-mp-xml` 拆出的独立插件项目，当前扩展版本为 `0.0.32`。编辑器能力独立演进，但仍复用 Oak CLI 生成的 metadata、共享 WXML 分析器和虚拟 TSX runtime。
 
 ## 能力边界
 
@@ -32,10 +32,11 @@ Oak WeChat MP XML 是面向 Oak 小程序项目的 VS Code 编辑器扩展。它
 ### WXML/XML 语言体验
 
 - WXML 语言注册、XML/HTML 注入语法和中性的 Mustache 大括号语法。
-- 微信原生组件完整目录的标签、属性、属性枚举值、悬浮说明和官方文档链接。
+- 微信原生组件完整目录的标签、属性、属性类型、枚举/布尔值补全、悬浮说明和官方文档链接。
 - `wx:if`、`wx:elif`、`wx:else`、`wx:for`、`wx:for-item`、`wx:for-index`、`wx:key` 等指令的补全、悬浮和语义颜色。
 - `bind*`、`catch*`、`mut-bind:*`、`capture-bind:*`、`capture-catch:*` 事件属性的补全、函数语义 token 和文档说明。
 - 当前模板 `usingComponents` 中 Oak 组件和微信组件的标签补全。
+- `componentGenerics` 抽象节点标签补全；存在 `{ default: '...' }` 时，使用默认组件的真实 TypeScript props 提供属性补全、悬浮、诊断和定义跳转。支持 `index.config.ts/js` 与传统 `index.json`。
 - 接受标签补全后自动插入对应闭合标签，并把光标放在标签内容区域。
 - XML/WXML 嵌套格式化、长属性列表换行、缩进和 CRLF 保留。
 - Rainbow Tags：同一嵌套深度使用低饱和度颜色，XML 与 WXML 均支持。
@@ -54,7 +55,7 @@ Oak WeChat MP XML 是面向 Oak 小程序项目的 VS Code 编辑器扩展。它
 ### OakComponent 与 TypeScript 智能能力
 
 - 读取 Oak CLI 生成的 `wechat-mp-component-props.json`，区分 `OakComponent` 和微信原生 `Component`，避免给原生组件错误追加 Oak runtime 属性。
-- 优先使用虚拟 TSX 直接导入当前 `usingComponents` 的组件类型；有 metadata 时读取 Oak CLI 生成结果，没有 metadata 时会从同级 `index.config.*` 的静态 `mp.usingComponents` 解析组件来源，再交给 tsserver；TypeScript 不可用时保留 metadata/config/native fallback。
+- 优先使用虚拟 TSX 直接导入当前 `usingComponents` 及 `componentGenerics.*.default` 的组件类型；有 metadata 时读取 Oak CLI 生成结果，没有 metadata 时会从同级 `index.config.*` 或 `index.json` 的静态配置解析组件来源，再交给 tsserver；TypeScript 不可用时保留 metadata/config/native fallback。
 - 对同级 `index.ts`/`index.tsx` 中的 `properties`、`data`、`methods` 提供模板表达式补全、悬浮和定义跳转；`formData` 会参与源映射和未声明数据检查，formData-only 字段不会被无条件当作稳定 data 补全来源。
 - `bindchange="onHotelChange"` 等事件处理器会按函数语义处理，不再显示成普通字符串；事件函数和数据字段都映射回原始 TypeScript 范围。
 - 虚拟 TSX 保留嵌套 `wx:for` 作用域、默认 `item`/`index`、`wx:key` 字段访问、Oak 注入的 `t` 和模板全局变量。
@@ -131,7 +132,7 @@ npm test
 ## 测试和打包
 
 ```powershell
-# 162 个契约/单元测试
+# 170 个契约/单元测试
 npm run test:contracts
 
 # 两套 VS Code Extension Host：正常 TypeScript + TypeScript 7 fallback
@@ -147,7 +148,7 @@ npm run package:vsix
 Extension Host 测试默认使用 VS Code `1.129.0`。可以通过 `OAK_VSCODE_EXECUTABLE` 指定本机 Code.exe；如果已经安装了打包后的扩展，可以通过 `OAK_MP_XML_EXTENSION_PATH` 让测试直接加载安装目录：
 
 ```powershell
-$env:OAK_MP_XML_EXTENSION_PATH = "$env:USERPROFILE\.vscode\extensions\oak-team.oak-wechat-mp-xml-0.0.26"
+$env:OAK_MP_XML_EXTENSION_PATH = "$env:USERPROFILE\.vscode\extensions\oak-team.oak-wechat-mp-xml-0.0.32"
 $env:OAK_VSCODE_EXECUTABLE = 'D:\Develop\Projects\oak\oak-cli\.vscode-test\vscode-win32-x64-archive-1.129.0\Code.exe'
 npm run test:vscode
 ```
@@ -156,7 +157,7 @@ npm run test:vscode
 
 ```powershell
 npm run package:vsix
-code --install-extension .\oak-wechat-mp-xml-0.0.26.vsix --force
+code --install-extension .\oak-wechat-mp-xml-0.0.32.vsix --force
 ```
 
 VSIX 使用临时 staging 目录，包含扩展运行文件、生产依赖、`@xuchangzju/oak-cli` 公共 WXML runtime 快照、语法文件和语言包；完整 Oak CLI、测试、`.vscode-test`、`package-lock.json`、构建脚本和项目进度文档不会进入安装包。这样在一个上级目录中打开多个 Oak 项目时，每个项目仍优先读取自己的 `node_modules`，没有本地依赖时则回退到 VSIX 快照。
@@ -176,13 +177,13 @@ TypeScript 7/tsgo 当前不能加载 VS Code TypeScript server plugin。请在 T
 确认：
 
 1. 当前 Oak 项目已安装 `@xuchangzju/oak-cli`，并包含 `wechat-mp/runtime` 和 `wechat-mp/shared/*` 导出；没有安装时 VSIX 应回退到内置 runtime，本地源码联调可改用 `OAK_CLI_ROOT`。
-2. 没有 metadata 时，组件所在目录应存在静态 `index.config.ts/js`，并在 `mp.usingComponents` 中声明该标签；插件会直接解析相对路径和 `@oak-*` 包别名。
-3. 当前组件出现在模板 metadata/config 的 `usingComponents` 中，或属于当前工作区可解析的 Oak 组件。
+2. 没有 metadata 时，组件所在目录应存在静态 `index.config.ts/js` 或 `index.json`，并在 `mp.usingComponents`/`usingComponents` 中声明普通组件，或在 `mp.componentGenerics`/`componentGenerics` 中声明抽象节点；插件会直接解析相对路径、`@project` 和 `@oak-*` 包别名。
+3. 当前组件出现在模板 metadata/config 的 `usingComponents` 中，或属于当前 `componentGenerics`；抽象节点有 `default` 时会导入默认组件类型，没有 default 时只保留抽象标签识别和通用 WXML 能力。
 4. OakComponent 类型能从同级 `index.ts` 和组件相对路径解析；若组件只有 WeChat `Component` 的 JS 实现，则至少需要可解析的组件来源或构建 metadata 才能显示完整属性表。
 
 ### 虚拟 TSX 与源代码不一致
 
-打开 `oak.wechatMpXml.debug.enabled`，保存模板后查看 `node_modules/.cache/oak-mp-debug/`。`.tsx.map` 中包含标准 source map 和 `x_oakMappings` 可读映射，便于定位生成片段对应的原始 WXML。
+打开 `oak.wechatMpXml.debug.enabled`，保存模板后查看模板所属 Oak 项目（向上最近的 `package.json`）下的 `node_modules/.cache/oak-mp-debug/`。`.tsx.map` 中包含标准 source map 和 `x_oakMappings` 可读映射，便于定位生成片段对应的原始 WXML。
 
 ## 项目结构
 
@@ -205,6 +206,7 @@ test/                                 # TypeScript 契约测试、Extension Host
 
 ## 相关文档
 
+- `docs/capabilities.md`：插件全部能力、架构、协议、配置、诊断、测试、边界和新会话维护上下文。
 - `progress.md`：当前实现状态、验证结果和已知边界。
 - `task_list.md`：已完成能力、维护任务和后续路线图。
 - `docs/iteration-history.md`：从 WXML 编译基础到独立插件迁移的完整迭代历史。

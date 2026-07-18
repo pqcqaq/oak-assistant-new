@@ -79,6 +79,7 @@
         "lessParse": "无法解析 `index.less`：{error}",
         "classNotFound": "Class `{className}` 未在 `index.less` 或其导入文件中声明。",
         "syntaxError": "WXML 语法错误：{error}",
+        "duplicateAttribute": "属性 `{attribute}` 在同一标签中重复，首次声明位于第 {line} 行第 {column} 列。",
         "undeclaredMethod": "`{name}` 未在同级 OakComponent methods 中声明{source}。",
         "undeclaredData": "`{name}` 未在同级 OakComponent data 或 properties 中声明{source}。",
         "formDataNotDeclared": "formData 返回了 `{name}`，但必须先在同级 OakComponent data 中声明类型和初始值{source}。",
@@ -103,6 +104,9 @@
         "source": "来源",
         "noDeclaredProps": "没有已声明的属性。",
         "prop": "属性",
+        "events": "事件",
+        "event": "事件",
+        "listeners": "监听属性",
         "attribute": "属性",
         "type": "类型",
         "field": "字段",
@@ -159,7 +163,8 @@
         "captureDetail": "捕获阶段事件绑定",
         "captureDocumentation": "在冒泡前的捕获阶段监听事件，仅触摸事件支持捕获绑定。",
         "captureCatchDetail": "阻止传播的捕获事件绑定",
-        "captureCatchDocumentation": "中断捕获并取消之后的冒泡阶段，仅触摸事件支持捕获绑定。"
+        "captureCatchDocumentation": "中断捕获并取消之后的冒泡阶段，仅触摸事件支持捕获绑定。",
+        "customDocumentation": "该组件触发自定义事件 `{event}`，可使用此属性绑定处理器。"
     },
     "command": {
         "metadataReloaded": "Oak WeChat MP XML 组件元数据已重新加载。",
@@ -186,7 +191,7 @@
         "activated": "Oak WeChat MP XML 已激活（语言={locale}）。",
         "typescriptFull": "检测到兼容的 TypeScript，已启用虚拟 TSX 语言能力。",
         "typescriptFallback": "TypeScript {version} 不支持 Oak tsserver 插件，已启用元数据回退能力。",
-        "typescriptDebugArtifacts": "虚拟 TSX={virtual}，source map={map}",
+        "typescriptDebugArtifacts": "虚拟 TSX={virtual} | source map={map}",
         "metadataWorkspace": "工作区={workspace}，组件数={count}，文件={files}",
         "metadataDocument": "文档={document}，组件数={count}，文件={file}",
         "metadataReadFailed": "读取 {file} 失败：{error}",

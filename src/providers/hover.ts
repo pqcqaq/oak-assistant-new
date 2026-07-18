@@ -1,5 +1,7 @@
 import * as vscode from 'vscode';
 import {
+    getComponentEventBindingNames,
+    getComponentEventNames,
     getBuiltinTag,
     getComponentPropsForEditor,
     getComponentPropsWithBuiltins,
@@ -44,17 +46,35 @@ function formatComponentHover(
         options.useOakComponentMetadata === true
         ? getComponentPropsForEditor(component)
         : [];
-    if (!props.length) {
+    const events = component.componentKind === 'native'
+        ? getComponentEventNames(component)
+        : [];
+    if (!props.length && !events.length) {
         markdown.appendMarkdown(t('hover.noDeclaredProps'));
         return markdown;
     }
 
-    markdown.appendMarkdown(`| ${t('hover.prop')} | ${t('hover.type')} |\n`);
-    markdown.appendMarkdown('| --- | --- |\n');
-    props.forEach((prop) => {
-        const suffix = prop.deprecated ? ` ${t('common.deprecated')}` : '';
-        markdown.appendMarkdown(`| \`${prop.name}\` | \`${prop.type || t('common.unknown')}\`${suffix} |\n`);
-    });
+    if (props.length) {
+        markdown.appendMarkdown(`| ${t('hover.prop')} | ${t('hover.type')} |\n`);
+        markdown.appendMarkdown('| --- | --- |\n');
+        props.forEach((prop) => {
+            const suffix = prop.deprecated ? ` ${t('common.deprecated')}` : '';
+            markdown.appendMarkdown(`| \`${prop.name}\` | \`${prop.type || t('common.unknown')}\`${suffix} |\n`);
+        });
+    }
+    if (events.length) {
+        if (props.length) {
+            markdown.appendMarkdown('\n');
+        }
+        markdown.appendMarkdown(`| ${t('hover.event')} | ${t('hover.listeners')} |\n`);
+        markdown.appendMarkdown('| --- | --- |\n');
+        events.forEach((event) => {
+            markdown.appendMarkdown(
+                `| \`${event}\` | ${getComponentEventBindingNames(event)
+                    .map((binding) => `\`${binding}\``).join(' / ')} |\n`
+            );
+        });
+    }
     return markdown;
 }
 

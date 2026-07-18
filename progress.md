@@ -1,8 +1,8 @@
 # Oak WeChat MP XML 进度记录
 
 最后更新：2026-07-18
-当前扩展版本：`0.0.26`
-当前仓库提交：`caebc20 feat: initialize Oak WeChat MP XML extension`
+当前扩展版本：`0.0.32`
+当前仓库基线提交：`caebc20 feat: initialize Oak WeChat MP XML extension`；当前工作树包含后续未提交迭代。
 
 ## 当前结论
 
@@ -11,7 +11,7 @@
 当前验证结果：
 
 - `npm install`：通过。
-- `npm run test:contracts`：162/162 通过，包含 config 无 metadata 组件发现、ES Module 源码风格、生产 `any` 门禁、工作区 peer dependency、公开导出解析和已安装 VSIX tsserver plugin 布局测试。
+- `npm run test:contracts`：170/170 通过，包含原生属性类型/枚举补全、标准及组件专属事件属性回归、config 无 metadata 组件发现、`componentGenerics` default/true/传统 JSON、ES Module 源码风格、生产 `any` 门禁、工作区 peer dependency、公开导出解析和已安装 VSIX tsserver plugin 布局测试。
 - `npm run test:vscode`：正常 TypeScript Extension Host 通过，TypeScript 7 fallback Extension Host 通过。
 - `npm run package:vsix`：通过，生成约 6.04 MB 的 VSIX；包内只包含 `dist` 编译产物和已编译的 tsserver plugin，不包含 `oak-cli-lib`、TypeScript 源码或完整 Oak CLI。
 - 使用 VSIX 安装目录作为 `OAK_MP_XML_EXTENSION_PATH`，并让测试 workspace 通过 `node_modules/@xuchangzju/oak-cli` 解析：再次通过完整 Extension Host 测试。
@@ -27,8 +27,10 @@ VS Code 测试日志中出现的 updater mutex 和内置 Mermaid 扩展 API 警�
 - [x] XML、HTML、WXML 语言激活和 Oak 模板路径识别。
 - [x] WXML TextMate grammar、指令和事件语义 token。
 - [x] 微信原生组件标签、属性、枚举值、悬浮和官方文档链接。
+- [x] 原生组件属性补全显示声明类型，并为枚举和布尔属性提供值候选；标准 `bindtap`/`catchtap` 与冒号自定义事件均保持函数语义。
 - [x] OakComponent 与原生 `Component` 的属性来源区分。
 - [x] `usingComponents` 标签补全。
+- [x] `componentGenerics` 抽象节点识别；default 组件接入标签/属性补全、TypeScript 悬浮、诊断和定义跳转。
 - [x] 标签补全后自动插入闭合标签和内容光标。
 - [x] XML/WXML 格式化和最大行宽配置。
 - [x] Rainbow Tags，按嵌套深度使用低饱和度颜色。
@@ -36,6 +38,7 @@ VS Code 测试日志中出现的 updater mutex 和内置 Mermaid 扩展 API 警�
 ### WXML 结构和语义诊断
 
 - [x] 开始/闭合标签配对、错配、多余闭合和不完整标签诊断。
+- [x] 重复属性只标记第二个属性，并保留首次声明位置提示，不再把整个文档标红。
 - [x] `wx:if`、`wx:elif`、`wx:else` 兄弟关系诊断。
 - [x] `wx:for`、`wx:for-item`、`wx:for-index` 的默认变量和词法作用域。
 - [x] 嵌套循环的 `item`/`index` 定位和同名作用域重复诊断。
@@ -47,6 +50,7 @@ VS Code 测试日志中出现的 updater mutex 和内置 Mermaid 扩展 API 警�
 ### 样式和资源导航
 
 - [x] `class="..."` 静态类名检查。
+- [x] LESS 自动读取根目录和 `tsconfig/` 目录下的 paths 配置，解析 `@project` 与 Oak 包别名。
 - [x] 同级 `index.less`、相对 import、`node_modules` LESS 和生成选择器解析。
 - [x] LESS 类名定义跳转、悬浮详情和匹配类名实线装饰。
 - [x] 不匹配类名保留警告和原有诊断样式。
@@ -66,6 +70,8 @@ VS Code 测试日志中出现的 updater mutex 和内置 Mermaid 扩展 API 警�
 - [x] TypeScript 6 及以下的 tsserver plugin 注册。
 - [x] TypeScript 7/tsgo 警告和 metadata/native fallback。
 - [x] build 侧虚拟 TSX diagnostics，并映射回 XML/WXML。
+- [x] 原生微信 Component 静态扫描 `triggerEvent`，补全和悬浮自定义事件监听属性。
+- [x] 事件处理器值（如 `catch:lintap="sendCaptcha"`）放行到虚拟 TSX 的 hover、定义和补全请求。
 
 ### 工程化和可维护性
 
@@ -79,13 +85,14 @@ VS Code 测试日志中出现的 updater mutex 和内置 Mermaid 扩展 API 警�
 - [x] 生产函数参数和回调边界显式类型化，`tsc` 生产编译开启 `strict` 与 `noImplicitAny`；测试 mock 通过独立配置隔离。
 - [x] 契约测试、Extension Host 测试、TypeScript 7 fallback 测试。
 - [x] 独立 Git 仓库初始化和初始提交。
+- [x] `docs/capabilities.md` 完整记录当前能力、架构、协议、配置、诊断、测试、边界和新会话维护规则。
 
 ## 当前边界
 
 1. TypeScript 7/tsgo 目前不能加载 VS Code TypeScript server plugin。插件会保留 metadata/native fallback，但无法提供完整虚拟 TSX 类型能力。
 2. 动态拼接的 class 名称只能在静态可推断部分进行 LESS 检查；运行时生成的任意字符串不会被错误猜测。
 3. WXML 表达式会转换为 TypeScript 可分析的虚拟 TSX 子集，微信运行时独有的非 TypeScript 语义仍以 Oak CLI 专用检查为准。
-4. 完整语言能力要求当前 Oak 工作区安装带 `wechat-mp/runtime` 公开导出的 `@xuchangzju/oak-cli`；VSIX 不再内置复制的 runtime。
+4. 完整语言能力优先使用当前 Oak 工作区安装的 `@xuchangzju/oak-cli`；VSIX 只内置 `wechat-mp/runtime` 和共享 WXML/LESS/native 数据的精简编译快照，不携带完整 Oak CLI。
 5. 旧版 oak-cli 中的插件源码暂时保留，用于兼容现有安装命令和构建链；后续编辑器代码的主维护位置是本项目。
 
 ## 下一阶段任务
@@ -96,3 +103,29 @@ VS Code 测试日志中出现的 updater mutex 和内置 Mermaid 扩展 API 警�
 - [ ] 增加跨工作区、多根 workspace、monorepo metadata 路径的 Extension Host 覆盖。
 - [ ] 继续补齐微信官方组件属性和文档目录的增量同步测试。
 - [ ] 评估 TypeScript 7 官方 plugin API 稳定后的完整启用方案。
+
+## 2026-07-18 虚拟 TSX 框架类型重构
+
+- 已开始核对 Oak CLI 虚拟模板头部与 `oak-frontend-base/es/types/Page.d.ts` 的真实类型来源。
+- 已确认当前虚拟 TSX 曾重复手写框架 data/methods，现已改为由 TypeChecker 提取并组合真实的 `OakComponentData` 和 Oak methods 类型。
+- Oak CLI 现在通过 tsserver `TypeChecker` 读取已实例化的 `OakComponentOption` 泛型和组件各 section 类型，生成带 source map 的 `SourceContext`。
+- 虚拟 TSX 不再生成 `RuntimeContext` 或独立的 `t` 函数声明；模板表达式统一使用 `ctx.<name>`。
+- 框架成员从真实的 `this.state`、`this.props` 和 Oak 方法类型中按成员提取；虚拟文件只引用 `oak-frontend-base` 的公开类型索引，避免展开完整递归泛型导致 tsserver 栈溢出。
+- 对没有可用 `this` 上下文的 OakComponent，保留按公开 Oak 类型成员索引的轻量回退；原生微信 `Component` 不会误用 Oak 框架上下文。
+- Oak CLI 的 WXML TypeScript 契约测试已覆盖 `ctx.t`、Oak 状态、自定义方法、未知变量诊断和 source map 映射，当前 10/10 通过。
+
+## 2026-07-18 componentGenerics/default 支持
+
+- 已确认目标场景为 `oak-general-business/src/components/userEntityGrant/claim/index.xml` 中的抽象节点 `ueg-picker`。
+- 本轮采用真实 VS Code Extension Host 测试优先：先复现 default 组件的补全、悬浮和类型分析缺失，再修改实现并回归。
+- 实现前已确认 Oak CLI 配置模型和路径重写规则具备 `componentGenerics` 基础，而插件 metadata/store/provider 链路尚未接入。
+- 同步本地 `oak-skills` 被该仓库已有未提交修改阻止；已保留修改并继续，不执行 stash/reset。
+- 已先新增真实 Extension Host fixture：`componentGenerics['generic-picker'].default` 指向一个仅存在于源码的 OakComponent，测试标签候选、属性候选、悬浮和定义。
+- 修复前运行 `npm run test:vscode`，Extension Host 确实加载扩展并在 `tagCompletions.includes('generic-picker')` 处失败，完成红灯基线。
+- 第一轮实现后真实 Host 已出现 `generic-picker` 标签候选；属性测试暴露 fixture default 相对路径错误，已修正测试数据后继续验证。
+- 便携式正常 TypeScript Host 和 TypeScript 7 fallback Host 均通过；正常 Host 验证 default 组件属性、标签/属性悬浮和定义跳转。
+- 真实 `oak-general-business/src/components/userEntityGrant/claim/index.xml` Host 回归通过：`ueg-picker` 使用 `./ubPicker/index.ts` 的 TypeScript props，并可跳转到 default 源文件。
+- 契约测试增至 170/170，覆盖 `CreateComponentConfig`、传统 `index.json`、`true` 抽象节点和 default 相对路径。
+- Oak CLI build 侧 `xml-props` 同步接入 `componentGenerics`：所有抽象节点进入合法标签作用域，default 组件进入属性检查、metadata 和虚拟 TSX descriptor。
+- Oak CLI `npm run build` 通过；`xml-props.test.js` 12/12 通过，包含 default 组件属性诊断和虚拟 TSX 真实 import。
+- `oak-wechat-mp-xml-0.0.32.vsix` 已解包到临时扩展目录并作为 `OAK_MP_XML_EXTENSION_PATH` 运行完整正常/fallback Extension Host，两套均通过；VS Code 测试宿主的 mutex/Mermaid API 警告不影响退出码 0。

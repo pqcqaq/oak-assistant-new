@@ -22,6 +22,7 @@ import {
     getActiveCompletionDebugInfo,
     getCompletionDebugInfo,
     getPropCompletionContext,
+    mergeCompletionLists,
     pickCurrentProp,
     provideCompletionItems,
 } from './src/providers/completion';
@@ -59,7 +60,10 @@ import {
     getOpenTagRangeAt,
     isInsideQuotedValue,
 } from './src/providers/template-context';
-import { OakTypeScriptTemplateService } from './src/providers/typescript';
+import {
+    OakTypeScriptTemplateService,
+    writeProjectDebugArtifacts,
+} from './src/providers/typescript';
 import {
     TEMPLATE_FILE_PATTERNS,
     TEMPLATE_LANGUAGES,
@@ -309,8 +313,19 @@ function registerLanguageProviders(
             XML_DOCUMENT_SELECTOR,
             {
                 async provideCompletionItems(document, position) {
-                    return await typeScriptService.provideCompletionItems(document, position) ||
-                        provideCompletionItems(metadataStore, document, position);
+                    const metadataItems = provideCompletionItems(
+                        metadataStore,
+                        document,
+                        position
+                    );
+                    const typeScriptItems = await typeScriptService.provideCompletionItems(
+                        document,
+                        position
+                    );
+                    return mergeCompletionLists(metadataItems, typeScriptItems);
+                },
+                async resolveCompletionItem(item) {
+                    return await typeScriptService.resolveCompletionItem(item);
                 },
             },
             '<',
@@ -319,7 +334,10 @@ function registerLanguageProviders(
             '\t',
             '-',
             ':',
-            '.'
+            '.',
+            '=',
+            '"',
+            "'"
         ),
         vscode.languages.registerDefinitionProvider(
             XML_DOCUMENT_SELECTOR,
@@ -532,6 +550,7 @@ const __test = {
     safeUpdateDiagnostics,
     showTypeScriptCompatibilityWarning,
     toggleComponentTagHover,
+    writeProjectDebugArtifacts,
 };
 
 export {

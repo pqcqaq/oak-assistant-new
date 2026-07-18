@@ -180,10 +180,11 @@ WXML 解析入口
 - 插件通过编译后的 `dist/oak-cli-resolver.js` 优先解析当前工作区的 `node_modules/@xuchangzju/oak-cli`。
 - 本地开发支持同级 `../oak-cli`，特殊目录支持 `OAK_CLI_ROOT`。
 - 删除 `oak-cli-lib`、`sync-oak-cli-runtime.js`、postinstall 和测试前同步步骤。
-- VSIX 不再携带 Oak CLI runtime 副本，也不会把约 39 MB 的完整 Oak CLI 发布包打进扩展。
+- VSIX 不再携带约 39 MB 的完整 Oak CLI runtime/命令行副本，也不会把完整 Oak CLI 发布包打进扩展；当前发布流程只 staging 公开的精简编译 runtime 快照。
 - 新增真实 workspace `node_modules` peer dependency 和公开导出契约测试。
 
 这一调整消除了 runtime 双源问题。Oak CLI 继续是编译期 metadata、build diagnostics 和共享分析器的唯一权威来源，插件只消费它的公开包接口。
+当前开发环境仍优先读取 workspace/sibling Oak CLI；发布 VSIX 时只 staging 公开的编译 runtime 和共享 WXML/LESS/native 数据快照，不携带完整 Oak CLI。
 
 ## 阶段十：生产代码 TypeScript 化（2026-07-18）
 
@@ -200,9 +201,9 @@ WXML 解析入口
 
 ## 当前验证基线
 
-截至 `caebc20`：
+截至插件 `0.0.32` 当前工作树：
 
-- 159 个契约/单元测试通过，包含 ES Module 源码风格、生产 `any` 门禁、Oak CLI workspace dependency 和已安装 VSIX tsserver plugin 布局解析。
+- 170 个契约/单元测试通过，包含原生组件属性类型/枚举/事件、componentGenerics default/true、ES Module 源码风格、生产 `any` 门禁、Oak CLI workspace dependency 和已安装 VSIX tsserver plugin 布局解析。
 - 正常 TypeScript Extension Host 通过。
 - TypeScript 7 fallback Extension Host 通过。
 - 从真实安装 VSIX 目录加载并通过 Extension Host 测试。
@@ -210,3 +211,31 @@ WXML 解析入口
 - VSIX 生成、安装和运行时文件包含校验通过。
 
 后续新增能力应继续在 `progress.md` 和 `task_list.md` 更新状态，并为每个用户可见行为增加契约或 Extension Host 回归测试。
+
+## 阶段十一：属性语言服务完善和能力文档化（2026-07-18）
+
+当前 `0.0.31` 迭代补齐了标签属性开发体验：
+
+- metadata 和 TypeScript completion 合并，OakComponent 使用真实 TypeScript 类型，native component 保留官方属性详情。
+- 原生属性候选显示类型，枚举属性和 boolean 属性支持值补全，未闭合引号也能工作。
+- 注册 `=`、单双引号等触发字符，让属性值候选更接近输入时即时提示。
+- 标准 `bindtap`/`catchtap`、冒号自定义事件和原生 `eventhandle` 属性都按函数语义处理。
+- 原生专属事件如 `bindgetphonenumber`、`bindchooseavatar`、`bindload`、`binderror` 参与语义 token、事件处理器补全和类型服务。
+- `completionDetails` 通过 Oak CLI tsserver plugin 按需取得 TypeScript 候选详情，避免一次性生成庞大属性表。
+- 修正 debug 测试对新型 `SourceContextFramework`/`SourceContextCustom` 输出的契约预期。
+- 新增 `docs/capabilities.md`，集中记录运行范围、所有编辑器能力、Oak CLI 协作、配置、协议、边界、测试和后续维护规则。
+
+完整能力清单以 [`docs/capabilities.md`](capabilities.md) 为准；本历史文件保留演进背景，`README.md` 保留安装和快速使用说明。
+
+## 阶段十二：componentGenerics/default 抽象节点类型支持（2026-07-18）
+
+当前 `0.0.32` 迭代补齐了微信小程序抽象节点分析：
+
+- `index.config.ts/js` 的 `mp.componentGenerics` 和传统 `index.json.componentGenerics` 进入组件配置解析链路。
+- `true` 抽象节点进入当前模板标签作用域，不伪造未知 props。
+- `{ default: '...' }` 复用 `usingComponents` 的相对路径、`@project`、Oak 包 alias 和包解析逻辑。
+- default 组件进入虚拟 TSX descriptor；OakComponent 直接导入真实 TypeScript 类型，native Component 复用静态属性/事件扫描。
+- metadata 的 `usingComponents` 作用域与同级静态配置合并，避免 build metadata 没记录 generic 标签时把它过滤掉。
+- Oak CLI build 的 XML 属性检查、metadata 和虚拟 TSX 同步使用 generic default，避免编辑器正确而构建漏检。
+- 先新增真实 Extension Host 红灯测试，再实现并验证；便携 fixture 和 `oak-general-business/userEntityGrant/claim/index.xml` 的 `ueg-picker -> ./ubPicker/index.ts` 均通过。
+- 契约测试增至 170/170。

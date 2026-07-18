@@ -199,8 +199,44 @@ async function run() {
             );
             const childHoverText = getHoverText(childTagHovers);
             assert.match(childHoverText, /OakComponent|title: string/u);
+
+            const virtualCode = 'const debugProjectRoot = true;\n';
+            const virtualFileName = path.join(
+                path.dirname(document.uri.fsPath),
+                'index.__oak_xml.tsx'
+            );
+            const artifacts = extensionApi.writeProjectDebugArtifacts(
+                document,
+                {
+                    code: virtualCode,
+                    fileName: virtualFileName,
+                    sourceMap: {
+                        mappings: [],
+                        toGeneratedOffset() { return undefined; },
+                        toSourceRange() { return undefined; },
+                    },
+                },
+                virtualCode
+            );
+            assert.equal(
+                path.normalize(artifacts.outputFilePath).toLowerCase(),
+                path.normalize(path.join(
+                    workspacePath,
+                    'projects',
+                    project,
+                    'node_modules',
+                    '.cache',
+                    'oak-mp-debug',
+                    'src',
+                    'pages',
+                    'home',
+                    'index.__oak_xml.tsx'
+                )).toLowerCase()
+            );
+            assert.equal(fs.existsSync(artifacts.outputFilePath), true);
+            assert.equal(fs.existsSync(artifacts.mapFilePath), true);
         }
-        console.log('PASS nested Oak projects keep metadata scoped inside one workspace');
+        console.log('PASS nested Oak projects keep metadata and debug artifacts scoped inside each project');
     }
 
     if (process.env.OAK_MP_XML_TEST_TYPESCRIPT_FALLBACK === '1') {
@@ -454,12 +490,78 @@ async function run() {
                 document.positionAt(tagOffset)
             );
             const tagHoverText = getHoverText(tagHovers);
-            assert.match(tagHoverText, /TemplateComponent/u);
+            assert.match(tagHoverText, /OptionBaseRoomDetail/u);
             assert.doesNotMatch(
                 tagHoverText,
                 /No declared props|没有已声明的属性/u
             );
             console.log('PASS real workspace Oak component tag hover comes from TypeScript');
+        }
+        if (
+            document.getText().includes('<ueg-picker') &&
+            existingDocument.replace(/\\/gu, '/').includes(
+                '/userEntityGrant/claim/index.xml'
+            )
+        ) {
+            await vscode.window.showTextDocument(document, { preview: false });
+            const genericCompletions = await waitForCompletion(
+                document,
+                '<ueg-picker\n            ',
+                'disabled'
+            );
+            const genericTagOffset = document.getText().indexOf('<ueg-picker') + 2;
+            const genericTagHovers = await vscode.commands.executeCommand(
+                'vscode.executeHoverProvider',
+                document.uri,
+                document.positionAt(genericTagOffset)
+            );
+            const genericTagHoverText = getHoverText(genericTagHovers);
+            assert.match(genericTagHoverText, /UegPicker/u);
+            assert.match(genericTagHoverText, /relationIds/u);
+            const disabledOffset = document.getText().indexOf(
+                'disabled',
+                document.getText().indexOf('<ueg-picker')
+            ) + 2;
+            const disabledHovers = await vscode.commands.executeCommand(
+                'vscode.executeHoverProvider',
+                document.uri,
+                document.positionAt(disabledOffset)
+            );
+            assert.match(getHoverText(disabledHovers), /disabled\??: boolean/u);
+            const entityOffset = document.getText().indexOf(
+                'entity=',
+                document.getText().indexOf('<ueg-picker')
+            ) + 2;
+            const entityHovers = await vscode.commands.executeCommand(
+                'vscode.executeHoverProvider',
+                document.uri,
+                document.positionAt(entityOffset)
+            );
+            assert.match(getHoverText(entityHovers), /entity\??:/u);
+            const relationIdsOffset = document.getText().indexOf(
+                'relationIds=',
+                document.getText().indexOf('<ueg-picker')
+            ) + 2;
+            const relationIdsHovers = await vscode.commands.executeCommand(
+                'vscode.executeHoverProvider',
+                document.uri,
+                document.positionAt(relationIdsOffset)
+            );
+            assert.match(getHoverText(relationIdsHovers), /relationIds\??: string\[\]/u);
+            const genericDefinitions = await vscode.commands.executeCommand(
+                'vscode.executeDefinitionProvider',
+                document.uri,
+                document.positionAt(genericTagOffset)
+            );
+            const expectedSourcePath = path.normalize(path.join(
+                path.dirname(existingDocument),
+                'ubPicker',
+                'index.ts'
+            )).toLowerCase();
+            assert.ok(genericDefinitions.some((definition) => (
+                path.normalize(definition.uri.fsPath).toLowerCase() === expectedSourcePath
+            )));
+            console.log('PASS userEntityGrant ueg-picker uses componentGenerics default TypeScript type');
         }
         console.log('PASS analysis failures publish a visible fallback diagnostic');
         return;
@@ -485,8 +587,49 @@ async function run() {
     assert.ok(tagCompletions.includes('swiper'));
     assert.ok(tagCompletions.includes('oak-card'));
     assert.ok(tagCompletions.includes('native-popup'));
+    assert.ok(tagCompletions.includes('generic-picker'));
     assert.equal(tagCompletions.includes('unrelated-component'), false);
     console.log('PASS tag completion combines native and current usingComponents tags');
+
+    const genericCompletions = await waitForCompletion(
+        document,
+        '<generic-picker ',
+        'genericValue'
+    );
+    assert.ok(genericCompletions.includes('oakPath'));
+    const genericTagOffset = document.getText().indexOf('<generic-picker') + 2;
+    const genericTagHovers = await vscode.commands.executeCommand(
+        'vscode.executeHoverProvider',
+        document.uri,
+        document.positionAt(genericTagOffset)
+    );
+    const genericTagHoverText = getHoverText(genericTagHovers);
+    assert.match(genericTagHoverText, /GenericPicker/u);
+    assert.match(genericTagHoverText, /genericValue/u);
+    const genericPropOffset = document.getText().indexOf('genericValue') + 2;
+    const genericPropHovers = await vscode.commands.executeCommand(
+        'vscode.executeHoverProvider',
+        document.uri,
+        document.positionAt(genericPropOffset)
+    );
+    assert.match(getHoverText(genericPropHovers), /genericValue\??: boolean/u);
+    const genericTagDefinitions = await vscode.commands.executeCommand(
+        'vscode.executeDefinitionProvider',
+        document.uri,
+        document.positionAt(genericTagOffset)
+    );
+    assert.ok(genericTagDefinitions.length > 0);
+    assert.equal(
+        path.normalize(genericTagDefinitions[0].uri.fsPath).toLowerCase(),
+        path.normalize(path.join(
+            workspacePath,
+            'src',
+            'components',
+            'genericPicker',
+            'index.ts'
+        )).toLowerCase()
+    );
+    console.log('PASS componentGenerics default drives real TypeScript editing features');
 
     const editor = vscode.window.activeTextEditor;
     assert.equal(await replaceDocument(document, '<oa>'), true);
@@ -611,7 +754,7 @@ async function run() {
         );
         assert.match(
             debugVirtualSource,
-            /type OakTemplateSourceContext = \{/u,
+            /type OakTemplateSourceContext(?:Framework|Custom) =/u,
             'Debug output must include the component context appended by tsserver.'
         );
         const debugSourceMap = JSON.parse(
@@ -807,7 +950,7 @@ async function run() {
         );
         const oakTagHoverText = getHoverText(oakTagHovers);
         assert.match(oakTagHoverText, /oakValue: string/u);
-        assert.match(oakTagHoverText, /OakTemplateComponent/u);
+        assert.match(oakTagHoverText, /OakCard/u);
         assert.doesNotMatch(oakTagHoverText, /No declared props|没有已声明的属性/u);
         const oakValueOffset = document.getText().indexOf('oakValue') + 2;
         const oakValueHovers = await vscode.commands.executeCommand(
@@ -839,6 +982,14 @@ async function run() {
         assert.ok(nativeComponentCompletions.includes('show'));
         assert.equal(nativeComponentCompletions.includes('oakPath'), false);
         assert.equal(nativeComponentCompletions.includes('oakId'), false);
+        const nativeBuiltinCompletions = await getCompletionLabelsAt(
+            document,
+            '<button '
+        );
+        assert.ok(nativeBuiltinCompletions.includes('type'));
+        assert.ok(nativeBuiltinCompletions.includes('disabled'));
+        assert.ok(nativeBuiltinCompletions.includes('bindtap'));
+        console.log('PASS WeChat native component attributes expose names and types');
         const nativeTagOffset = document.getText().indexOf('<native-popup') + 2;
         const nativeTagHovers = await vscode.commands.executeCommand(
             'vscode.executeHoverProvider',

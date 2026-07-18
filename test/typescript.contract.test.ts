@@ -71,12 +71,12 @@ test('virtual TSX prefixes component context roots and preserves WXS and globals
     ].join('\n');
     const virtual = createVirtual(source);
     assert.match(virtual.code, /void \(ctx\.title\);/u);
-    assert.match(virtual.code, /void \(t\('name'\)\);/u);
+    assert.match(virtual.code, /void \(ctx\.t\('name'\)\);/u);
     assert.match(
         virtual.code,
         /void \(Math\.max\(ctx\.count, money\.round\(ctx\.total\)\)\);/u
     );
-    assert.doesNotMatch(virtual.code, /ctx\.(?:t|Math|money)(?:\W|$)/u);
+    assert.doesNotMatch(virtual.code, /ctx\.(?:Math|money)(?:\W|$)/u);
 });
 
 test('virtual TSX emits valid string expressions for multiple Mustaches in one attribute', () => {
@@ -115,7 +115,7 @@ test('virtual TSX emits valid string expressions for multiple Mustaches in one a
     }
 });
 
-test('virtual TSX includes typed Oak runtime data and methods', () => {
+test('virtual TSX delegates Oak context typing to the TypeScript integration', () => {
     const virtual = createVirtual([
         '<view wx:if="{{oakLoading || oakExecuting}}" bindtap="refresh">',
         '  {{oakPagination.currentPage}}',
@@ -123,14 +123,9 @@ test('virtual TSX includes typed Oak runtime data and methods', () => {
     ].join('\n'));
     assert.equal(virtual.contextTypeName, 'OakTemplateContext');
     assert.equal(virtual.sourceContextTypeName, 'OakTemplateSourceContext');
-    assert.match(virtual.code, /type OakTemplateRuntimeContext = \{/u);
-    assert.match(
-        virtual.code,
-        /type OakTemplateContext = OakTemplateSourceContext & OakTemplateRuntimeContext;/u
-    );
+    assert.match(virtual.code, /type OakTemplateContext = OakTemplateSourceContext;/u);
+    assert.doesNotMatch(virtual.code, /OakTemplateRuntimeContext/u);
     assert.doesNotMatch(virtual.code, /__OakContext|__OakPluginContext/u);
-    assert.match(virtual.code, /oakLoading: boolean;/u);
-    assert.match(virtual.code, /refresh: \(pageNumber\?: number\) => Promise<void>;/u);
     assert.match(virtual.code, /if \(ctx\.oakLoading \|\| ctx\.oakExecuting\) \{/u);
     assert.match(virtual.code, /void \(ctx\.refresh\);/u);
     assert.match(virtual.code, /void \(ctx\.oakPagination\.currentPage\);/u);
@@ -165,14 +160,38 @@ test('virtual TSX emits used Oak and native component prop surfaces only', () =>
             },
         ],
     });
+    assert.match(virtual.code, /declare const OrderPay:/u);
+    assert.match(virtual.code, /declare const LPopup:/u);
     assert.match(virtual.code, /typeof import\("\.\.\/\.\.\/components\/orderPay\/index"\)\.default/u);
     assert.match(virtual.code, /props: \{ show\?: boolean \}/u);
     assert.match(virtual.code, /accountId=\{ctx\.accountId\}/u);
     assert.match(
         virtual.code,
-        /autoStartPay=\{undefined as unknown as OakTemplateStaticValue<typeof OakTemplateComponent0, "autoStartPay", "true">\}/u
+        /autoStartPay=\{undefined as unknown as OakTemplateStaticValue<typeof OrderPay, "autoStartPay", "true">\}/u
     );
     assert.doesNotMatch(virtual.code, /components\/unused/u);
+    assert.doesNotMatch(virtual.code, /OakTemplateComponent\d+/u);
+});
+
+test('virtual TSX normalizes component tag keys into readable unique identifiers', () => {
+    const source = [
+        '<option-baseRoom-detail />',
+        '<foo-bar />',
+        '<foo_bar />',
+    ].join('\n');
+    const virtual = createVirtual(source, {
+        components: [
+            { tagName: 'option-baseRoom-detail', componentKind: 'native' },
+            { tagName: 'foo-bar', componentKind: 'native' },
+            { tagName: 'foo_bar', componentKind: 'native' },
+        ],
+    });
+    assert.match(virtual.code, /declare const OptionBaseRoomDetail:/u);
+    assert.match(virtual.code, /declare const FooBar:/u);
+    assert.match(virtual.code, /declare const FooBar2:/u);
+    assert.match(virtual.code, /<OptionBaseRoomDetail/u);
+    assert.match(virtual.code, /<FooBar \/>/u);
+    assert.match(virtual.code, /<FooBar2 \/>/u);
 });
 
 test('virtual TSX maps expression identifiers back to exact WXML offsets', () => {
@@ -442,7 +461,7 @@ test('build diagnostics map imported component and context errors back to WXML',
                 byRangeText.get('missingValue').messageText,
                 '\n'
             ),
-            /OakTemplateContext/u
+            /OakTemplateSourceContext(?:Custom)?/u
         );
         assert.ok(diagnostics.every((diagnostic) => (
             path.normalize(diagnostic.file.fileName) === path.normalize(templateFileName)

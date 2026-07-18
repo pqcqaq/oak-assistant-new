@@ -3,7 +3,7 @@
 这份清单用于区分已经交付的能力、需要持续维护的契约和下一阶段的工程任务。完成项必须有对应测试或可复现的验证命令；不要只根据 UI 现象勾选。
 
 最后核验：2026-07-18
-基线：159 个契约/单元测试、正常 Extension Host、TypeScript 7 fallback Extension Host 和已安装 VSIX 宿主均已按新的 peer dependency 模型通过。
+基线：170 个契约/单元测试、正常 Extension Host、TypeScript 7 fallback Extension Host、真实 `oak-general-business` componentGenerics Host 场景和已安装 VSIX 宿主均已按新的 peer dependency 模型通过。
 
 ## P0：已交付能力
 
@@ -11,10 +11,11 @@
 
 - [x] 注册 XML、HTML、WXML 模板语言。
 - [x] 提供 WXML grammar、指令和事件语义颜色。
-- [x] 提供微信原生组件全量标签、属性和枚举值提示。
+- [x] 提供微信原生组件全量标签、属性类型、枚举/布尔值和事件属性提示。
 - [x] 原生组件悬浮区分微信官方来源，不追加 Oak runtime props。
 - [x] OakComponent 悬浮显示 TypeScript 来源和类型。
 - [x] `usingComponents` 标签补全。
+- [x] `componentGenerics` 抽象节点补全，并用 `default` 组件提供真实 TypeScript 属性、悬浮和跳转。
 - [x] 标签补全接受后插入闭合标签。
 - [x] XML/WXML 格式化。
 - [x] Rainbow Tags 和配置开关。
@@ -60,6 +61,7 @@
 - [x] VS Code Extension Host 测试。
 - [x] 已安装 VSIX 目录测试。
 - [x] Git `main` 分支和初始提交。
+- [x] 完整能力文档：为后续会话记录插件能力、架构、配置、协议、边界和验证方式。
 
 ## P1：持续维护契约
 

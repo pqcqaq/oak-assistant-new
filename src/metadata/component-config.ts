@@ -2,6 +2,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as ts from 'typescript';
 import type {
+    ComponentEvent,
+    ComponentGenericMetadata,
     ComponentKind,
     ComponentMetadata,
     ComponentProp,
@@ -13,6 +15,7 @@ const CONFIG_FILE_NAMES = [
     'index.config.tsx',
     'index.config.js',
     'index.config.jsx',
+    'index.json',
 ];
 
 const COMPONENT_SOURCE_EXTENSIONS = [
@@ -30,6 +33,11 @@ interface ConfiguredComponentOptions {
 interface PackageRequest {
     packageName: string;
     subPath: string;
+}
+
+interface ConfiguredComponentGeneric {
+    defaultRequest?: string;
+    tagName: string;
 }
 
 function getPropertyName(node: ts.PropertyName | undefined): string | undefined {
@@ -68,8 +76,9 @@ function getObjectLiteralProperty(
         : undefined;
 }
 
-function findUsingComponentsObject(
-    sourceFile: ts.SourceFile
+function findMpConfigObjectProperty(
+    sourceFile: ts.SourceFile,
+    propertyName: string
 ): ts.ObjectLiteralExpression | undefined {
     let result: ts.ObjectLiteralExpression | undefined;
 
@@ -78,9 +87,9 @@ function findUsingComponentsObject(
         if (!mp || !ts.isObjectLiteralExpression(mp)) {
             return;
         }
-        const usingComponents = getObjectLiteralProperty(mp, 'usingComponents');
-        if (usingComponents && ts.isObjectLiteralExpression(usingComponents)) {
-            result = usingComponents;
+        const property = getObjectLiteralProperty(mp, propertyName);
+        if (property && ts.isObjectLiteralExpression(property)) {
+            result = property;
         }
     }
 
@@ -104,10 +113,39 @@ function findUsingComponentsObject(
     return result;
 }
 
+function parseJsonConfig(
+    source: string,
+    configFilePath: string
+): Record<string, unknown> | undefined {
+    if (path.extname(configFilePath).toLowerCase() !== '.json') {
+        return undefined;
+    }
+    try {
+        const value = JSON.parse(source) as unknown;
+        return value && typeof value === 'object' && !Array.isArray(value)
+            ? value as Record<string, unknown>
+            : undefined;
+    } catch (_error) {
+        return undefined;
+    }
+}
+
 function collectUsingComponents(
     source: string,
     configFilePath: string
 ): Array<{ request: string; tagName: string }> {
+    const jsonConfig = parseJsonConfig(source, configFilePath);
+    if (jsonConfig) {
+        const usingComponents = jsonConfig.usingComponents;
+        if (!usingComponents || typeof usingComponents !== 'object' || Array.isArray(usingComponents)) {
+            return [];
+        }
+        return Object.entries(usingComponents).flatMap(([tagName, request]) => (
+            typeof request === 'string' && tagName
+                ? [{ request, tagName }]
+                : []
+        ));
+    }
     const sourceFile = ts.createSourceFile(
         configFilePath,
         source,
@@ -119,7 +157,10 @@ function collectUsingComponents(
                 ? ts.ScriptKind.JS
                 : ts.ScriptKind.TS
     );
-    const usingComponents = findUsingComponentsObject(sourceFile);
+    const usingComponents = findMpConfigObjectProperty(
+        sourceFile,
+        'usingComponents'
+    );
     if (!usingComponents) {
         return [];
     }
@@ -139,6 +180,77 @@ function collectUsingComponents(
             request: initializer.text,
             tagName,
         }];
+    });
+}
+
+function collectComponentGenerics(
+    source: string,
+    configFilePath: string
+): ConfiguredComponentGeneric[] {
+    const jsonConfig = parseJsonConfig(source, configFilePath);
+    if (jsonConfig) {
+        const componentGenerics = jsonConfig.componentGenerics;
+        if (
+            !componentGenerics ||
+            typeof componentGenerics !== 'object' ||
+            Array.isArray(componentGenerics)
+        ) {
+            return [];
+        }
+        return Object.entries(componentGenerics).flatMap(([tagName, value]) => {
+            if (!tagName || value === true) {
+                return tagName ? [{ tagName }] : [];
+            }
+            if (!value || typeof value !== 'object' || Array.isArray(value)) {
+                return [];
+            }
+            const defaultRequest = (value as Record<string, unknown>).default;
+            return typeof defaultRequest === 'string'
+                ? [{ defaultRequest, tagName }]
+                : [{ tagName }];
+        });
+    }
+
+    const sourceFile = ts.createSourceFile(
+        configFilePath,
+        source,
+        ts.ScriptTarget.Latest,
+        true,
+        /\.[jt]sx$/iu.test(configFilePath)
+            ? ts.ScriptKind.TSX
+            : /\.js$/iu.test(configFilePath)
+                ? ts.ScriptKind.JS
+                : ts.ScriptKind.TS
+    );
+    const componentGenerics = findMpConfigObjectProperty(
+        sourceFile,
+        'componentGenerics'
+    );
+    if (!componentGenerics) {
+        return [];
+    }
+    return componentGenerics.properties.flatMap((property) => {
+        if (!ts.isPropertyAssignment(property)) {
+            return [];
+        }
+        const tagName = getPropertyName(property.name);
+        if (!tagName) {
+            return [];
+        }
+        const initializer = unwrapExpression(property.initializer);
+        if (initializer.kind === ts.SyntaxKind.TrueKeyword) {
+            return [{ tagName }];
+        }
+        if (!ts.isObjectLiteralExpression(initializer)) {
+            return [];
+        }
+        const defaultValue = getObjectLiteralProperty(initializer, 'default');
+        return defaultValue && (
+            ts.isStringLiteral(defaultValue) ||
+            ts.isNoSubstitutionTemplateLiteral(defaultValue)
+        )
+            ? [{ defaultRequest: defaultValue.text, tagName }]
+            : [{ tagName }];
     });
 }
 
@@ -212,18 +324,51 @@ function readStaticStringArray(
     ));
 }
 
+function collectWechatComponentEvents(
+    options: ts.ObjectLiteralExpression
+): ComponentEvent[] {
+    const names = new Set<string>();
+
+    function visit(node: ts.Node): void {
+        if (
+            ts.isCallExpression(node) &&
+            ts.isPropertyAccessExpression(node.expression) &&
+            node.expression.expression.kind === ts.SyntaxKind.ThisKeyword &&
+            node.expression.name.text === 'triggerEvent'
+        ) {
+            const eventName = node.arguments[0] && unwrapExpression(node.arguments[0]);
+            if (
+                eventName &&
+                (ts.isStringLiteral(eventName) ||
+                    ts.isNoSubstitutionTemplateLiteral(eventName)) &&
+                eventName.text
+            ) {
+                names.add(eventName.text);
+            }
+        }
+        ts.forEachChild(node, visit);
+    }
+
+    visit(options);
+    return Array.from(names, (name) => ({ name }));
+}
+
 function extractNativeComponentProperties(
     sourcePath: string,
     fileSystem: FileSystemLike
-): { externalClasses: string[]; props: ComponentProp[] } {
+): {
+    events: ComponentEvent[];
+    externalClasses: string[];
+    props: ComponentProp[];
+} {
     if (!fileSystem.readFileSync) {
-        return { externalClasses: [], props: [] };
+        return { events: [], externalClasses: [], props: [] };
     }
     let source: string;
     try {
         source = fileSystem.readFileSync(sourcePath, 'utf8');
     } catch (_error) {
-        return { externalClasses: [], props: [] };
+        return { events: [], externalClasses: [], props: [] };
     }
     const sourceFile = ts.createSourceFile(
         sourcePath,
@@ -234,7 +379,7 @@ function extractNativeComponentProperties(
     );
     const options = findWechatComponentObject(sourceFile);
     if (!options) {
-        return { externalClasses: [], props: [] };
+        return { events: [], externalClasses: [], props: [] };
     }
     const properties = getObjectLiteralProperty(options, 'properties');
     const props = properties && ts.isObjectLiteralExpression(properties)
@@ -261,6 +406,7 @@ function extractNativeComponentProperties(
         })
         : [];
     return {
+        events: collectWechatComponentEvents(options),
         externalClasses: readStaticStringArray(
             getObjectLiteralProperty(options, 'externalClasses')
         ),
@@ -487,20 +633,47 @@ function loadConfiguredComponents(
     } catch (_error) {
         return [];
     }
-    return collectUsingComponents(source, configFilePath).map((component) => {
-        const sourcePath = resolveConfiguredComponentSource(
-            component.request,
-            templateFilePath,
-            options
-        );
-        const componentKind = inferComponentKind(component.request, sourcePath);
+    const usingComponents = collectUsingComponents(source, configFilePath);
+    const componentGenerics = collectComponentGenerics(source, configFilePath);
+    const genericMetadata: ComponentGenericMetadata[] = componentGenerics.map((generic) => ({
+        defaultComponentPath: generic.defaultRequest,
+        defaultSourcePath: generic.defaultRequest
+            ? resolveConfiguredComponentSource(
+                generic.defaultRequest,
+                templateFilePath,
+                options
+            )
+            : undefined,
+        name: generic.tagName,
+    }));
+    const configured = [
+        ...usingComponents,
+        ...componentGenerics.map((generic) => ({
+            request: generic.defaultRequest,
+            tagName: generic.tagName,
+        })),
+    ];
+    return configured.map((component) => {
+        const sourcePath = component.request
+            ? resolveConfiguredComponentSource(
+                component.request,
+                templateFilePath,
+                options
+            )
+            : undefined;
+        const componentKind = component.request
+            ? inferComponentKind(component.request, sourcePath)
+            : 'oak';
         const nativeProperties = componentKind === 'native' && sourcePath
             ? extractNativeComponentProperties(sourcePath, fileSystem)
-            : { externalClasses: [], props: [] };
+            : { events: [], externalClasses: [], props: [] };
+        const generic = genericMetadata.find((entry) => entry.name === component.tagName);
         return {
             componentKind,
             componentPath: component.request,
+            events: nativeProperties.events,
             externalClasses: nativeProperties.externalClasses,
+            generic,
             props: nativeProperties.props,
             sourcePath,
             tagName: component.tagName,
@@ -509,6 +682,7 @@ function loadConfiguredComponents(
 }
 
 export {
+    collectComponentGenerics,
     collectUsingComponents,
     findSiblingComponentConfigPath,
     inferComponentKind,

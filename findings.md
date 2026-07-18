@@ -1,0 +1,54 @@
+# 虚拟 TSX 类型重构发现
+
+## 当前问题
+
+- 虚拟模板头部曾由 Oak CLI `virtualTsx.ts` 拼接 `*TemplateRuntimeContext`，其中重复声明了 `t`、分页、导航、执行状态等框架注入成员；当前已移除这份副本。
+- `t` 等类型应来自 Oak 前端类型入口（例如 `oak-frontend-base/es/types/Page.d.ts`），而不是扩展或 CLI 自己维护的 `Record<string, unknown>`/`(...args: unknown[])`。
+- 事件处理器值已经生成到虚拟 TSX，但部分 source map 缺少 `expression` kind；插件侧已增加事件处理器范围放行，后续应在 runtime source map 协议层补齐。
+
+## 待确认事实
+
+- `oak-frontend-base` 的实际可导入类型入口、`OakComponent` 的泛型上下文和 `Page`/`OakComponentBase` 注入成员需要以当前 `es`/`lib` 输出为准。
+- Oak CLI 的 `createOakComponentContext` 可能仍需要保留最小的组件脚本类型桥接，但不能再复制框架公共类型。
+
+## 已确认类型入口
+
+- `oak-frontend-base/es/types/Page.d.ts` 导出 `OakComponentData`、`OakCommonComponentMethods`、`OakListComponentMethods`、`OakSingleComponentMethods`、`ComponentProps` 等真实框架类型。
+- `OakCommonComponentMethods` 已包含准确的 `t`、`navigateTo`、`navigateBack`、`redirectTo`、`switchTab`、`clean`、`execute`、`refresh` 等方法签名；虚拟 TSX 当前对应的手写签名会丢失实体和参数类型。
+- `OakComponentData` 已包含 `oakExecuting`、`oakFocused`、`oakModified`、`oakDirty`、加载状态、实体、locale 等框架注入数据；列表分页由框架列表数据类型补充。
+- 当前 `componentContext.ts` 通过 TypeScript checker 抽取组件脚本的 `data/properties/methods/formData`，这一层负责项目自定义成员及到 `index.ts` 的 definition mapping；同一 checker 还从 `this.state`、`this.props` 和方法成员发现 Oak 框架注入。
+- 虚拟 TSX 的事件处理器确实生成 `ctx.<handler>`，但 `appendMapped` 未传 `expression` kind，runtime 层仍需修正。
+
+## 框架组合边界
+
+- 项目依赖名和 `oak-frontend-base` 根导出均可直接访问 `Page` 中的类型；根 `src/index.ts`/`es/index.d.ts` 已 `export * from './types/Page'`。
+- 当前框架缺少一个直接面向 WXML 的扁平 context 类型。现有 `ComponentPublicThisType` 将模板数据放在 `state`、属性放在 `props`，而 WXML 访问模型需要把 data/formData/properties/methods/framework injections 放在同一层。
+- 不新增 `oak-frontend-base` 公共模板别名：完整交叉 alias 会触发 checker 栈溢出。CLI 通过 TypeChecker 展平实际注入成员，并只在虚拟文件中引用 Page.d.ts 已有类型的单成员索引。
+- `OakListComoponetData` 当前是私有且拼写有误；本次不改动框架公共声明，模板只使用已经公开且稳定的 `OakListComponentMethods['loadMore']` 入口。
+- `oakParent` 当前属于 `OakNavigateToParameters`，并非组件 props/data 的正式类型。重构时不应继续因为旧手写表存在就伪造为所有模板都可用；需要以真实 runtime/Page 类型为准。
+
+## TypeChecker 验证
+
+- 在 TripSlayer 实际组件上，`checker.getContextualType(OakComponent(options))` 可稳定得到已实例化的 `OakComponentOption`，包含 12 个真实类型参数；其中 `ED/T/IsList/TData/TProperty` 可直接用于组合框架模板 context。
+- 当前 OakComponent 项目类型加载正常时，嵌套 `methods` 内的 `this` 可由 checker 解析为实例化的 `ComponentPublicThisType`；在类型缺失或 `this` 仍为 `any` 时，逻辑回退到 `OakComponentOption` 的公开泛型成员索引，而不会把任意 `this` 当成模板上下文。
+- 初次生成结果已不再包含手写 `RuntimeContext`，表达式会输出为 `ctx.oakLoading`、`ctx.onCloseMp`、`ctx.t(...)`，并在文件尾生成 `OakTemplateSourceContext`。
+- 发现 raw `properties` 对象会把 `open: false` 保留成字面量类型，而已实例化的 `TProperty` 是正确的 `boolean`。context 属性类型优先取 TypeChecker 的 `OakComponentOption` 类型参数，不能直接照抄 raw initializer type。
+- 使用外部声明位置调用 `typeToString` 会把 `NotificationProps` 等名字生成为虚拟文件无法解析的裸类型；框架成员现在用公开 Oak 类型的单成员索引，避免未知类型诊断。
+- 原生 `Component` 可能也包含 `this` 表达式，因此框架上下文提取必须先确认存在 `OakComponentOption` 泛型；否则会把原生组件实例方法错误暴露为 WXML 全局成员。
+- 虚拟 context 会在文件级别只声明一次实体、属性泛型别名，再用成员索引复用它们，避免每个框架成员重复展开大型 `EntityDict`/`TProperty` 文本。
+
+## 验证记录
+
+- Oak CLI 和 oak-frontend-base 的 TypeScript 编译均通过。
+- 第一次内存 semantic check 脚本在自定义 CompilerHost 注册虚拟文件时失败，错误来自 TypeScript API 对不存在 SourceFile 的调用，不是模板类型诊断；后续静态检查不重复使用该错误 host 方案。
+- 第二次检查已正确注册虚拟 SourceFile，但完整 `OakComponentTemplateContext` 交叉 `OakCommonComponentMethods & OakListComponentMethods & OakSingleComponentMethods` 在 TypeScript checker 展开时触发 `Maximum call stack size exceeded`。这证明不能把完整实体泛型方法树直接留给虚拟文件反复求值。
+- 分层验证确认以内联方式保留 `OakComponentData`、组件 props、组件自定义成员、Oak common 的翻译/导航/刷新/执行方法，以及列表 `loadMore` 的单成员索引可以避免巨型方法树展开；模板实际注入面与旧 runtime context 一致。
+
+## componentGenerics 迭代发现
+
+- 插件当前 `component-config.ts` 只解析 `usingComponents`，没有读取 `mp.componentGenerics` 或传统 `index.json.componentGenerics`。
+- Oak CLI 的 `CreateComponentConfig` 类型已经支持 `componentGenerics`，并规定 `default` 与 `usingComponents` 一样支持相对路径、`@project` 和 Oak 包别名；插件应复用相同路径解析语义。
+- Oak CLI 虚拟 TSX 已将 `generic:*` 视为框架属性，当前缺口主要是把抽象节点解析为其 default/调用方指定的真实组件 descriptor。
+- 用户要求本轮先增加真正加载扩展的 Extension Host 测试，再实现和验证修复。
+- Oak CLI `tooling/plugins/wechat-mp-plugin/xml-props.js` 当前只将 `usingComponents` 送入模板组件 metadata、属性检查和虚拟 TSX；`componentGenerics.default` 虽参与 entry/resource 收集，却未进入类型诊断，必须同步修复以保持编辑器与 build 一致。
+- Oak CLI build 修复后的组件优先级为：generic default 提供抽象节点实现，若同名 `usingComponents` 存在则由显式 using 声明覆盖；`true` generic 进入 `customComponentNames`，但不进入 typed component descriptor。
