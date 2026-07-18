@@ -30,7 +30,6 @@
     "dependencies": {
         "@jridgewell/gen-mapping": "^0.3.13",
         "@jridgewell/trace-mapping": "^0.3.31",
-        "@xmldom/xmldom": "0.9.10",
         "less": "^4.4.2",
         "oak-wechat-mp-typescript-plugin": "file:./typescript-plugin",
         "postcss-selector-parser": "^6.1.2",

@@ -9,6 +9,7 @@ import type {
     LessClassesModule,
     NativeComponentsModule,
     TemplateChecksModule,
+    WxmlParserModule,
     WxmlTagsModule,
 } from '../types';
 
@@ -42,6 +43,10 @@ function requireWechatMpShared(
     moduleName: 'wxml-tags',
     options?: FindOakCliRootOptions
 ): WxmlTagsModule;
+function requireWechatMpShared(
+    moduleName: 'wxml-parser',
+    options?: FindOakCliRootOptions
+): WxmlParserModule;
 function requireWechatMpShared(
     moduleName: string,
     options: FindOakCliRootOptions = {}

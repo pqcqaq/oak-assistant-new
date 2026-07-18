@@ -83,3 +83,22 @@ test('tag analyzer reports incomplete opening and closing tags', () => {
     assert.equal(closingIssues.length, 1);
     assert.equal(closingIssues[0].code, 'wxml-tag-incomplete');
 });
+
+test('tag analyzer reports an unterminated attribute quote at the quote range', () => {
+    const vscode = createVscodeStub();
+    const source = '<view title="unfinished';
+    const document = createDocument(source);
+    const diagnostics = analyzeWxmlTagPairs(document, { vscode });
+    const quote = diagnostics.find((diagnostic) => (
+        diagnostic.code === 'wxml-attribute-quote-incomplete'
+    ));
+
+    assert.ok(quote);
+    assert.equal(
+        source.slice(
+            document.offsetAt(quote.range.start),
+            document.offsetAt(quote.range.end)
+        ),
+        '"unfinished'
+    );
+});

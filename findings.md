@@ -63,3 +63,12 @@
 - `wechat-mp/shared/*` 通配导出会把 `shared/internal/*` 一并暴露，扩大不稳定公共面；真实 Extension Host 已证明内部 LESS 实现可被解析。共享导出应固定为 `native-components`、`less-classes`、`template-checks`、`wxml-tags` 四项。
 - 共享内部实现已全部去除 `@ts-nocheck` 和 `module.exports`，由严格 TypeScript 编译；公共 wrapper 不再用未校验的 runtime cast，而是以 `LessClassesApi` / `TemplateChecksApi` 等接口在编译期校验内部实现形状。
 - 相关 `wechat-mp/runtime` 根入口及通配子模块均有对应 `src/vscode/wechatMpTypeScript/*.ts`、`lib/**/*.js` 和 `.d.ts`；所有 `./wechat-mp/...` package export 目标均位于 `lib`，不再指向 `tooling`。
+
+## 2026-07-19 Oak WXML Parser 审计结果
+
+- Oak CLI 已新增 TypeScript `wxml-parser`，由 `lib/vscode/wechatMpShared/wxml-parser.js` 对外提供解析、诊断、遍历、mutation 和序列化 API。
+- Parser 已替换 Oak CLI `xml-fragment`、Vite XML transform、webpack WXML loader、旧内置扩展和独立插件的 DOM 语义树；运行链不再依赖第三方 XML DOM 库。
+- 编辑态 `<view class=>{{emptyTitle}}</view>` 会保留为空值属性，不产生级联错误；重复属性只标记第二个属性名 token，并保留首次声明位置。
+- AST 直接保留绝对 offset、父子/前一元素兄弟关系、Mustache/WXS 原始文本及未修改源文本；插件不再使用 DOM locator、合成根换行偏移、重复属性遮罩或二次开始标签扫描。
+- Parser 已覆盖嵌套/多根、自闭合、引号/无引号/空属性、Mustache 比较式、WXS、注释、CDATA、处理指令、doctype、实体、未闭合/错配/多余闭合标签和未闭合引号等正反用例。
+- Node 22 原生覆盖率门禁已启用：Parser 专属测试行覆盖率 100%、函数覆盖率 100%、分支覆盖率 96.06%，均高于 95%。

@@ -141,6 +141,7 @@ function stageOakCliRuntime(): OakCliPackageManifest {
                 './wechat-mp/shared/less-classes': './lib/vscode/wechatMpShared/less-classes.js',
                 './wechat-mp/shared/template-checks': './lib/vscode/wechatMpShared/template-checks.js',
                 './wechat-mp/shared/wxml-tags': './lib/vscode/wechatMpShared/wxml-tags.js',
+                './wechat-mp/shared/wxml-parser': './lib/vscode/wechatMpShared/wxml-parser.js',
             },
         }, null, 4)}\n`,
         'utf8'

@@ -4,6 +4,10 @@
 
 让 WXML 虚拟 TSX 直接复用 Oak/TypeScript 框架类型定义，移除手写的框架运行时类型副本，并保留 XML/WXML 原始表达式、变量、函数和组件属性的 source map 能力。
 
+## 2026-07-19 Oak WXML Parser 目标
+
+在 Oak CLI 内实现 TypeScript WXML Parser，替换 CLI 和插件的第三方 XML DOM 依赖。解析器需面向编辑态容错并保留精确 offset，覆盖常见 WXML 语法、正反用例、局部错误恢复和结构诊断，专属测试行/函数/分支覆盖率均不低于 95%。
+
 ## 阶段
 
 - [completed] 梳理 Oak CLI 虚拟 TSX、source map、context 类型生成和 oak-frontend-base 类型入口。
@@ -20,6 +24,11 @@
 - [completed] 修正所有发现的源码/lib/API/插件对齐问题，并用 oak-cli build、插件契约测试和真实 Extension Host 回归验证。
 - [completed] 收口共享 package exports，禁止 `wechat-mp/shared/internal/*` 被通配规则意外导入，并用真实 Extension Host 完成红绿测试。
 - [completed] 完成最终 VSIX staging 验证、全量回归和 diff 审计；提交动作作为本轮最后一步执行。
+- [completed] 盘点旧 XML DOM 调用链，并用真实 VS Code Extension Host 建立未完成属性、重复属性和标签结构错误的红灯基线。
+- [completed] 设计并实现 Oak CLI TypeScript WXML lexer/parser、容错 AST、精确问题范围和公共 API。
+- [completed] 补齐 parser 正反测试并配置不低于 95% 的行、函数和分支覆盖率门禁。
+- [completed] 替换 Oak CLI 编译器 xml-fragment、Vite/webpack transform、旧内置扩展与独立插件 DOM 分析，删除全部第三方 XML DOM 依赖和类型引用。
+- [completed] 运行 Oak CLI 全量、插件契约、真实 VS Code Host、VSIX 和依赖审计，更新文档并提交全部修改。
 - [in_progress] 先用真实 Extension Host 和虚拟 TSX 契约锁定由组件 tag key 生成的可读组件名。
 - [pending] 实现 tag key 到 PascalCase TypeScript 标识符的规范化、冲突处理和编译产物同步。
 - [pending] 回归插件、真实工作区、Oak CLI build，递增版本并更新文档/VSIX。

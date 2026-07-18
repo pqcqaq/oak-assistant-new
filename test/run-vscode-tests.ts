@@ -143,6 +143,7 @@ function createTestWorkspace(options: any = {}) {
             '        hotelGroups: [] as Hotel[],',
             '        defaultRows: [] as Array<{ defaultName: string }>,',
             '        defaultOffset: 0,',
+            "        emptyTitle: '',",
             '    },',
             '    formData() {',
             "        return { summary: 'done' };",
@@ -203,6 +204,7 @@ function createTestWorkspace(options: any = {}) {
                     { name: 'hotelGroups', type: 'array' },
                     { name: 'defaultRows', type: 'array' },
                     { name: 'defaultOffset', type: 'number' },
+                    { name: 'emptyTitle', type: 'string' },
                 ],
                 properties: [],
                 methods: [

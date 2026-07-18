@@ -1,8 +1,6 @@
-import { DOMParser } from '@xmldom/xmldom';
 import { t } from '../i18n';
 import { collectClassReferences } from './class-references';
 import { collectExpressionIdentifiers } from './expression-identifiers';
-import { maskRawExpressionLessThan } from './wxml-source';
 import {
     BUILTIN_TAGS,
     TEMPLATE_AND_IMPORT_ATTRIBUTES,
@@ -10,12 +8,10 @@ import {
 } from '../support/constants';
 import {
     getDocumentText,
-    offsetAt,
     positionAt,
 } from '../support/document';
 import { requireWechatMpShared } from '../support/shared';
 import type * as vscodeTypes from 'vscode';
-import type { Element as XmlElement, Node as XmlNode } from '@xmldom/xmldom';
 import type {
     AttributeMetadata,
     AttributeRecord,
@@ -28,33 +24,23 @@ import type {
     VscodeTextDocumentLike,
     WxmlAnalysis,
     WxmlBinding,
+    WxmlParserDocument,
+    WxmlParserElement,
+    WxmlParserModule,
+    WxmlParserNode,
+    WxmlParserRoot,
 } from '../types';
 
 const {
-    scanWxmlTags,
-} = requireWechatMpShared('wxml-tags');
-
-interface ScannedAttribute {
-    name: string;
-    value: string;
-    hasValue: boolean;
-    nameStartOffset: number;
-    valueStartOffset?: number;
-    valueEndOffset?: number;
-}
+    getElementChildren: getParserElementChildren,
+    getPreviousElementSibling: getParserPreviousElementSibling,
+    parseWxml,
+} = requireWechatMpShared('wxml-parser');
 
 interface OpenTag {
     startOffset: number;
     endOffset: number;
     source: string;
-}
-
-interface DuplicateAttribute {
-    name: string;
-    duplicateStartOffset: number;
-    duplicateNameEndOffset: number;
-    duplicateMaskEndOffset: number;
-    firstStartOffset: number;
 }
 
 const BUILTIN_TAG_SET = new Set(BUILTIN_TAGS.map((tag) => tag.name));
@@ -85,15 +71,6 @@ const WXML_BLOCK_CONTROL_ATTRIBUTES = new Set([
     'wx:for-index',
     'wx:key',
 ]);
-const SYNTHETIC_ROOT_ATTRIBUTES = [
-    'xmlns:wx="https://developers.weixin.qq.com/miniprogram/dev/framework/view/wxml"',
-    'xmlns:bind="https://developers.weixin.qq.com/miniprogram/dev/framework/view/wxml/events/bind"',
-    'xmlns:catch="https://developers.weixin.qq.com/miniprogram/dev/framework/view/wxml/events/catch"',
-    'xmlns:mut-bind="https://developers.weixin.qq.com/miniprogram/dev/framework/view/wxml/events/mut-bind"',
-    'xmlns:capture-bind="https://developers.weixin.qq.com/miniprogram/dev/framework/view/wxml/events/capture-bind"',
-    'xmlns:capture-catch="https://developers.weixin.qq.com/miniprogram/dev/framework/view/wxml/events/capture-catch"',
-].join(' ');
-
 TEMPLATE_AND_IMPORT_ATTRIBUTES.forEach((attribute) => {
     (attribute.tags || []).forEach((tagName) => {
         if (!TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG.has(tagName)) {
@@ -102,13 +79,6 @@ TEMPLATE_AND_IMPORT_ATTRIBUTES.forEach((attribute) => {
         TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG.get(tagName)?.add(attribute.name);
     });
 });
-
-function createDomParser(): DOMParser {
-    return new DOMParser({
-        locator: true,
-        onError() {},
-    });
-}
 
 function createRangeFromOffset(
     vscode: VscodeApi,
@@ -228,32 +198,6 @@ function collectMustacheBindings(
     return bindings;
 }
 
-function getElementChildren(node: XmlNode | undefined): XmlElement[] {
-    const children: XmlElement[] = [];
-    if (!node) {
-        return children;
-    }
-    const childNodes = node.childNodes;
-    for (let index = 0; index < childNodes.length; index += 1) {
-        const child = childNodes.item(index);
-        if (child?.nodeType === 1) {
-            children.push(child as XmlElement);
-        }
-    }
-    return children;
-}
-
-function getPreviousElementSibling(node: XmlNode | undefined): XmlElement | undefined {
-    let current = node?.previousSibling;
-    while (current) {
-        if (current.nodeType === 1) {
-            return current as XmlElement;
-        }
-        current = current.previousSibling;
-    }
-    return undefined;
-}
-
 function createScopeState(
     names: Set<string> = new Set<string>(),
     declarations: Map<string, AttributeMetadata | undefined> = new Map()
@@ -265,256 +209,55 @@ function createScopeState(
 }
 
 function walkElementTree(
-    node: XmlNode | undefined,
-    visit: (element: XmlElement, scope: ScopeState) => ScopeState | undefined,
+    node: WxmlParserNode | undefined,
+    visit: (element: WxmlParserElement, scope: ScopeState) => ScopeState | undefined,
     scope: ScopeState = createScopeState()
 ): void {
-    if (!node || node.nodeType !== 1) {
+    if (!node) {
         return;
     }
-    const element = node as XmlElement;
-    const childScope = visit(element, scope) || scope;
-    getElementChildren(element).forEach((child) => walkElementTree(child, visit, childScope));
+    if (node.nodeType === 'element') {
+        const element = node as WxmlParserElement;
+        const childScope = visit(element, scope) || scope;
+        getParserElementChildren(element).forEach((child) => (
+            walkElementTree(child, visit, childScope)
+        ));
+        return;
+    }
+    if (node.children) {
+        node.children.forEach((child) => walkElementTree(child, visit, scope));
+    }
 }
 
 function createSyntheticRoot(
     document: VscodeTextDocumentLike,
     sourceText = getDocumentText(document)
 ): {
+    parsed: WxmlParserDocument;
     restoreMaskedSource(value: string): string;
-    root: XmlElement;
+    root: WxmlParserRoot;
 } {
-    const parser = createDomParser();
-    const masked = maskRawExpressionLessThan(sourceText);
-    const wrapped = `<root ${SYNTHETIC_ROOT_ATTRIBUTES}>\n${masked.source}\n</root>`;
-    const parsed = parser.parseFromString(wrapped, 'text/xml');
-    if (!parsed.documentElement) {
-        throw new Error('Failed to create the synthetic WXML root.');
-    }
+    const parsed = parseWxml(sourceText);
     return {
-        restoreMaskedSource: masked.restore,
-        root: parsed.documentElement,
+        parsed,
+        restoreMaskedSource: (value) => value,
+        root: parsed.root,
     };
 }
 
-function collectDuplicateAttributes(source: string): DuplicateAttribute[] {
-    const duplicates: DuplicateAttribute[] = [];
-    scanWxmlTags(source).tags
-        .filter((tag) => !tag.closing)
-        .forEach((tag) => {
-            const firstByName = new Map<string, number>();
-            tag.attributes.forEach((attribute) => {
-                const start = typeof attribute.nameStartOffset === 'number'
-                    ? attribute.nameStartOffset
-                    : undefined;
-                const nameEnd = typeof attribute.nameEndOffset === 'number'
-                    ? attribute.nameEndOffset
-                    : undefined;
-                if (start === undefined || nameEnd === undefined) {
-                    return;
-                }
-                const maskEnd = typeof attribute.valueEndOffset === 'number'
-                    ? attribute.valueEndOffset + (attribute.quote ? 1 : 0)
-                    : nameEnd;
-                const firstStartOffset = firstByName.get(attribute.name);
-                if (firstStartOffset !== undefined) {
-                    duplicates.push({
-                        duplicateMaskEndOffset: maskEnd,
-                        duplicateNameEndOffset: nameEnd,
-                        duplicateStartOffset: start,
-                        firstStartOffset,
-                        name: attribute.name,
-                    });
-                    return;
-                }
-                firstByName.set(attribute.name, start);
-            });
-        });
-    return duplicates;
-}
-
-function maskDuplicateAttributes(
-    source: string,
-    duplicates: DuplicateAttribute[]
-): string {
-    if (!duplicates.length) {
-        return source;
-    }
-    const characters = source.split('');
-    duplicates.forEach(({ duplicateStartOffset, duplicateMaskEndOffset }) => {
-        for (
-            let offset = duplicateStartOffset;
-            offset < duplicateMaskEndOffset && offset < characters.length;
-            offset += 1
-        ) {
-            if (characters[offset] !== '\n' && characters[offset] !== '\r') {
-                characters[offset] = ' ';
-            }
-        }
-    });
-    return characters.join('');
-}
-
-function createDuplicateAttributeDiagnostics(
-    document: VscodeTextDocumentLike,
-    options: { vscode: VscodeApi },
-    duplicates: DuplicateAttribute[]
-): vscodeTypes.Diagnostic[] {
-    const { vscode } = options;
-    return duplicates.map((duplicate) => {
-        const start = positionAt(document, duplicate.duplicateStartOffset, vscode);
-        const end = positionAt(document, duplicate.duplicateNameEndOffset, vscode);
-        const first = positionAt(document, duplicate.firstStartOffset, vscode);
-        const diagnostic = new vscode.Diagnostic(
-            new vscode.Range(start.line, start.character, end.line, end.character),
-            t('diagnostic.duplicateAttribute', {
-                attribute: duplicate.name,
-                column: first.character + 1,
-                line: first.line + 1,
-            }),
-            vscode.DiagnosticSeverity.Error
-        );
-        diagnostic.code = 'oak-wxml-duplicate-attribute';
-        diagnostic.source = 'oak-wechat-mp-xml';
-        return diagnostic;
-    });
-}
-
-function findOpenTagEnd(text: string, startOffset: number): number {
-    let quote = '';
-
-    for (let index = startOffset; index < text.length; index += 1) {
-        const char = text[index];
-        if (quote) {
-            if (char === quote) {
-                quote = '';
-            }
-            continue;
-        }
-
-        if (char === '"' || char === "'") {
-            quote = char;
-            continue;
-        }
-
-        if (char === '>') {
-            return index + 1;
-        }
-    }
-
-    return text.length;
-}
-
-function getDomNodeOffset(
-    vscode: VscodeApi,
-    document: VscodeTextDocumentLike,
-    node: XmlNode
-): number {
-    const line = Math.max((node?.lineNumber || 2) - 2, 0);
-    const character = Math.max((node?.columnNumber || 1) - 1, 0);
-    return offsetAt(document, new vscode.Position(line, character));
-}
-
 function getElementOpenTag(
-    vscode: VscodeApi,
-    document: VscodeTextDocumentLike,
-    element: XmlElement,
+    _vscode: VscodeApi,
+    _document: VscodeTextDocumentLike,
+    element: WxmlParserElement,
     text: string
 ): OpenTag {
-    const startOffset = getDomNodeOffset(vscode, document, element);
-    const endOffset = findOpenTagEnd(text, startOffset);
+    const startOffset = element.startOffset;
+    const endOffset = element.openTagEndOffset ?? element.endOffset;
     return {
         startOffset,
         endOffset,
         source: text.slice(startOffset, endOffset),
     };
-}
-
-// `xmldom` owns the WXML/XML tree. This scanner only maps already-parsed
-// attributes back to precise VS Code ranges because xmldom does not expose
-// attribute offsets.
-function scanOpenTagAttributes(openTag: OpenTag): ScannedAttribute[] {
-    const attributes: ScannedAttribute[] = [];
-    const tagNameMatch = /^<\s*\/?\s*[A-Za-z0-9_:@.-]+/.exec(openTag.source);
-    let index = tagNameMatch ? tagNameMatch[0].length : 0;
-
-    while (index < openTag.source.length) {
-        while (index < openTag.source.length && /\s/.test(openTag.source[index])) {
-            index += 1;
-        }
-
-        if (
-            index >= openTag.source.length ||
-            openTag.source[index] === '/' ||
-            openTag.source[index] === '>'
-        ) {
-            break;
-        }
-
-        const nameStart = index;
-        while (index < openTag.source.length && /[A-Za-z0-9_:@.-]/.test(openTag.source[index])) {
-            index += 1;
-        }
-
-        const name = openTag.source.slice(nameStart, index);
-        if (!name) {
-            index += 1;
-            continue;
-        }
-
-        while (index < openTag.source.length && /\s/.test(openTag.source[index])) {
-            index += 1;
-        }
-
-        let value = '';
-        let valueStart: number | undefined;
-        let valueEnd: number | undefined;
-        let hasValue = false;
-
-        if (openTag.source[index] === '=') {
-            hasValue = true;
-            index += 1;
-            while (index < openTag.source.length && /\s/.test(openTag.source[index])) {
-                index += 1;
-            }
-
-            const quote = openTag.source[index];
-            if (quote === '"' || quote === "'") {
-                index += 1;
-                valueStart = index;
-                while (index < openTag.source.length && openTag.source[index] !== quote) {
-                    index += 1;
-                }
-                valueEnd = index;
-                value = openTag.source.slice(valueStart, valueEnd);
-                if (openTag.source[index] === quote) {
-                    index += 1;
-                }
-            } else {
-                valueStart = index;
-                while (index < openTag.source.length && !/[\s/>]/.test(openTag.source[index])) {
-                    index += 1;
-                }
-                valueEnd = index;
-                value = openTag.source.slice(valueStart, valueEnd);
-            }
-        }
-
-        attributes.push({
-            name,
-            hasValue,
-            value,
-            nameStartOffset: openTag.startOffset + nameStart,
-            valueStartOffset: valueStart === undefined
-                ? undefined
-                : openTag.startOffset + valueStart,
-            valueEndOffset: valueEnd === undefined
-                ? undefined
-                : openTag.startOffset + valueEnd,
-        });
-    }
-
-    return attributes;
 }
 
 function getAttributeSymbolRange(
@@ -574,69 +317,44 @@ function getAttributeUnwrappedValueRange(
 function collectAttributeRecords(
     vscode: VscodeApi,
     document: VscodeTextDocumentLike,
-    element: XmlElement,
-    text: string
+    element: WxmlParserElement,
+    _text: string
 ): AttributeRecord[] {
-    const openTag = getElementOpenTag(vscode, document, element, text);
-    const scannedAttributes = scanOpenTagAttributes(openTag);
-    const scannedByName = new Map<string, ScannedAttribute[]>();
-    scannedAttributes.forEach((attribute) => {
-        const values = scannedByName.get(attribute.name) || [];
-        values.push(attribute);
-        scannedByName.set(attribute.name, values);
-    });
-
-    const attributes: AttributeRecord[] = [];
-    for (let index = 0; index < (element.attributes?.length || 0); index += 1) {
-        const attribute = element.attributes.item(index);
-        if (!attribute) {
-            continue;
-        }
-        const scanned = scannedByName.get(attribute.name)?.shift();
-        const nameStartOffset = scanned?.nameStartOffset ?? getDomNodeOffset(
-            vscode,
-            document,
-            element
-        );
+    return element.attributes.map((attribute) => {
+        const nameStartOffset = attribute.nameStartOffset ?? element.startOffset + 1;
         const nameRange = createRangeFromOffset(
             vscode,
             document,
             nameStartOffset,
             attribute.name.length
         );
-        attributes.push({
+        return {
             name: attribute.name,
-            value: scanned?.value ?? attribute.value,
-            hasValue: scanned?.hasValue ?? attribute.value !== '',
+            value: attribute.value || '',
+            hasValue: attribute.hasValue,
             nameStartOffset,
-            valueStartOffset: scanned?.valueStartOffset,
-            valueEndOffset: scanned?.valueEndOffset,
+            valueStartOffset: attribute.valueStartOffset,
+            valueEndOffset: attribute.valueEndOffset,
             nameRange,
             ...getRangeLocation(nameRange),
-        });
-    }
-    return attributes;
+        };
+    });
 }
 
 function collectTextBindings(
     vscode: VscodeApi,
     document: VscodeTextDocumentLike,
-    element: XmlElement,
+    element: WxmlParserElement,
     scope: ScopeState,
     restoreMaskedSource: (value: string) => string
 ): WxmlBinding[] {
     const bindings: WxmlBinding[] = [];
-    const childNodes = element.childNodes;
-
-    for (let index = 0; index < childNodes.length; index += 1) {
-        const child = childNodes.item(index);
-        const textNode = child as XmlNode & { data?: string };
-        if (textNode.nodeType !== 3 || !textNode.data) {
+    for (const child of element.children) {
+        if (child.nodeType !== 'text' || !child.value) {
             continue;
         }
-
-        const textStartOffset = getDomNodeOffset(vscode, document, textNode);
-        const source = restoreMaskedSource(textNode.data);
+        const textStartOffset = child.startOffset;
+        const source = restoreMaskedSource(child.value);
         collectMustacheBindings(source, textStartOffset, document, vscode).forEach((binding) => {
             bindings.push({
                 ...binding,
@@ -835,7 +553,7 @@ function collectLocalReferences(bindings: WxmlBinding[]): LocalReference[] {
 }
 
 function collectWxsModuleNames(
-    root: XmlElement,
+    root: WxmlParserRoot,
     vscode: VscodeApi,
     document: VscodeTextDocumentLike,
     text: string
@@ -876,16 +594,10 @@ function analyzeWxmlDocument(
     const templateUsages: AttributeMetadata[] = [];
     const templateNames = new Map<string, AttributeMetadata>();
     const wxsModuleNames = new Map<string, AttributeMetadata>();
-    const duplicateAttributes = collectDuplicateAttributes(text);
     const {
         restoreMaskedSource,
         root,
-    } = createSyntheticRoot(document, maskDuplicateAttributes(text, duplicateAttributes));
-    diagnostics.push(...createDuplicateAttributeDiagnostics(
-        document,
-        { vscode },
-        duplicateAttributes
-    ));
+    } = createSyntheticRoot(document, text);
     const globalScopeNames = collectWxsModuleNames(root, vscode, document, text);
 
     const globalScope = createScopeState(
@@ -897,10 +609,6 @@ function analyzeWxmlDocument(
     );
 
     walkElementTree(root, (element, scope) => {
-        if (element.tagName === 'root') {
-            return scope;
-        }
-
         if (BUILTIN_TAG_SET.has(element.tagName)) {
             const openTag = getElementOpenTag(vscode, document, element, text);
             semanticTokens.push({
@@ -1027,7 +735,7 @@ function analyzeWxmlDocument(
 
         const wxElifAttribute = attributeMap.get('wx:elif');
         if (wxElifAttribute) {
-            const previousSibling = getPreviousElementSibling(element);
+            const previousSibling = getParserPreviousElementSibling(element);
             const previousAttributes = previousSibling
                 ? new Map(collectAttributeRecords(vscode, document, previousSibling, text)
                     .map((attribute) => [attribute.name, attribute]))
@@ -1046,7 +754,7 @@ function analyzeWxmlDocument(
 
         const wxElseAttribute = attributeMap.get('wx:else');
         if (wxElseAttribute) {
-            const previousSibling = getPreviousElementSibling(element);
+            const previousSibling = getParserPreviousElementSibling(element);
             const previousAttributes = previousSibling
                 ? new Map(collectAttributeRecords(vscode, document, previousSibling, text)
                     .map((item) => [item.name, item]))

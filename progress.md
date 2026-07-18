@@ -17,6 +17,15 @@
 - `npm run package:vsix` 已通过；解包检查确认 VSIX 内置 Oak CLI manifest 仅公开 runtime lib 与四个 shared lib 入口，内部实现虽作为运行依赖存在于包内，但不可通过 package exports 导入。
 - 最终顺序回归：插件契约 171/171、Oak CLI 插件/配置/服务/脚本测试 349/349。并行执行会因 Oak CLI build 清理 `lib` 干扰插件读取，已明确改为顺序验证。
 
+## 2026-07-19 Oak WXML Parser
+
+- 已先用真实 VS Code Extension Host 建立 `<view class=>{{emptyTitle}}</view>` 和重复属性的红灯，修复后正常 Host 与 TypeScript 7 fallback Host 均通过。
+- Oak CLI 已实现 TypeScript WXML Parser，并在 `npm run test:wxml-parser` 中以公共 `lib` 入口通过 13 个正反测试；行/函数/分支覆盖率为 100%/100%/96.06%。
+- Oak CLI fragment、Vite transform、webpack loader、旧内置扩展和独立插件已全部切换到 Parser AST；属性修改、文本修改、oakPath 注入和源资源改写均保留原有行为。
+- Oak CLI 与插件的 package manifest/lock、公共类型和运行源码已移除第三方 XML DOM 依赖；全仓库运行代码搜索无残留依赖。
+- Oak CLI 完整插件/配置/服务测试 362/362、旧内置扩展真实 Extension Host、独立插件契约测试 172/172、正常/TypeScript 7 fallback Extension Host 均已通过。
+- 独立插件 `npm run package:vsix` 已通过，最终 VSIX 约 5.95 MB；依赖树与源码搜索均确认第三方 XML DOM 包不存在。
+
 ## 当前结论
 
 插件已经从 `oak-cli/tooling/vscode/oak-wechat-mp-xml` 拆分为同级独立项目 `oak-assistant-new`。编辑器代码、TypeScript server plugin、语法文件、语言包、测试和 VSIX 打包流程已迁移；Oak CLI 继续提供编译期检查、metadata、虚拟 TSX 和共享分析器。

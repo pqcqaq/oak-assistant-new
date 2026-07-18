@@ -158,6 +158,7 @@ async function run() {
         'wechat-mp/shared/native-components',
         'wechat-mp/shared/less-classes',
         'wechat-mp/shared/template-checks',
+        'wechat-mp/shared/wxml-parser',
         'wechat-mp/shared/wxml-tags',
     ];
     oakCliPublicExports.forEach((exportPath) => {
@@ -1354,6 +1355,52 @@ async function run() {
             vscode.DiagnosticSeverity.Warning
         );
         console.log('PASS duplicate wx:for scope declarations publish an exact diagnostic');
+
+        assert.equal(
+            await replaceDocument(
+                document,
+                '<view class=>{{emptyTitle}}</view>'
+            ),
+            true
+        );
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        const emptyAttributeDiagnostics = getOakDiagnostics(documentUri);
+        assert.equal(
+            emptyAttributeDiagnostics.length,
+            0,
+            `An unfinished empty attribute must not invalidate the document: ${formatDiagnostics(emptyAttributeDiagnostics)}`
+        );
+        console.log('PASS unfinished empty WXML attributes remain locally parseable');
+
+        assert.equal(
+            await replaceDocument(
+                document,
+                '<view id="first" id="second">{{emptyTitle}}</view>'
+            ),
+            true
+        );
+        const duplicateAttributeDiagnostics = await waitForDiagnostics(
+            documentUri,
+            (diagnostics) => diagnostics.some((diagnostic) => (
+                diagnostic.code === 'oak-wxml-duplicate-attribute'
+            )),
+            'duplicate WXML attribute diagnostic'
+        );
+        const duplicateAttributeDiagnostic = duplicateAttributeDiagnostics.find((diagnostic) => (
+            diagnostic.code === 'oak-wxml-duplicate-attribute'
+        ));
+        assert.equal(document.getText(duplicateAttributeDiagnostic.range), 'id');
+        assert.equal(
+            duplicateAttributeDiagnostic.severity,
+            vscode.DiagnosticSeverity.Error
+        );
+        assert.equal(
+            duplicateAttributeDiagnostics.some((diagnostic) => (
+                diagnostic.code === 'oak-wxml-analysis-failed'
+            )),
+            false
+        );
+        console.log('PASS duplicate WXML attributes stay scoped to the duplicate token');
 
         assert.equal(
             await replaceDocument(document, '<view><block></view>'),

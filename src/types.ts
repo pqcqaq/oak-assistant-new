@@ -1,6 +1,4 @@
-import type * as ts from 'typescript';
 import type * as vscode from 'vscode';
-import type { Element as XmlElement, Node as XmlNode } from '@xmldom/xmldom';
 
 export type VscodeApi = typeof import('vscode');
 export type TypeScriptApi = typeof import('typescript');
@@ -471,10 +469,6 @@ export interface XmlOpenTag {
     source: string;
 }
 
-export type XmlElementNode = XmlElement;
-export type XmlNodeLike = XmlNode;
-export type TypeScriptNode = ts.Node;
-
 export interface ScopeState {
     names: Set<string>;
     declarations: Map<string, AttributeMetadata | undefined>;
@@ -606,6 +600,59 @@ export interface WxmlTagsModule {
         incompleteTags: WxmlTag[];
     };
     collectTagIssues(source: string): WxmlTagIssue[];
+}
+
+export type WxmlParserAttribute = WxmlTag['attributes'][number] & {
+    hasValue: boolean;
+    startOffset: number;
+    endOffset: number;
+    nodeType: 'attribute';
+};
+
+export interface WxmlParserNode {
+    nodeType: 'root' | 'element' | 'text' | 'comment' | 'cdata' | 'processing' | 'doctype';
+    startOffset: number;
+    endOffset: number;
+    parent?: WxmlParserRoot | WxmlParserElement;
+    children?: WxmlParserNode[];
+    value?: string;
+}
+
+export interface WxmlParserElement extends WxmlParserNode {
+    nodeType: 'element';
+    tagName: string;
+    attributes: WxmlParserAttribute[];
+    children: WxmlParserNode[];
+    selfClosing: boolean;
+    openingComplete: boolean;
+    openTagEndOffset?: number;
+    closeStartOffset?: number;
+    closeEndOffset?: number;
+    closeNameEndOffset?: number;
+}
+
+export interface WxmlParserRoot extends WxmlParserNode {
+    nodeType: 'root';
+    source: string;
+    children: WxmlParserNode[];
+}
+
+export interface WxmlParserDocument {
+    issues: Array<WxmlTagIssue & {
+        startOffset: number;
+        endOffset: number;
+        severity: 'error' | 'warning';
+    }>;
+    incompleteTags: WxmlTag[];
+    root: WxmlParserRoot;
+    source: string;
+    tags: WxmlTag[];
+}
+
+export interface WxmlParserModule {
+    parseWxml(source: string): WxmlParserDocument;
+    getElementChildren(node: WxmlParserNode | undefined): WxmlParserElement[];
+    getPreviousElementSibling(node: WxmlParserNode | undefined): WxmlParserElement | undefined;
 }
 
 export interface LessClassesModule {
