@@ -49,7 +49,7 @@
 - [completed] M3：接入 tscBuilder/Vite watch，修复虚拟 SourceFile version、host 闭包复用和 watch module resolution 缓存，验证按组件变更失效。
 - [completed] M4：让 Web/MP Vite diagnostics 的 one-shot/watch 消费同一 Oak CLI Program wrapper。
 - [completed] M5：让 oak-assistant-new tsserver plugin 加载 Oak CLI render 公共插件，完成正常 Host、TS7 fallback、signature help 和 VSIX 回归。
-- [in_progress] M6：迁移 login/list/web.pc/native/forwardRef 真实组件，处理 render-only 扩展并完成全量回归；当前已迁移 login web/native、userRelation/list web.pc，仍需核对 render-only 组件和最终提交。
+- [completed] M6：迁移 login/list/web.pc/native 真实组件，覆盖 forwardRef 正反 fixture，并为 `extraFile/upload` 明确 render-only manual opt-out；全量回归和最终提交已完成。
 
 ## 遇到的错误
 

@@ -44,7 +44,9 @@
 - OPB 直接 tscBuilder ES noEmit build、oak-backend-base build、oak-frontend-base lib/es build 与 package test 均通过。
 - Oak CLI `npm run test:plugins` 全量 372/372 通过，包含新的 Vite one-shot/watch 与 render contract 测试。
 - oak-assistant-new 真实 VS Code 1.129 Host 通过 render completion/hover/definition/signature help/TS2339/无 TS7006；TypeScript 7 fallback Host 通过。合同测试 172/172，VSIX 0.0.32 打包通过并包含 render public runtime。
-- 待收尾：公共版本号与 manifest 审计、最终 diff/生成物审计、更新验收文档、分仓库提交并确认工作区干净。
+- `extraFile/upload/web.tsx` 已明确 `// @oak-render-manual-props`，说明 antd Upload 的 render-only 字段不来自 index.ts，避免误把兼容手写合同当成自动推导遗漏；OGB frontend build 回归通过。
+- 分仓库提交已完成：oak-cli `2629638`、oak-domain `aa0b738`、oak-frontend-base `5a167e16`、oak-general-business 主提交 `98a049ba1`、oak-pay-business `b2259e21`、oak-backend-base `f11322b`、oak-assistant-new `7255ff0`；opt-out 注释随后追加为待提交业务小修。
+- 除 oak-backend-base 中任务开始前已存在的 `ARCHITECTURE.md`、`SYNC_ANALYSIS.md`、`SYNC_REAL_CASE.md`，以及 oak-skills 的两份用户修改外，本轮相关工作区均已干净；这些既有文件未删除、未 stash、未提交。
 
 ## 2026-07-19 对外 API / lib 对齐审计
 
