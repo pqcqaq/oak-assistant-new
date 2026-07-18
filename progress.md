@@ -48,6 +48,19 @@
 - 分仓库提交已完成：oak-cli `2629638`、oak-domain `aa0b738`、oak-frontend-base `5a167e16`、oak-general-business `98a049ba1` + `9f15fe50f`、oak-pay-business `b2259e21`、oak-backend-base `f11322b`、oak-assistant-new `7255ff0` + `2ee3e45` + `795442a`。
 - 除 oak-backend-base 中任务开始前已存在的 `ARCHITECTURE.md`、`SYNC_ANALYSIS.md`、`SYNC_REAL_CASE.md`，以及 oak-skills 的两份用户修改外，本轮相关工作区均已干净；这些既有文件未删除、未 stash、未提交。
 
+## 2026-07-19 Render Props 测试增强
+
+- 用户要求继续补全测试，让自动注入主动暴露旧手写合同中不准确的类型，而不是降低类型精度迁就旧代码。
+- 修复前基线已真实启动 VS Code 1.129 Extension Host：正常 TypeScript Host 与 TS7 fallback Host 全部通过，退出码 0；mutex、Mermaid API 和 `url.parse` 警告仍为已知无关输出。
+- 当前阶段为 M7：先增加 properties、formData、methods、实体/列表、runtime data、平台扩展和真实源码定位的正反 fixture，再依据红灯结果修复实现。
+- Oak CLI render contract 测试已扩展到 16 个子测试：旧 properties/formData/methods/runtime 类型债务、list 与 web/native/web.pc 平台隔离、包装/展开/计算属性、简写 `renderProps`、无 EMethod 泛型、类型格式化失败回退、source map 和 CompilerHost 防御分支均有正反断言。
+- 新增红灯先证明 `renderProps` 对象简写未被读取，再在 Oak CLI `renderContract.ts` 中通过 TypeChecker 对变量引用解析平台成员；修复后简写 data/methods 扩展测试通过。
+- `npm run test:render-types` 通过：16/16，行覆盖率 100%、函数覆盖率 97.01%、分支覆盖率 94.21%；命令保留行/函数 95% 门禁，分支已显著提升，剩余主要是不可观测的防御性组合分支。
+- `npm run test:plugins` 通过：380/380（TAP 子测试 378，包含并发测试文件展开）；Oak CLI build 和 `lib` 产物同步通过。
+- 真实 `oak-assistant-new/npm run test:vscode` 已重新启动 VS Code 1.129 Extension Host：新增 sibling `index.ts` 编辑后 completion 刷新测试通过，正常 Host 与 TS7 fallback 均退出码 0。
+- `oak-assistant-new/npm run test:contracts` 通过：172/172；`npm run package:vsix` 通过并生成 `oak-wechat-mp-xml-0.0.32.vsix`，无新增提交文件。
+- M7/M8 已完成；提交前只保留 Oak CLI 源码/lib/契约测试和 assistant Host/追踪文档修改，未触碰其他仓库既有用户文件。
+
 ## 2026-07-19 对外 API / lib 对齐审计
 
 - 已确认插件仓库在上一个任务提交后干净；同级 `oak-cli` 仍有源码与 `lib` 的未提交改动，后续审计必须保留并验证这些改动。

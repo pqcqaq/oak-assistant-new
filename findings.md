@@ -129,4 +129,12 @@
 - Vite/tscBuilder watch 的 virtual host 必须设置 `SourceFile.version`，每轮创建独立 host，清掉 watch host 自带 `resolveModuleNames/resolveModuleNameLiterals` 缓存；否则 companion `index.__oak_render_*_types.ts` 会报 TS2307 或复用上一轮 render 内容。
 - tsserver language service 使用 Proxy 绑定原服务方法，覆盖 syntactic/semantic/suggestion diagnostics、completion、quick info、signature help 和 definition；contract 诊断现在映射回真实 index.ts，completion replacementSpan 在 offset 0 时不会错误回退。
 - 真实 OGB 迁移中，`user/login` web/native 与 `userRelation/list/web.pc.tsx` 删除手写 props 后首次红灯暴露真实旧债；通过 `renderProps.native.data.oakFullpath`、`size: number | undefined`、可选回调保护和 relation/id narrowing 后 frontend build 通过。
+
+## 2026-07-19 Render Props 测试增强发现
+
+- 旧合同债务测试中，TypeScript 对 `const label: number = props.data.requiredLabel` 的 TS2322 范围落在赋值目标 `label`；这不是 source map 错位。为了验证精确成员定位，测试同时使用 `requiredLabel.toFixed()`、`summary.toUpperCase()`、未知字段和错误方法参数，断言范围分别包含真实错误 token。
+- `renderProps` 可能合法地通过对象简写传入：`const renderProps = {...}; OakComponent({ renderProps })`。旧实现只接受对象字面量，红灯暴露该缺口；现在保留 AST 字面量路径，并在非字面量时从 TypeChecker 类型读取平台成员，支持变量、别名和平台 fallback。
+- 平台合同在同一 Program 中按 `web`、`native`、`web.pc` 分别生成；`web.pc` 只与 `web` fallback 合并，不会把 native-only 字段串入 web 合同。测试明确检查三份 companion contract 的平台和字段集合。
+- 真实 Host 修改 sibling `index.ts` 后，tsserver project version 变化会使 render virtual contract 重建；completion 能看到新增字段，说明缓存失效链路在编辑器侧成立，而非只在一次性编译器测试成立。
+- 当前 render 专项分支覆盖率 94.21%，未将命令门禁提高到分支 95%，因为剩余分支主要是底层 CompilerHost/TypeChecker 的互斥 fallback 组合；行 100%、函数 97.01% 已满足发布级实现覆盖目标。
 - renderTypeScript 11 个 contract/host 测试覆盖标准平台、解构参数、memo/forwardRef/manual opt-out、renderProps fallback、malformed input、declaration emit、source map、watch host 和 canonical path；行覆盖 96.49%、函数 97.01%、分支 85.25%。

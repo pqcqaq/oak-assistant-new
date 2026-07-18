@@ -50,6 +50,8 @@
 - [completed] M4：让 Web/MP Vite diagnostics 的 one-shot/watch 消费同一 Oak CLI Program wrapper。
 - [completed] M5：让 oak-assistant-new tsserver plugin 加载 Oak CLI render 公共插件，完成正常 Host、TS7 fallback、signature help 和 VSIX 回归。
 - [completed] M6：迁移 login/list/web.pc/native 真实组件，覆盖 forwardRef 正反 fixture，并为 `extraFile/upload` 明确 render-only manual opt-out；全量回归和最终提交已完成。
+- [completed] M7：补齐旧手写合同类型债务测试，覆盖 properties、formData、methods、实体/列表、runtime data 和平台扩展，并断言诊断精确映射到真实源码。
+- [completed] M8：补齐同一 TypeScript Host 的 index/render 缓存刷新、多平台合同隔离和真实 VS Code Extension Host 回归；更新覆盖率与追踪记录后提交。
 
 ## 遇到的错误
 

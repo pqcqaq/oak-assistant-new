@@ -467,6 +467,44 @@ async function run() {
             'Automatically typed render props must not retain implicit-any diagnostics.'
         );
         console.log('PASS render props are inferred from sibling OakComponent in the real Extension Host');
+
+        const renderIndexPath = path.join(
+            workspacePath,
+            'src',
+            'components',
+            'renderProbe',
+            'index.ts'
+        );
+        const renderIndexDocument = await vscode.workspace.openTextDocument(
+            vscode.Uri.file(renderIndexPath)
+        );
+        const originalRenderIndex = renderIndexDocument.getText();
+        const refreshedRenderIndex = originalRenderIndex.replace(
+            'type ProbeData = { count: number };',
+            'type ProbeData = { count: number; refreshed: boolean };'
+        );
+        assert.notEqual(
+            refreshedRenderIndex,
+            originalRenderIndex,
+            'Render cache refresh fixture must change index.ts.'
+        );
+        try {
+            assert.equal(await replaceDocument(renderIndexDocument, refreshedRenderIndex), true);
+            await waitForCompletion(
+                renderDocument,
+                'data.',
+                'refreshed'
+            );
+            const refreshedHovers = await vscode.commands.executeCommand(
+                'vscode.executeHoverProvider',
+                renderDocument.uri,
+                renderDocument.positionAt(renderDocument.getText().indexOf('data.count') + 6)
+            );
+            assert.match(getHoverText(refreshedHovers), /count: number/u);
+            console.log('PASS render props cache refreshes after sibling index.ts edits in the real Extension Host');
+        } finally {
+            await replaceDocument(renderIndexDocument, originalRenderIndex);
+        }
     }
 
     if (existingDocument) {
