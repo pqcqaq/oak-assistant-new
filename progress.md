@@ -4,6 +4,19 @@
 当前扩展版本：`0.0.32`
 当前仓库基线提交：`caebc20 feat: initialize Oak WeChat MP XML extension`；当前工作树包含后续未提交迭代。
 
+## 2026-07-19 对外 API / lib 对齐审计
+
+- 已确认插件仓库在上一个任务提交后干净；同级 `oak-cli` 仍有源码与 `lib` 的未提交改动，后续审计必须保留并验证这些改动。
+- 当前阶段：检查 Oak CLI package exports、TypeScript 源码、`lib` 编译产物、共享 WXML/LESS 检查入口、插件 resolver 和 VSIX fallback。
+- 真实 Extension Host 红灯已确认：`wechat-mp/shared/native-components` 旧入口解析到 `tooling/shared` 而非 `lib`。
+- Oak CLI build 已生成 `lib/vscode/wechatMpShared`，WXML 相关 71 项测试及公共 API 契约已通过；完整 `test:plugins` 首轮 348/349，唯一失败为新测试使用当前 Node 不支持的断言方法，已修复。
+- 共享 LESS/template 内部实现已移除 `@ts-nocheck`，`npm run build` 严格编译通过；公共声明改为具体参数和结果类型，并在 wrapper 与实现之间加入编译期接口校验。
+- Oak CLI 完整 `npm run test:plugins` 已 349/349 通过。
+- 新增真实 Extension Host 内部 API 隔离断言；修复前因 `wechat-mp/shared/internal/less-classes` 可解析而失败，收口为四个明确共享导出后，正常 TypeScript Host 与 TypeScript 7 fallback Host 均通过。
+- 插件 `npm run test:contracts` 已 171/171 通过；嵌套项目虚拟 TSX 调试产物仍写入各自项目的 `node_modules/.cache/oak-mp-debug`。
+- `npm run package:vsix` 已通过；解包检查确认 VSIX 内置 Oak CLI manifest 仅公开 runtime lib 与四个 shared lib 入口，内部实现虽作为运行依赖存在于包内，但不可通过 package exports 导入。
+- 最终顺序回归：插件契约 171/171、Oak CLI 插件/配置/服务/脚本测试 349/349。并行执行会因 Oak CLI build 清理 `lib` 干扰插件读取，已明确改为顺序验证。
+
 ## 当前结论
 
 插件已经从 `oak-cli/tooling/vscode/oak-wechat-mp-xml` 拆分为同级独立项目 `oak-assistant-new`。编辑器代码、TypeScript server plugin、语法文件、语言包、测试和 VSIX 打包流程已迁移；Oak CLI 继续提供编译期检查、metadata、虚拟 TSX 和共享分析器。

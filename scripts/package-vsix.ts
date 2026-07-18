@@ -95,7 +95,7 @@ function resolveOakCliRoot(): string {
     const root = candidates.find((candidate) => (
         fs.existsSync(path.join(candidate, 'package.json')) &&
         fs.existsSync(path.join(candidate, 'lib', 'vscode', 'wechatMpTypeScript')) &&
-        fs.existsSync(path.join(candidate, 'tooling', 'shared', 'wechat-mp'))
+        fs.existsSync(path.join(candidate, 'lib', 'vscode', 'wechatMpShared'))
     ));
     if (!root) {
         throw new Error(
@@ -123,8 +123,8 @@ function stageOakCliRuntime(): OakCliPackageManifest {
         { recursive: true }
     );
     fs.cpSync(
-        path.join(oakCliRoot, 'tooling', 'shared', 'wechat-mp'),
-        path.join(packageRoot, 'tooling', 'shared', 'wechat-mp'),
+        path.join(oakCliRoot, 'lib', 'vscode', 'wechatMpShared'),
+        path.join(packageRoot, 'lib', 'vscode', 'wechatMpShared'),
         { recursive: true }
     );
     fs.writeFileSync(
@@ -137,7 +137,10 @@ function stageOakCliRuntime(): OakCliPackageManifest {
                 './package.json': './package.json',
                 './wechat-mp/runtime': './lib/vscode/wechatMpTypeScript/index.js',
                 './wechat-mp/runtime/*': './lib/vscode/wechatMpTypeScript/*.js',
-                './wechat-mp/shared/*': './tooling/shared/wechat-mp/*.js',
+                './wechat-mp/shared/native-components': './lib/vscode/wechatMpShared/native-components.js',
+                './wechat-mp/shared/less-classes': './lib/vscode/wechatMpShared/less-classes.js',
+                './wechat-mp/shared/template-checks': './lib/vscode/wechatMpShared/template-checks.js',
+                './wechat-mp/shared/wxml-tags': './lib/vscode/wechatMpShared/wxml-tags.js',
             },
         }, null, 4)}\n`,
         'utf8'

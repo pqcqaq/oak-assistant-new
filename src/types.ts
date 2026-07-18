@@ -298,7 +298,7 @@ export interface LessAnalysis {
     filePath?: string;
     imports?: string[];
     missing?: boolean;
-    error?: boolean;
+    error?: unknown;
     errorMessage?: string;
     [key: string]: unknown;
 }
@@ -318,6 +318,30 @@ export interface LessStoreOptions {
         fileSystem: FileSystemLike
     ) => Record<string, string>;
     sourceProvider?: (filePath: string) => string | undefined;
+}
+
+export interface LessAnalyzeOptions extends LessStoreOptions {
+    source?: string;
+}
+
+export interface LessRenderOptions {
+    resolveAlias?: Record<string, string>;
+}
+
+export interface LessRenderOutput {
+    css: string;
+    imports?: string[];
+    map?: unknown;
+}
+
+export interface LessRenderResult {
+    error?: unknown;
+    output?: LessRenderOutput;
+}
+
+export interface LessParseResult {
+    error?: unknown;
+    root?: unknown;
 }
 
 export interface WxmlDocumentOptions {
@@ -589,14 +613,33 @@ export interface LessClassesModule {
         get(filePath: string): LessAnalysis;
         clear(): void;
     };
-    analyzeLessFile(...args: unknown[]): LessAnalysis;
-    collectLessClassDefinitions(...args: unknown[]): LessClassDefinition[];
-    collectLessClassNames(...args: unknown[]): Set<string>;
-    createAliasLessPlugin(...args: unknown[]): unknown;
-    getNodeModulesSearchPaths(...args: unknown[]): string[];
-    parseLessSync(...args: unknown[]): unknown;
-    renderLessSync(...args: unknown[]): unknown;
-    resolveAliasPath(...args: unknown[]): string | undefined;
+    analyzeLessFile(filePath: string, options?: LessAnalyzeOptions): LessAnalysis;
+    collectLessClassDefinitions(
+        root: unknown,
+        css: string,
+        rawSourceMap: unknown,
+        lessFilePath: string
+    ): Map<string, LessClassDefinition[]>;
+    collectLessClassNames(root: unknown): Set<string>;
+    createAliasLessPlugin(
+        resolveAlias?: Record<string, string>,
+        fileSystem?: FileSystemLike
+    ): unknown;
+    getNodeModulesSearchPaths(
+        filePath: string,
+        fileSystem?: FileSystemLike
+    ): string[];
+    parseLessSync(source: string, filePath: string): LessParseResult;
+    renderLessSync(
+        source: string,
+        filePath: string,
+        fileSystem?: FileSystemLike,
+        options?: LessRenderOptions
+    ): LessRenderResult;
+    resolveAliasPath(
+        request: string,
+        aliasMap?: Record<string, string>
+    ): string | undefined;
 }
 
 export interface OakTypeScriptRuntime {

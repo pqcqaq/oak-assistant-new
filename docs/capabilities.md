@@ -487,7 +487,8 @@ Oak CLI 相关源码和生成产物：
 
 - `oak-cli/src/vscode/wechatMpTypeScript/`
 - `oak-cli/lib/vscode/wechatMpTypeScript/`
-- `oak-cli/tooling/shared/wechat-mp/`
+- `oak-cli/src/vscode/wechatMpShared/`（TypeScript 能力源码）
+- `oak-cli/lib/vscode/wechatMpShared/`（对外 JavaScript 和声明编译产物）
 
 修改 CLI 的 TypeScript runtime 后必须先构建 Oak CLI，再验证插件；消费项目通常读取 `lib/`，不是直接读取 CLI `src/`。
 

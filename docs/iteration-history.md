@@ -163,7 +163,7 @@ WXML 解析入口
 
 独立项目初次迁移时新增了：
 
-- `scripts/sync-oak-cli-runtime.js`：当时用于同步 `oak-cli/lib/vscode/wechatMpTypeScript` 和 `oak-cli/tooling/shared/wechat-mp`；这一临时方案随后被 peer/workspace dependency 取代。
+- `scripts/sync-oak-cli-runtime.js`：当时用于同步 Oak CLI 虚拟 TSX 与共享 WXML/LESS 运行时；这一临时方案随后被 peer/workspace dependency 和 `lib/vscode/wechatMpShared` 公共编译产物取代。
 - `scripts/package-vsix.js`：在临时 staging 目录中生成可独立安装的 VSIX；后续迁移为 `scripts/package-vsix.ts`，由 `tsc` 编译后执行。
 - `OAK_CLI_ROOT`：允许开发环境指定其他 Oak CLI 路径。
 - `OAK_VSCODE_EXECUTABLE`：允许测试指定固定 VS Code 可执行文件。
@@ -176,7 +176,7 @@ WXML 解析入口
 
 在独立仓库完成后，依赖边界再次收敛：
 
-- Oak CLI 正式导出 `@xuchangzju/oak-cli/wechat-mp/runtime`、`wechat-mp/runtime/*` 和 `wechat-mp/shared/*`。
+- Oak CLI 正式导出 `@xuchangzju/oak-cli/wechat-mp/runtime`、`wechat-mp/runtime/*`，以及 `native-components`、`less-classes`、`template-checks`、`wxml-tags` 四个明确的 `wechat-mp/shared/...` 入口。
 - 插件通过编译后的 `dist/oak-cli-resolver.js` 优先解析当前工作区的 `node_modules/@xuchangzju/oak-cli`。
 - 本地开发支持同级 `../oak-cli`，特殊目录支持 `OAK_CLI_ROOT`。
 - 删除 `oak-cli-lib`、`sync-oak-cli-runtime.js`、postinstall 和测试前同步步骤。

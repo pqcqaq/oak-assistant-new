@@ -71,7 +71,7 @@ function isOakCliRoot(directory: string | undefined): boolean {
         );
         return packageJson.name === OAK_CLI_PACKAGE &&
             fs.existsSync(path.join(directory, 'lib', 'vscode', 'wechatMpTypeScript')) &&
-            fs.existsSync(path.join(directory, 'tooling', 'shared', 'wechat-mp'));
+            fs.existsSync(path.join(directory, 'lib', 'vscode', 'wechatMpShared'));
     } catch (_error) {
         return false;
     }
@@ -167,9 +167,9 @@ function requireOakCliExport(
                 )
                 : path.join(
                     root,
-                    'tooling',
-                    'shared',
-                    'wechat-mp',
+                    'lib',
+                    'vscode',
+                    'wechatMpShared',
                     `${exportPath.slice('wechat-mp/shared/'.length)}.js`
                 );
         return projectRequire(fallbackPath);

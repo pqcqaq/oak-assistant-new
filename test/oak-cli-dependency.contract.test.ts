@@ -38,7 +38,10 @@ test('resolves Oak CLI language exports from the current workspace dependency', 
                     './package.json': './package.json',
                     './wechat-mp/runtime': './lib/vscode/wechatMpTypeScript/index.js',
                     './wechat-mp/runtime/*': './lib/vscode/wechatMpTypeScript/*.js',
-                    './wechat-mp/shared/*': './tooling/shared/wechat-mp/*.js',
+                    './wechat-mp/shared/native-components': './lib/vscode/wechatMpShared/native-components.js',
+                    './wechat-mp/shared/less-classes': './lib/vscode/wechatMpShared/less-classes.js',
+                    './wechat-mp/shared/template-checks': './lib/vscode/wechatMpShared/template-checks.js',
+                    './wechat-mp/shared/wxml-tags': './lib/vscode/wechatMpShared/wxml-tags.js',
                 },
             }, null, 2)}\n`
         );
@@ -51,7 +54,7 @@ test('resolves Oak CLI language exports from the current workspace dependency', 
             'module.exports = () => ({ create: () => "workspace-plugin" });\n'
         );
         writeFile(
-            path.join(packageRoot, 'tooling', 'shared', 'wechat-mp', 'native-components.js'),
+            path.join(packageRoot, 'lib', 'vscode', 'wechatMpShared', 'native-components.js'),
             'module.exports = { source: "workspace-shared" };\n'
         );
 

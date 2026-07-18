@@ -69,7 +69,7 @@ Oak CLI 在构建小程序时会复用同一套模型：
 - 输出组件属性和模板符号 metadata 到 `node_modules/.cache/oak-cli-wechat-mp-props/wechat-mp-component-props.json`。
 - 对 XML/WXML 做原生组件属性、标签结构、循环作用域、`wx:key`、LESS 类名、资源引用和模板关系检查。
 - 生成虚拟 TSX 并运行 TypeScript diagnostics，将错误按 tscBuilder 风格映射回 XML/WXML。
-- 编译器侧的共享实现位于 `oak-cli/tooling/shared/wechat-mp`；VS Code 侧通过 `@xuchangzju/oak-cli/wechat-mp/shared/*` 公开导出复用。
+- 共享 WXML/LESS 源码位于 `oak-cli/src/vscode/wechatMpShared`，由 Oak CLI 构建到 `lib/vscode/wechatMpShared`；VS Code 和编译器均通过四个明确的 `@xuchangzju/oak-cli/wechat-mp/shared/*` 公共入口复用编译产物，内部模块不对外导出。
 
 ## 配置
 

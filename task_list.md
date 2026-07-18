@@ -66,7 +66,7 @@
 ## P1：持续维护契约
 
 - [ ] 每次 Oak CLI 修改虚拟 TSX、source map、component context 或 build diagnostics 协议时，同步更新本项目 runtime 和契约测试。
-- [ ] 每次 Oak CLI 修改 `tooling/shared/wechat-mp` 时，直接从公开导出运行完整测试，禁止恢复复制型 runtime 缓存。
+- [ ] 每次 Oak CLI 修改 `src/vscode/wechatMpShared` 时，先构建 `lib`，再从四个明确公开导出运行完整测试，禁止恢复复制型 runtime 缓存或导出内部模块。
 - [ ] 微信原生组件目录更新时，同时更新 native component 数据、英文/中文说明和属性枚举测试。
 - [ ] 新增用户可见错误、悬浮和状态文本时，必须同时更新 `locales/zh_CN.json` 和 `locales/en_US.json`。
 - [ ] 新增 VS Code manifest 配置或命令时，必须同步更新 `package.nls*.json` 和 Extension Host 覆盖。

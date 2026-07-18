@@ -52,3 +52,14 @@
 - 用户要求本轮先增加真正加载扩展的 Extension Host 测试，再实现和验证修复。
 - Oak CLI `tooling/plugins/wechat-mp-plugin/xml-props.js` 当前只将 `usingComponents` 送入模板组件 metadata、属性检查和虚拟 TSX；`componentGenerics.default` 虽参与 entry/resource 收集，却未进入类型诊断，必须同步修复以保持编辑器与 build 一致。
 - Oak CLI build 修复后的组件优先级为：generic default 提供抽象节点实现，若同名 `usingComponents` 存在则由显式 using 声明覆盖；`true` generic 进入 `customComponentNames`，但不进入 typed component descriptor。
+
+## 2026-07-19 对外 API / lib 对齐审计
+
+- `oak-cli` 当前工作树同时存在 `src/vscode/wechatMpTypeScript` 和 `lib/vscode/wechatMpTypeScript` 的未提交修改，需以 TypeScript 源码为准并通过构建重新生成 `lib`，不能手工维护两份逻辑。
+- 插件公开解析入口包括 `wechat-mp/runtime` 和 `wechat-mp/shared/*`；本轮需确认 package exports、`lib` 输出和 VSIX staging 都只消费公开编译产物，不回退到源码 `tooling` 实现。
+- 已确认旧 `package.json` 将 `./wechat-mp/shared/*` 直接导向 `tooling/shared/wechat-mp/*.js`，不符合 TypeScript 源码编译到 `lib` 的要求；真实 VS Code Extension Host 已先在 `shared/native-components` 路径断言处失败，形成红灯基线。
+- 已新增 `src/vscode/wechatMpShared` 并由 `npm run build` 生成 `lib/vscode/wechatMpShared/*.js + *.d.ts`；package exports、编译器内部 require、插件 resolver、VSIX staging 已切到这一 lib 入口。
+- 插件本地 `src/analysis` 仍负责 VS Code Range/Diagnostic/semantic token/definition 适配和 metadata 组织；虚拟 TSX、source map、组件上下文、LESS 解析、WXML tag scanner、原生组件目录与公共 template checks 均应由 Oak CLI lib 提供。
+- `wechat-mp/shared/*` 通配导出会把 `shared/internal/*` 一并暴露，扩大不稳定公共面；真实 Extension Host 已证明内部 LESS 实现可被解析。共享导出应固定为 `native-components`、`less-classes`、`template-checks`、`wxml-tags` 四项。
+- 共享内部实现已全部去除 `@ts-nocheck` 和 `module.exports`，由严格 TypeScript 编译；公共 wrapper 不再用未校验的 runtime cast，而是以 `LessClassesApi` / `TemplateChecksApi` 等接口在编译期校验内部实现形状。
+- 相关 `wechat-mp/runtime` 根入口及通配子模块均有对应 `src/vscode/wechatMpTypeScript/*.ts`、`lib/**/*.js` 和 `.d.ts`；所有 `./wechat-mp/...` package export 目标均位于 `lib`，不再指向 `tooling`。

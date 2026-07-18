@@ -22,7 +22,7 @@ function hasErrorCode(error: unknown, codes: readonly string[]): boolean {
 function findSharedWechatMpRoot(options: FindOakCliRootOptions = {}): string | undefined {
     const root = findOakCliRoot(options);
     return root
-        ? path.join(root, 'tooling', 'shared', 'wechat-mp')
+        ? path.join(root, 'lib', 'vscode', 'wechatMpShared')
         : undefined;
 }
 

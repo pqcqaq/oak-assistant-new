@@ -153,6 +153,39 @@ async function run() {
     assert.ok(extension, `${EXTENSION_ID} was not loaded in the Extension Host.`);
     await extension.activate();
     assert.equal(extension.isActive, true);
+    const oakCliPublicExports = [
+        'wechat-mp/runtime',
+        'wechat-mp/shared/native-components',
+        'wechat-mp/shared/less-classes',
+        'wechat-mp/shared/template-checks',
+        'wechat-mp/shared/wxml-tags',
+    ];
+    oakCliPublicExports.forEach((exportPath) => {
+        const resolved = runtimeRequire.resolve(
+            `@xuchangzju/oak-cli/${exportPath}`,
+            { paths: [workspacePath] }
+        ).replace(/\\/gu, '/');
+        assert.match(
+            resolved,
+            /\/lib\//u,
+            `${exportPath} must resolve to Oak CLI compiled lib output.`
+        );
+    });
+    assert.throws(
+        () => runtimeRequire.resolve(
+            '@xuchangzju/oak-cli/wechat-mp/shared/internal/less-classes',
+            { paths: [workspacePath] }
+        ),
+        (error) => {
+            assert.equal(
+                (error as { code?: string }).code,
+                'ERR_PACKAGE_PATH_NOT_EXPORTED'
+            );
+            return true;
+        },
+        'Oak CLI shared internal modules must not be package exports.'
+    );
+    console.log('PASS Oak CLI public WXML APIs resolve from lib output');
     const extensionApi = runtimeRequire('../../extension').__test;
     const expectedLocale = /^zh(?:[-_]|$)/iu.test(vscode.env.language)
         ? 'zh_CN'

@@ -16,6 +16,10 @@
 - [completed] 将 generic default 实现组件接入补全、悬浮、定义、诊断和虚拟 TSX 类型分析。
 - [completed] 将 componentGenerics.default 同步接入 Oak CLI build metadata、属性检查和虚拟 TSX diagnostics。
 - [completed] 完成契约测试、真实 fixture 回归、版本递增、能力文档和最终打包验证。
+- [completed] 审计 oak-cli 对外 WXML/LESS/虚拟 TSX API：源码、package exports、lib 编译产物、插件消费入口和 VSIX fallback 必须一致。
+- [completed] 修正所有发现的源码/lib/API/插件对齐问题，并用 oak-cli build、插件契约测试和真实 Extension Host 回归验证。
+- [completed] 收口共享 package exports，禁止 `wechat-mp/shared/internal/*` 被通配规则意外导入，并用真实 Extension Host 完成红绿测试。
+- [completed] 完成最终 VSIX staging 验证、全量回归和 diff 审计；提交动作作为本轮最后一步执行。
 - [in_progress] 先用真实 Extension Host 和虚拟 TSX 契约锁定由组件 tag key 生成的可读组件名。
 - [pending] 实现 tag key 到 PascalCase TypeScript 标识符的规范化、冲突处理和编译产物同步。
 - [pending] 回归插件、真实工作区、Oak CLI build，递增版本并更新文档/VSIX。
@@ -39,6 +43,10 @@
 | Oak CLI generic 测试首次插入到 fixture 模板字符串内部 | 1 | 移出字符串，放到完整 usingComponents 测试之后 |
 | VSIX 临时解包目录清理被 Windows 安全策略阻止 | 1 | 已先 Resolve-Path 确认目录为固定 `%TEMP%\\codex-oak-mp-vsix-0032-20260718`；不再重复执行递归删除，保留测试临时目录供系统清理 |
 | planning skill 完成检查脚本显示 `0/0 phases` | 1 | 现有 task_plan 沿用旧的中文勾选格式，脚本无法识别；人工核对本文件所有阶段均为 completed |
+| 移除共享实现 `@ts-nocheck` 后严格编译暴露大量隐式 any | 1 | 为 LESS AST、文件系统、模板选项和分析结果补充显式类型，并让公共 wrapper 通过接口直接校验内部实现 |
+| 真实 Host 仍可解析 `wechat-mp/shared/internal/less-classes` | 1 | 先保留红灯证据，再把共享通配导出收口为四个明确 package exports |
+| 并行运行 Oak CLI build 与插件契约时插件测试短暂失败 | 1 | Oak CLI 构建会清理并重建 `lib`，不能与消费该目录的插件测试并行；改为顺序运行后 171/171 通过 |
+| Oak CLI 全量测试的 Node runner 一次无法反序列化 shutdown 测试 IPC | 1 | 单独复跑 `start-shutdown.test.js` 3/3 通过，再复跑标准全量命令 349/349 通过，确认是瞬时 runner 故障 |
 
 ## 约束
 
