@@ -1,6 +1,15 @@
-extension.test.js
+extension.test.ts
 test/**
 *.vsix
 package-lock.json
 typescript-plugin/**
 scripts/**
+src/**/*.ts
+extension.ts
+oak-cli-resolver.ts
+tsconfig.json
+dist/**/*.map
+dist/typescript-plugin/**
+dist/extension.test.js
+dist/scripts/**
+dist/test/**

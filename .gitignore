@@ -1,5 +1,5 @@
 node_modules/
-oak-cli-lib/
 .vscode-test/
+dist/
 *.vsix
 npm-debug.log*

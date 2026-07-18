@@ -14,8 +14,18 @@
         "Formatters"
     ],
     "devDependencies": {
+        "@types/node": "^26.1.1",
+        "@types/vscode": "^1.80.0",
         "@vscode/test-electron": "^2.5.2",
         "@vscode/vsce": "^3.9.2"
+    },
+    "peerDependencies": {
+        "@xuchangzju/oak-cli": ">=5.0.2"
+    },
+    "peerDependenciesMeta": {
+        "@xuchangzju/oak-cli": {
+            "optional": true
+        }
     },
     "dependencies": {
         "@jridgewell/gen-mapping": "^0.3.13",
@@ -34,14 +44,14 @@
         "onStartupFinished",
         "workspaceContains:node_modules/.cache/oak-cli-wechat-mp-props/wechat-mp-component-props.json"
     ],
-    "main": "./extension.js",
+    "main": "./dist/extension.js",
     "scripts": {
-        "sync:oak-cli": "node scripts/sync-oak-cli-runtime.js",
-        "postinstall": "npm run sync:oak-cli",
-        "test:contracts": "npm run sync:oak-cli && node --test extension.test.js test/*.contract.test.js",
-        "test:vscode": "npm run sync:oak-cli && node -e \"process.env.OAK_VSCODE_TEST_VERSION='1.129.0'; require('./test/run-vscode-tests.js')\"",
+        "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+        "build": "npm run clean && tsc -p tsconfig.json",
+        "test:contracts": "npm run build && node --test dist/extension.test.js dist/test/*.contract.test.js",
+        "test:vscode": "npm run build && node -e \"process.env.OAK_VSCODE_TEST_VERSION='1.129.0'; require('./dist/test/run-vscode-tests.js')\"",
         "test": "npm run test:contracts && npm run test:vscode",
-        "package:vsix": "npm run sync:oak-cli && node scripts/package-vsix.js"
+        "package:vsix": "npm run build && node dist/scripts/package-vsix.js"
     },
     "contributes": {
         "languages": [

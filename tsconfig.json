@@ -1,0 +1,32 @@
+{
+    "compilerOptions": {
+        "target": "ES2022",
+        "module": "CommonJS",
+        "moduleResolution": "Node",
+        "rootDir": ".",
+        "outDir": "dist",
+        "sourceMap": true,
+        "declaration": false,
+        "esModuleInterop": true,
+        "allowSyntheticDefaultImports": true,
+        "strict": false,
+        "noImplicitAny": false,
+        "skipLibCheck": true,
+        "moduleDetection": "force",
+        "types": ["node", "vscode"]
+    },
+    "include": [
+        "extension.ts",
+        "extension.test.ts",
+        "oak-cli-resolver.ts",
+        "scripts/**/*.ts",
+        "src/**/*.ts",
+        "test/**/*.ts",
+        "typescript-plugin/index.ts"
+    ],
+    "exclude": [
+        "dist",
+        "node_modules",
+        ".vscode-test"
+    ]
+}

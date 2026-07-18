@@ -2,5 +2,5 @@
     "name": "oak-wechat-mp-typescript-plugin",
     "version": "0.0.1",
     "private": true,
-    "main": "./index.js"
+    "main": "../../dist/typescript-plugin/index.js"
 }
