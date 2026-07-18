@@ -8,6 +8,10 @@
 
 在 Oak CLI 内实现 TypeScript WXML Parser，替换 CLI 和插件的第三方 XML DOM 依赖。解析器需面向编辑态容错并保留精确 offset，覆盖常见 WXML 语法、正反用例、局部错误恢复和结构诊断，专属测试行/函数/分支覆盖率均不低于 95%。
 
+## 2026-07-19 非小程序 Render Props 自动推导目标
+
+让 `web.tsx`、`web.pc.tsx`、`render.native.tsx` 等标准 Oak render 从同级 `index.ts` 自动获得 `WebComponentProps` 合同，不再重复手写实体、列表状态、data、properties、formData 和 methods 类型。Oak CLI 是唯一的分析与生成实现，tscBuilder、Vite diagnostics 和 oak-assistant-new tsserver plugin 必须消费同一套编译到 `lib` 的公共 API。
+
 ## 阶段
 
 - [completed] 梳理 Oak CLI 虚拟 TSX、source map、context 类型生成和 oak-frontend-base 类型入口。
@@ -32,6 +36,20 @@
 - [in_progress] 先用真实 Extension Host 和虚拟 TSX 契约锁定由组件 tag key 生成的可读组件名。
 - [pending] 实现 tag key 到 PascalCase TypeScript 标识符的规范化、冲突处理和编译产物同步。
 - [pending] 回归插件、真实工作区、Oak CLI build，递增版本并更新文档/VSIX。
+
+## Render Props 自动推导里程碑
+
+- [completed] 审计 Oak CLI build、oak-domain tscBuilder、Web/MP Vite diagnostics、oak-assistant-new tsserver plugin 和 Oak runtime data 合并链路。
+- [completed] 用 `user/login` 只读原型验证 index.ts 合同能够生成可用 render props，并记录旧手写类型与真实类型的偏差。
+- [completed] 记录 `extraFile/upload` 的 render-only props 反例，确认必须提供平台扩展或人工 opt-out。
+- [completed] 新增 `docs/render-props-type-inference-design.md`，固化两阶段 Program、公共 API、缓存、测试矩阵、风险和验收标准。
+- [pending] M0：先新增真实 VS Code Extension Host 和 tscBuilder 红灯 fixture，确认未注入时的失败基线，并确定 `renderProps`/opt-out 最终 API。
+- [pending] M1：在 Oak CLI `src/vscode/renderTypeScript` 实现 checker analyzer、可移植类型 serializer、虚拟 render/source map 和 95% 以上覆盖率。
+- [pending] M2：为 tscBuilder 增加 Oak 无关的 compiler hook，接入 one-shot、incremental 和 declaration emit。
+- [pending] M3：接入 tscBuilder watch 并迁移所有直接调用脚本，验证按组件失效和性能。
+- [pending] M4：让 Web/MP Vite diagnostics 的 one-shot/watch 消费同一 Oak CLI Program wrapper。
+- [pending] M5：让 oak-assistant-new tsserver plugin 加载 Oak CLI render 公共插件，完成正常 Host、TS7 fallback 和 VSIX 回归。
+- [pending] M6：迁移 login/list/web.pc/native/forwardRef 真实组件，处理 render-only 扩展并完成全量回归。
 
 ## 遇到的错误
 

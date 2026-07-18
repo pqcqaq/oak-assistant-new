@@ -646,3 +646,7 @@ node --test tooling/vscode/oak-wechat-mp-xml/test/typescript.contract.test.js
 | `typescript-plugin/index.ts` | VS Code TypeScript server plugin callable 入口 |
 | `scripts/package-vsix.ts` | VSIX staging 和发布包内容控制 |
 | `test/` | 契约测试、TypeScript 测试和 Extension Host 测试 |
+
+## 16. 待实施：非小程序 Render Props 自动推导
+
+Web、Web PC 和 Native render 从同级 `index.ts` 自动获得 `WebComponentProps` 的能力目前处于设计阶段，尚未进入本插件或 Oak CLI 的生产实现。完整的可行性结论、编译器/tsserver 方案、测试矩阵、里程碑和验收标准见 [`render-props-type-inference-design.md`](render-props-type-inference-design.md)。

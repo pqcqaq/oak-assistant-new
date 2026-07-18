@@ -1,8 +1,22 @@
 # Oak WeChat MP XML 进度记录
 
-最后更新：2026-07-18
+最后更新：2026-07-19
 当前扩展版本：`0.0.32`
-当前仓库基线提交：`caebc20 feat: initialize Oak WeChat MP XML extension`；当前工作树包含后续未提交迭代。
+当前仓库基线提交：`caebc20 feat: initialize Oak WeChat MP XML extension`；后续迭代以本文件和 Git 历史追踪。
+
+## 2026-07-19 非小程序 Render Props 自动推导设计
+
+- 状态：可行性审计和实施设计已完成，生产实现尚未开始。
+- 新增 `docs/render-props-type-inference-design.md`，记录目标、编译链证据、类型合同、两阶段 Program、tscBuilder/Vite/tsserver 接入、render-only props、缓存、错误恢复、测试矩阵、M0-M6 里程碑和验收标准。
+- 已核对 Oak CLI `build --target tsc`、oak-domain tscBuilder one-shot/watch、Web/MP Vite diagnostics、oak-frontend-base `OakComponentOption/WebComponentProps`、React runtime data 合并和 oak-assistant-new tsserver 转发入口。
+- 已确认不能只修改 tscBuilder：Vite diagnostics 有独立 Program/watch host，多个仓库又直接调用 tscBuilder，最终需要 Oak CLI 公共 analyzer/generator + 通用 compiler hook + 调用方迁移。
+- 已确认标准 render 可零声明；`extraFile/upload` 证明平台额外 props 无法只从 index.ts 推导，M0 必须确定 `renderProps` 扩展或稳定 opt-out。
+- 既有真实基线：`oak-assistant-new/npm run test:vscode` 正常 TS Host 与 TS7 fallback 通过；`oak-cli/npm run test:vscode:mp-xml` 正常 TS Host 与 TS7 fallback 通过；`oak-general-business/npm run test:build:frontend` 通过。
+- 只读原型：`user/login/render.native.tsx` 使用生成合同为 0 诊断；`user/login/web.tsx` 移除 `@ts-nocheck` 后出现 1 个 TS2722 和 2 个 TS2322，暴露手写 number 与 index.ts string 的真实偏差。
+- 本轮真实验证：`npm run test:vscode` 启动 VS Code 1.129 Extension Host，正常 TypeScript Host 与 TS7 fallback Host 全部通过并以退出码 0 结束；测试宿主的 mutex、Mermaid API 和 `url.parse` 警告不影响断言。
+- 本轮只记录设计，不修改 Oak CLI、oak-domain、oak-frontend-base 或业务 render，不将计划标记为已实现。
+- 阻塞项：实现前需要确定 `renderProps` 类型扩展 API；TS7/tsgo 明确不在完整插件支持范围内。
+- 下一步：M0 先增加真实 Extension Host 和 tscBuilder 红灯 fixture，再实现 Oak CLI analyzer/generator。
 
 ## 2026-07-19 对外 API / lib 对齐审计
 

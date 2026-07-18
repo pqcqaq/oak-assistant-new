@@ -72,3 +72,43 @@
 - AST 直接保留绝对 offset、父子/前一元素兄弟关系、Mustache/WXS 原始文本及未修改源文本；插件不再使用 DOM locator、合成根换行偏移、重复属性遮罩或二次开始标签扫描。
 - Parser 已覆盖嵌套/多根、自闭合、引号/无引号/空属性、Mustache 比较式、WXS、注释、CDATA、处理指令、doctype、实体、未闭合/错配/多余闭合标签和未闭合引号等正反用例。
 - Node 22 原生覆盖率门禁已启用：Parser 专属测试行覆盖率 100%、函数覆盖率 100%、分支覆盖率 96.06%，均高于 95%。
+
+## 2026-07-19 非小程序 Render Props 自动推导审计
+
+### 可行性结论
+
+- 标准 Oak render 可以做到完全免写 `WebComponentProps`，但必须在 TypeScript Program/LanguageService 层注入虚拟合同；普通 `before` transformer 只影响 emit，不能满足语义诊断和编辑器类型服务。
+- 推荐 Oak CLI 提供唯一的 checker analyzer、类型 serializer、virtual render、source map、compiler plugin 和 tsserver plugin；oak-assistant-new、Vite 和 tscBuilder 只能消费编译后的公共 API。
+- 整体难度中高。最大工作量是多编译入口、watch/declaration emit、可移植类型序列化和 render-only props，不是简单给函数参数拼接一个类型名。
+
+### 已确认编译链事实
+
+- `oak-cli/src/commands/build.ts:35` 的 `tsc` 目标最终通过 `oak-cli/tooling/scripts/build.js:12` 调用 `oak-domain/lib/compiler/tscBuilder.js`。
+- `oak-domain/src/compiler/tscBuilder.ts` 的 one-shot 在约 1323 行创建普通/增量 Program，watch 在约 1438 行创建 watch host；当前没有可注入 Oak compiler plugin 的公开 hook。
+- Web/MP Vite 类型检查不复用 tscBuilder。`oak-cli/tooling/plugins/vite-typescript-diagnostics/support.js` 自行使用 `ts.createProgram` 和 `ts.createWatchCompilerHost`。
+- `ViteTypeScriptDiagnosticsPlugin.js` 将 TypeScript 错误作为 warning 并继续构建，接入 render 合同时必须保持该兼容语义。
+- `oak-general-business`、`oak-pay-business`、`oak-frontend-base`、`oak-backend-base` 和 Oak CLI watch server 都存在直接调用 tscBuilder 的脚本；不能只修改 `oak-cli build` 主命令。
+
+### 已确认类型事实
+
+- `OakComponentOption` 已包含 entity/isList/data/properties/formData/methods 的实例化类型，是自动合同的可靠来源。
+- `WebComponentProps` 的 `data` 当前由自定义 `TData`、`OakComponentData` 和 list/single runtime data 组成；React wrapper 实际还将 `defaultProperties`、`state`、`props` 合并，所以生成合同至少要合并 `TData & FormedData & TProperty & RuntimeComponentProps`。
+- `width` 是 Web/Native wrapper 稳定注入的字段，合同中应作为 runtime 字段明确表达；`isList` 未声明时应按运行时语义归一为 `false`。
+- virtual component 的实体泛型通常较宽，实体组件可从 `entity` 得到字面量。生成器必须为无实体组件定义明确策略，不能让 `boolean`/`keyof ED` 的宽泛推断污染标准 single render。
+
+### 原型与反例
+
+- 只读生成原型已从 `oak-general-business/src/components/user/login/index.ts` 生成 render contract；`render.native.tsx` 得到 0 诊断。
+- `user/login/web.tsx` 移除 `@ts-nocheck` 后得到 1 个 TS2722 和 2 个 TS2322。当前手写 `loginMode?: number`、`setLoginMode(value: number)` 与 index.ts 的 `string` 类型不一致，证明自动合同能揭露真实旧债。
+- `extraFile/upload/web.tsx` 的 `draggable`、`beforeUpload`、`children`、`onPreview`、`onDownload`、`directory`、`disableInsert` 不全部存在于 index.ts，因此必须设计 `renderProps` 平台扩展或 `// @oak-render-manual-props`，不能声称所有业务字段都能无条件推导。
+
+### 必须避免的实现
+
+- 不修改 `MakeOakComponent` 返回值加入 phantom metadata；oak-frontend-base 的 `7ac90267` 曾尝试，`382e76df` 因破坏类型推断回滚。
+- 不用正则或字符串替换 TSX；应使用 TypeScript AST、TypeChecker 和 CompilerHost。
+- 不让 Oak CLI 与 oak-assistant-new 各维护一套 analyzer。
+- 不把虚拟 render 写入打开的 workspace 根目录；debug 产物必须位于具体项目的 `node_modules/.cache/oak-cli-render-types`。
+- 不让 `.d.ts`、source map 或 debug 合同泄露本机绝对路径。
+- 不遗漏 declaration emit、watch、Vite one-shot/watch 或 TS7 fallback。
+
+完整方案、测试矩阵和验收标准见 `docs/render-props-type-inference-design.md`。
