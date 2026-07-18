@@ -1,17 +1,19 @@
-'use strict';
-
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const Module = require('node:module');
-const {
+import assert from 'node:assert/strict';
+import Module, { createRequire } from 'node:module';
+import test from 'node:test';
+import {
     Position,
     createDocument,
     createVscodeStub,
-} = require('./harness');
+} from './harness';
 
 const vscodeStub = createVscodeStub();
-const originalLoad = Module._load;
-Module._load = function load(request, parent, isMain) {
+const runtimeRequire = createRequire(__filename);
+const moduleLoader = Module as typeof Module & {
+    _load: (...args: any[]) => any;
+};
+const originalLoad = moduleLoader._load;
+moduleLoader._load = function load(request, parent, isMain) {
     if (request === 'vscode') {
         return vscodeStub;
     }
@@ -21,10 +23,10 @@ Module._load = function load(request, parent, isMain) {
 let getTagNameCompletionContext;
 let provideCompletionItems;
 try {
-    ({ getTagNameCompletionContext } = require('../src/providers/template-context'));
-    ({ provideCompletionItems } = require('../src/providers/completion'));
+    ({ getTagNameCompletionContext } = runtimeRequire('../src/providers/template-context'));
+    ({ provideCompletionItems } = runtimeRequire('../src/providers/completion'));
 } finally {
-    Module._load = originalLoad;
+    moduleLoader._load = originalLoad;
 }
 
 function getContext(source, offset = source.length) {

@@ -1,16 +1,17 @@
-'use strict';
-
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const test = require('node:test');
-const {
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import { createRequire } from 'node:module';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import test from 'node:test';
+import {
     configureOakCliSearchPaths,
     findOakCliRoot,
     requireOakCliExport,
     resolvePackageRoot,
-} = require('../oak-cli-resolver');
+} from '../oak-cli-resolver';
+
+const runtimeRequire = createRequire(__filename);
 
 function writeFile(filePath, source) {
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
@@ -103,10 +104,10 @@ test('loads the compiled TypeScript server plugin from the installed VSIX layout
             resolverPath
         );
 
-        assert.equal(typeof require(pluginPath), 'function');
+        assert.equal(typeof runtimeRequire(pluginPath), 'function');
     } finally {
-        delete require.cache[pluginPath];
-        delete require.cache[resolverPath];
+        delete runtimeRequire.cache[pluginPath];
+        delete runtimeRequire.cache[resolverPath];
         fs.rmSync(extensionRoot, { recursive: true, force: true });
     }
 });

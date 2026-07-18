@@ -1,20 +1,18 @@
-'use strict';
-
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const {
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import test from 'node:test';
+import {
     originalPositionFor,
     TraceMap,
-} = require('@jridgewell/trace-mapping');
-const runtime = require('./oak-cli-runtime');
-const {
+} from '@jridgewell/trace-mapping';
+import {
     findNearestProjectRoot,
     resolveDebugArtifactPaths,
     writeDebugArtifacts,
-} = require('../src/support/debug-artifacts');
+} from '../src/support/debug-artifacts';
+import runtime from './oak-cli-runtime';
 
 function createFixture() {
     const workspaceRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'oak-mp-debug-'));
@@ -134,6 +132,7 @@ test('writes exact virtual TSX and a standard source map with readable Oak mappi
     const fixture = createFixture();
     try {
         const paths = writeDebugArtifacts({
+            projectRootPath: fixture.projectRoot,
             source: fixture.source,
             templateFileName: fixture.templateFileName,
             virtual: fixture.virtual,

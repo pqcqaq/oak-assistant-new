@@ -1,19 +1,30 @@
-'use strict';
+import * as ts from 'typescript';
+import type * as vscodeTypes from 'vscode';
+import type {
+    ComponentAnalysis,
+    ComponentEntry,
+    VscodeApi,
+} from '../types';
 
-const ts = require('typescript');
-
-function isIdentifierLikeName(node) {
+function isIdentifierLikeName(node: ts.Node | undefined): node is ts.Identifier | ts.StringLiteral {
+    if (!node) {
+        return false;
+    }
     return ts.isIdentifier(node) || ts.isStringLiteral(node);
 }
 
-function getPropertyNameText(nameNode) {
+function getPropertyNameText(nameNode: ts.PropertyName | undefined): string | undefined {
     if (!nameNode || !isIdentifierLikeName(nameNode)) {
         return undefined;
     }
     return nameNode.text;
 }
 
-function getRangeForName(vscode, sourceFile, nameNode) {
+function getRangeForName(
+    vscode: VscodeApi | undefined,
+    sourceFile: ts.SourceFile,
+    nameNode: ts.PropertyName
+): vscodeTypes.Range | undefined {
     if (!vscode || !nameNode) {
         return undefined;
     }
@@ -28,10 +39,12 @@ function getRangeForName(vscode, sourceFile, nameNode) {
     );
 }
 
-function findOakComponentObjectLiteral(sourceFile) {
-    let result;
+function findOakComponentObjectLiteral(
+    sourceFile: ts.SourceFile
+): ts.ObjectLiteralExpression | undefined {
+    let result: ts.ObjectLiteralExpression | undefined;
 
-    function visit(node) {
+    function visit(node: ts.Node): void {
         if (
             ts.isCallExpression(node) &&
             ts.isIdentifier(node.expression) &&
@@ -49,8 +62,8 @@ function findOakComponentObjectLiteral(sourceFile) {
     return result;
 }
 
-function collectObjectMemberNames(objectLiteral) {
-    const names = [];
+function collectObjectMemberNames(objectLiteral: ts.ObjectLiteralExpression): string[] {
+    const names: string[] = [];
     objectLiteral.properties.forEach((property) => {
         if (
             ts.isPropertyAssignment(property) ||
@@ -66,8 +79,12 @@ function collectObjectMemberNames(objectLiteral) {
     return names;
 }
 
-function collectObjectMembersWithRanges(vscode, sourceFile, objectLiteral) {
-    const members = [];
+function collectObjectMembersWithRanges(
+    vscode: VscodeApi | undefined,
+    sourceFile: ts.SourceFile,
+    objectLiteral: ts.ObjectLiteralExpression
+): ComponentEntry[] {
+    const members: ComponentEntry[] = [];
     objectLiteral.properties.forEach((property) => {
         if (
             ts.isPropertyAssignment(property) ||
@@ -89,10 +106,14 @@ function collectObjectMembersWithRanges(vscode, sourceFile, objectLiteral) {
     return members;
 }
 
-function collectReturnedObjectKeys(vscode, sourceFile, functionLike) {
-    const keys = [];
+function collectReturnedObjectKeys(
+    vscode: VscodeApi | undefined,
+    sourceFile: ts.SourceFile,
+    functionLike: ts.FunctionLikeDeclaration
+): ComponentEntry[] {
+    const keys: ComponentEntry[] = [];
 
-    function visit(node) {
+    function visit(node: ts.Node): void {
         if (
             ts.isReturnStatement(node) &&
             node.expression &&
@@ -112,7 +133,10 @@ function collectReturnedObjectKeys(vscode, sourceFile, functionLike) {
     return keys;
 }
 
-function analyzeOakComponentSource(sourceText, options: any = {}) {
+function analyzeOakComponentSource(
+    sourceText: string,
+    options: { filePath?: string; vscode?: VscodeApi } = {}
+): ComponentAnalysis {
     const sourceFile = ts.createSourceFile(
         options.filePath || 'index.ts',
         sourceText,
@@ -128,18 +152,22 @@ function analyzeOakComponentSource(sourceText, options: any = {}) {
             dataFieldNames: [],
             methodNames: [],
             formDataKeys: [],
+            propertyEntries: [],
+            dataEntries: [],
+            methodEntries: [],
+            formDataEntries: [],
         };
     }
 
     const result = {
-        propertyNames: [],
-        dataFieldNames: [],
-        methodNames: [],
-        formDataKeys: [],
-        propertyEntries: [],
-        dataEntries: [],
-        methodEntries: [],
-        formDataEntries: [],
+        propertyNames: [] as string[],
+        dataFieldNames: [] as string[],
+        methodNames: [] as string[],
+        formDataKeys: [] as string[],
+        propertyEntries: [] as ComponentEntry[],
+        dataEntries: [] as ComponentEntry[],
+        methodEntries: [] as ComponentEntry[],
+        formDataEntries: [] as ComponentEntry[],
     };
 
     objectLiteral.properties.forEach((property) => {
@@ -221,6 +249,6 @@ function analyzeOakComponentSource(sourceText, options: any = {}) {
     };
 }
 
-module.exports = {
+export {
     analyzeOakComponentSource,
 };

@@ -1,7 +1,10 @@
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+
+const runtimeRequire = createRequire(__filename);
 
 type PackageManifest = {
     name: string;
@@ -64,7 +67,7 @@ function stageTypeScriptServerPlugin() {
         'utf8'
     );
 
-    const pluginFactory = require(pluginRoot);
+    const pluginFactory = runtimeRequire(pluginRoot);
     if (typeof pluginFactory !== 'function') {
         throw new TypeError('The staged TypeScript server plugin is not loadable.');
     }
@@ -91,7 +94,7 @@ try {
     );
 
     const vsceCli = path.join(
-        path.dirname(require.resolve('@vscode/vsce/package.json')),
+        path.dirname(runtimeRequire.resolve('@vscode/vsce/package.json')),
         'vsce'
     );
     const stagingOutput = path.join(stagingRoot, outputFileName);

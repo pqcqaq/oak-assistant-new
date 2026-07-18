@@ -1,17 +1,44 @@
-'use strict';
-
-const fs = require('fs');
-const path = require('path');
-const {
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import {
     GenMapping,
     maybeAddSegment,
     setSourceContent,
     toEncodedMap,
-} = require('@jridgewell/gen-mapping');
+} from '@jridgewell/gen-mapping';
+import type { DebugArtifactInput, FileSystemLike, VirtualTemplate } from '../types';
+
+interface OffsetPosition {
+    column: number;
+    line: number;
+    offset: number;
+}
+
+interface DebugArtifactPaths {
+    debugRoot: string;
+    mapFilePath: string;
+    outputFilePath: string;
+    projectRootPath: string;
+}
+
+interface ResolveDebugArtifactPathsOptions {
+    projectRootPath: string;
+    templateFileName: string;
+    virtualFileName: string;
+}
+
+interface WriteDebugArtifactsOptions {
+    fileSystem?: FileSystemLike;
+    projectRootPath?: string;
+    source: string;
+    templateFileName: string;
+    virtual: VirtualTemplate;
+    workspaceRootPath?: string;
+}
 
 const DEBUG_CACHE_PATH = path.join('node_modules', '.cache', 'oak-mp-debug');
 
-function isPathInside(parentPath, childPath) {
+function isPathInside(parentPath: string, childPath: string): boolean {
     const relativePath = path.relative(parentPath, childPath);
     return relativePath === '' || (
         relativePath !== '..' &&
@@ -20,7 +47,11 @@ function isPathInside(parentPath, childPath) {
     );
 }
 
-function findNearestProjectRoot(filePath, workspaceRoot, fileSystem = fs) {
+function findNearestProjectRoot(
+    filePath: string,
+    workspaceRoot?: string,
+    fileSystem: FileSystemLike = fs
+): string {
     const resolvedWorkspaceRoot = workspaceRoot
         ? path.resolve(workspaceRoot)
         : undefined;
@@ -48,14 +79,14 @@ function findNearestProjectRoot(filePath, workspaceRoot, fileSystem = fs) {
     return resolvedWorkspaceRoot || path.dirname(path.resolve(filePath));
 }
 
-function createOffsetLocator(source) {
+function createOffsetLocator(source: string): (offset: number) => OffsetPosition {
     const lineStarts = [0];
     for (let index = 0; index < source.length; index += 1) {
         if (source.charCodeAt(index) === 10) {
             lineStarts.push(index + 1);
         }
     }
-    return (offset) => {
+    return (offset: number): OffsetPosition => {
         const safeOffset = Math.max(0, Math.min(Number(offset) || 0, source.length));
         let low = 0;
         let high = lineStarts.length - 1;
@@ -75,7 +106,7 @@ function createOffsetLocator(source) {
     };
 }
 
-function offsetToPosition(source, offset) {
+function offsetToPosition(source: string, offset: number): OffsetPosition {
     return createOffsetLocator(source)(offset);
 }
 
@@ -85,7 +116,7 @@ function createDebugSourceMap({
     source,
     templateFileName,
     virtual,
-}) {
+}: DebugArtifactInput) {
     const outputDirectory = path.dirname(mapFilePath);
     const sourceName = path.relative(
         outputDirectory,
@@ -149,7 +180,7 @@ function resolveDebugArtifactPaths({
     projectRootPath,
     templateFileName,
     virtualFileName,
-}) {
+}: ResolveDebugArtifactPathsOptions): DebugArtifactPaths {
     const resolvedProjectRoot = path.resolve(projectRootPath);
     const resolvedTemplate = path.resolve(templateFileName);
     const relativeTemplate = isPathInside(resolvedProjectRoot, resolvedTemplate)
@@ -177,7 +208,7 @@ function writeDebugArtifacts({
     templateFileName,
     virtual,
     workspaceRootPath,
-}) {
+}: WriteDebugArtifactsOptions): DebugArtifactPaths {
     const resolvedProjectRoot = projectRootPath || findNearestProjectRoot(
         templateFileName,
         workspaceRootPath,
@@ -188,7 +219,12 @@ function writeDebugArtifacts({
         templateFileName,
         virtualFileName: virtual.fileName,
     });
-    fileSystem.mkdirSync(path.dirname(paths.outputFilePath), {
+    const mkdirSync = fileSystem.mkdirSync;
+    const writeFileSync = fileSystem.writeFileSync;
+    if (!mkdirSync || !writeFileSync) {
+        throw new Error('Debug artifact output requires writable file-system methods.');
+    }
+    mkdirSync(path.dirname(paths.outputFilePath), {
         recursive: true,
     });
     const sourceMap = createDebugSourceMap({
@@ -198,8 +234,8 @@ function writeDebugArtifacts({
         templateFileName,
         virtual,
     });
-    fileSystem.writeFileSync(paths.outputFilePath, virtual.code, 'utf8');
-    fileSystem.writeFileSync(
+    writeFileSync(paths.outputFilePath, virtual.code, 'utf8');
+    writeFileSync(
         paths.mapFilePath,
         `${JSON.stringify(sourceMap, null, 2)}\n`,
         'utf8'
@@ -207,8 +243,9 @@ function writeDebugArtifacts({
     return paths;
 }
 
-module.exports = {
+export {
     DEBUG_CACHE_PATH,
+    DebugArtifactPaths,
     createDebugSourceMap,
     createOffsetLocator,
     findNearestProjectRoot,

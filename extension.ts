@@ -1,23 +1,14 @@
-'use strict';
-
+import * as vscode from 'vscode';
 import type { ExtensionContext, TextDocument } from 'vscode';
-
-const vscode = require('vscode');
-const {
-    configureOakCliSearchPaths,
-} = require('./oak-cli-resolver');
-configureOakCliSearchPaths(
-    (vscode.workspace.workspaceFolders || []).map((folder) => folder.uri.fsPath)
-);
-const {
+import './src/support/bootstrap';
+import { analyzeTemplateDocument } from './src/analysis/document-analysis';
+import { LessClassStore } from './src/analysis/less-classes';
+import {
     getLocale,
     initializeI18n,
     t,
-} = require('./src/i18n');
-initializeI18n(vscode.env?.language);
-const { analyzeTemplateDocument } = require('./src/analysis/document-analysis');
-const { LessClassStore } = require('./src/analysis/less-classes');
-const {
+} from './src/i18n';
+import {
     MetadataStore,
     createBuiltinAttributeProp,
     createComponentAliases,
@@ -25,63 +16,67 @@ const {
     createPropCompletionNames,
     findNearestDefaultMetadataPath,
     normalizeMetadataComponents,
-} = require('./src/metadata/store');
-const {
-    createSemanticTokensBuilder,
-    buildSemanticTokens,
-} = require('./src/providers/semantic-tokens');
-const {
+} from './src/metadata/store';
+import {
     formatCompletionDebugInfo,
     getActiveCompletionDebugInfo,
     getCompletionDebugInfo,
     getPropCompletionContext,
     pickCurrentProp,
     provideCompletionItems,
-} = require('./src/providers/completion');
-const {
+} from './src/providers/completion';
+import {
+    analyzeDocument,
+    provideDefinition,
+} from './src/providers/definition';
+import { updateDiagnostics } from './src/providers/diagnostics';
+import {
+    formatXmlDocument,
+    isXmlFormattingDocument,
+} from './src/providers/formatting';
+import {
     findComponentProp,
     formatComponentHover,
     formatPropHover,
     isComponentTagHoverEnabled,
     provideHover,
     toggleComponentTagHover,
-} = require('./src/providers/hover');
-const {
-    analyzeDocument,
-    provideDefinition,
-} = require('./src/providers/definition');
-const { updateDiagnostics } = require('./src/providers/diagnostics');
-const {
-    formatXmlDocument,
-    isXmlFormattingDocument,
-} = require('./src/providers/formatting');
-const { RainbowTagsController } = require('./src/providers/rainbow-tags');
-const { OakTypeScriptTemplateService } = require('./src/providers/typescript');
-const {
+} from './src/providers/hover';
+import { RainbowTagsController } from './src/providers/rainbow-tags';
+import {
+    createSemanticTokensBuilder,
+    buildSemanticTokens,
+} from './src/providers/semantic-tokens';
+import {
     StyleLinksController,
     createStyleLinkDecorationOptions,
     createStyleLinkRanges,
-} = require('./src/providers/style-links');
-const {
+} from './src/providers/style-links';
+import {
     getAttributeAtPosition,
     getAttributeNames,
     getCurrentAttributeNameInfo,
     getOpenTagRangeAt,
     isInsideQuotedValue,
-} = require('./src/providers/template-context');
-const {
+} from './src/providers/template-context';
+import { OakTypeScriptTemplateService } from './src/providers/typescript';
+import {
     TEMPLATE_FILE_PATTERNS,
     TEMPLATE_LANGUAGES,
     WXML_SEMANTIC_TOKEN_TYPES,
-} = require('./src/support/constants');
-const {
+} from './src/support/constants';
+import {
     isMpTemplateDocument,
     normalizePath,
-} = require('./src/support/paths');
-const {
+} from './src/support/paths';
+import {
     detectTypeScriptCompatibility,
     showTypeScriptCompatibilityWarning,
-} = require('./src/support/typescript-compatibility');
+} from './src/support/typescript-compatibility';
+import type { VscodeTextDocumentLike } from './src/types';
+import type { MetadataStore as MetadataStoreType } from './src/metadata/store';
+import type { DebugArtifactPaths } from './src/support/debug-artifacts';
+
 
 const XML_DOCUMENT_SELECTOR = TEMPLATE_LANGUAGES.flatMap((language) => (
     TEMPLATE_FILE_PATTERNS.map((pattern) => ({
@@ -102,7 +97,7 @@ const FORMAT_DOCUMENT_SELECTOR = TEMPLATE_LANGUAGES.flatMap((language) => (
 function createMetadataStore(
     context: ExtensionContext,
     options: { useOakComponentMetadata?: boolean } = {}
-) {
+): MetadataStoreType {
     const lessClassStore = new LessClassStore({
         sourceProvider(filePath) {
             const normalizedFilePath = normalizePath(filePath);
@@ -112,12 +107,12 @@ function createMetadataStore(
             ))?.getText();
         },
     });
-    let metadataStore;
+    let metadataStore: MetadataStoreType | undefined;
     metadataStore = new MetadataStore({
         vscode,
         context,
         analysisDependencies: [lessClassStore],
-        analyzeDocument: (document) => analyzeTemplateDocument(document, {
+        analyzeDocument: (document: VscodeTextDocumentLike) => analyzeTemplateDocument(document, {
             vscode,
             lessClassStore,
             templateSymbols: metadataStore?.getTemplateSymbols(document),
@@ -127,19 +122,19 @@ function createMetadataStore(
     return metadataStore;
 }
 
-function getErrorMessage(error) {
-    if (error && typeof error.stack === 'string' && error.stack) {
+function getErrorMessage(error: unknown): string {
+    if (error instanceof Error && error.stack) {
         return error.stack;
     }
-    return error && error.message ? error.message : String(error);
+    return error instanceof Error ? error.message : String(error);
 }
 
-function getErrorSummary(error) {
-    return error && error.message ? error.message : String(error);
+function getErrorSummary(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
 }
 
 function logExtensionError(
-    metadataStore: any,
+    metadataStore: MetadataStoreType,
     phase: string,
     error: unknown,
     document?: TextDocument
@@ -150,7 +145,7 @@ function logExtensionError(
     );
 }
 
-function safeReloadMetadata(metadataStore) {
+function safeReloadMetadata(metadataStore: MetadataStoreType): void {
     try {
         metadataStore.reload();
     } catch (error) {
@@ -158,7 +153,11 @@ function safeReloadMetadata(metadataStore) {
     }
 }
 
-function safeUpdateDiagnostics(metadataStore, diagnosticsCollection, document) {
+function safeUpdateDiagnostics(
+    metadataStore: MetadataStoreType,
+    diagnosticsCollection: vscode.DiagnosticCollection,
+    document: TextDocument
+): void {
     try {
         updateDiagnostics(metadataStore, diagnosticsCollection, document);
     } catch (error) {
@@ -189,7 +188,11 @@ function safeUpdateDiagnostics(metadataStore, diagnosticsCollection, document) {
     }
 }
 
-function registerCommands(context, metadataStore, diagnosticsCollection) {
+function registerCommands(
+    context: ExtensionContext,
+    metadataStore: MetadataStoreType,
+    diagnosticsCollection: vscode.DiagnosticCollection
+): void {
     context.subscriptions.push(
         vscode.commands.registerCommand('oak.wechatMpXml.reloadMetadata', () => {
             safeReloadMetadata(metadataStore);
@@ -223,8 +226,9 @@ function registerCommands(context, metadataStore, diagnosticsCollection) {
                 return;
             }
 
-            const props = info.propNames.length
-                ? info.propNames.join(', ')
+            const propNames = info.propNames || [];
+            const props = propNames.length
+                ? propNames.join(', ')
                 : t('common.none');
             vscode.window.showInformationMessage(t('status.currentProps', {
                 props,
@@ -241,15 +245,15 @@ function registerCommands(context, metadataStore, diagnosticsCollection) {
 }
 
 function registerLanguageProviders(
-    context,
-    metadataStore,
-    diagnosticsCollection,
-    typeScriptService,
-    semanticLegend,
-    styleLinksController
-) {
+    context: ExtensionContext,
+    metadataStore: MetadataStoreType,
+    diagnosticsCollection: vscode.DiagnosticCollection,
+    typeScriptService: OakTypeScriptTemplateService,
+    semanticLegend: vscode.SemanticTokensLegend,
+    styleLinksController: StyleLinksController
+): void {
     const lessWatcher = vscode.workspace.createFileSystemWatcher('**/*.less');
-    let styleRefreshTimer;
+    let styleRefreshTimer: ReturnType<typeof setTimeout> | undefined;
     const refreshStyleDiagnostics = () => {
         styleRefreshTimer = undefined;
         metadataStore.invalidateAnalysis();
@@ -266,7 +270,7 @@ function registerLanguageProviders(
         }
         styleRefreshTimer = setTimeout(refreshStyleDiagnostics, 100);
     };
-    const isLessDocument = (document) => (
+    const isLessDocument = (document: TextDocument): boolean => (
         document?.uri?.scheme === 'file' &&
         document.uri.fsPath?.toLowerCase().endsWith('.less')
     );
@@ -395,7 +399,7 @@ function registerLanguageProviders(
     );
 }
 
-async function activate(context) {
+async function activate(context: ExtensionContext): Promise<void> {
     initializeI18n(vscode.env?.language);
     const typeScriptCompatibility = await detectTypeScriptCompatibility(vscode);
     const metadataStore = createMetadataStore(context, {
@@ -411,7 +415,7 @@ async function activate(context) {
         diagnosticsCollection: typeScriptDiagnosticsCollection,
         enabled: typeScriptCompatibility.enabled,
         metadataStore,
-        onDebugArtifacts(artifacts) {
+        onDebugArtifacts(artifacts: DebugArtifactPaths) {
             metadataStore.output.appendLine(
                 `[${t('log.debug')}] ${t('log.typescriptDebugArtifacts', {
                     map: artifacts.mapFilePath,
@@ -419,7 +423,7 @@ async function activate(context) {
                 })}`
             );
         },
-        onDebugError(error, document) {
+        onDebugError(error: unknown, document: TextDocument) {
             logExtensionError(
                 metadataStore,
                 t('phase.writeTypeScriptDebugArtifacts'),
@@ -427,7 +431,7 @@ async function activate(context) {
                 document
             );
         },
-        onError(error, document) {
+        onError(error: unknown, document: TextDocument) {
             logExtensionError(
                 metadataStore,
                 t('phase.typescriptRequest'),
@@ -490,46 +494,48 @@ async function activate(context) {
     });
 }
 
-function deactivate() {}
+function deactivate(): void {}
 
-module.exports = {
+const __test = {
+    analyzeDocument,
+    createBuiltinAttributeProp,
+    createComponentAliases,
+    createPropAliases,
+    createPropCompletionNames,
+    createSemanticTokensBuilder,
+    createStyleLinkDecorationOptions,
+    createStyleLinkRanges,
+    detectTypeScriptCompatibility,
+    getLocale,
+    initializeI18n,
+    findNearestDefaultMetadataPath,
+    findComponentProp,
+    formatCompletionDebugInfo,
+    formatComponentHover,
+    formatPropHover,
+    formatXmlDocument,
+    getAttributeAtPosition,
+    getAttributeNames,
+    getActiveCompletionDebugInfo,
+    getCompletionDebugInfo,
+    getCurrentAttributeNameInfo,
+    getPropCompletionContext,
+    getOpenTagRangeAt,
+    isInsideQuotedValue,
+    isComponentTagHoverEnabled,
+    isXmlFormattingDocument,
+    normalizeMetadataComponents,
+    pickCurrentProp,
+    provideCompletionItems,
+    provideDefinition,
+    provideHover,
+    safeUpdateDiagnostics,
+    showTypeScriptCompatibilityWarning,
+    toggleComponentTagHover,
+};
+
+export {
     activate,
     deactivate,
-    __test: {
-        analyzeDocument,
-        createBuiltinAttributeProp,
-        createComponentAliases,
-        createPropAliases,
-        createPropCompletionNames,
-        createSemanticTokensBuilder,
-        createStyleLinkDecorationOptions,
-        createStyleLinkRanges,
-        detectTypeScriptCompatibility,
-        getLocale,
-        initializeI18n,
-        findNearestDefaultMetadataPath,
-        findComponentProp,
-        formatCompletionDebugInfo,
-        formatComponentHover,
-        formatPropHover,
-        formatXmlDocument,
-        getAttributeAtPosition,
-        getAttributeNames,
-        getActiveCompletionDebugInfo,
-        getCompletionDebugInfo,
-        getCurrentAttributeNameInfo,
-        getPropCompletionContext,
-        getOpenTagRangeAt,
-        isInsideQuotedValue,
-        isComponentTagHoverEnabled,
-        isXmlFormattingDocument,
-        normalizeMetadataComponents,
-        pickCurrentProp,
-        provideCompletionItems,
-        provideDefinition,
-        provideHover,
-        safeUpdateDiagnostics,
-        showTypeScriptCompatibilityWarning,
-        toggleComponentTagHover,
-    },
+    __test,
 };

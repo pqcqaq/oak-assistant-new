@@ -1,14 +1,21 @@
-'use strict';
-
-const {
+import {
     collectExpressionIdentifiers,
     collectExpressionNames,
-} = require('./expression-identifiers');
-const {
+} from './expression-identifiers';
+import {
     OAK_RUNTIME_PROPS,
     OAK_TEMPLATE_GLOBALS,
     OAK_TEMPLATE_METHODS,
-} = require('../support/constants');
+} from '../support/constants';
+import type {
+    ComponentAnalysis,
+    ComponentEntry,
+    LinkingEntry,
+    RangeLocation,
+    TemplateLinking,
+    WxmlBinding,
+    WxmlAnalysis,
+} from '../types';
 
 const OAK_INJECTED_NAME_SET = new Set([
     ...OAK_RUNTIME_PROPS.map((prop) => prop.name),
@@ -16,7 +23,10 @@ const OAK_INJECTED_NAME_SET = new Set([
 ]);
 const OAK_INJECTED_METHOD_SET = new Set(OAK_TEMPLATE_METHODS);
 
-function classifyName(name, componentAnalysis) {
+function classifyName(
+    name: string,
+    componentAnalysis: ComponentAnalysis
+): 'data' | 'formData' | 'property' | 'method' | undefined {
     if (componentAnalysis.dataFieldNames.includes(name)) {
         return 'data';
     }
@@ -32,7 +42,11 @@ function classifyName(name, componentAnalysis) {
     return undefined;
 }
 
-function findEntryByName(componentAnalysis, kind, name) {
+function findEntryByName(
+    componentAnalysis: ComponentAnalysis,
+    kind: 'data' | 'formData' | 'property' | 'method',
+    name: string
+): ComponentEntry | undefined {
     const map = {
         data: componentAnalysis.dataEntries || [],
         formData: componentAnalysis.formDataEntries || [],
@@ -42,15 +56,18 @@ function findEntryByName(componentAnalysis, kind, name) {
     return map[kind].find((entry) => entry.name === name);
 }
 
-function isLocallyScoped(name, entry) {
+function isLocallyScoped(name: string, entry: WxmlBinding): boolean {
     return (entry.scopeNames || []).includes(name);
 }
 
-function isOakInjectedName(name) {
+function isOakInjectedName(name: string): boolean {
     return OAK_INJECTED_NAME_SET.has(name);
 }
 
-function classifyEventHandler(name, componentAnalysis) {
+function classifyEventHandler(
+    name: string,
+    componentAnalysis: ComponentAnalysis
+): 'method' | 'data' | 'injectedMethod' | undefined {
     if (componentAnalysis.methodNames.includes(name)) {
         return 'method';
     }
@@ -64,7 +81,10 @@ function classifyEventHandler(name, componentAnalysis) {
         : undefined;
 }
 
-function getRangeLocation(range, fallback) {
+function getRangeLocation(
+    range: { start?: { line: number; character: number } } | undefined,
+    fallback: RangeLocation
+): RangeLocation {
     if (!range?.start) {
         return {
             lineNumber: fallback?.lineNumber,
@@ -78,24 +98,30 @@ function getRangeLocation(range, fallback) {
     };
 }
 
-function getIdentifierEntries(binding) {
+function getIdentifierEntries(binding: WxmlBinding): WxmlBinding['identifiers'] {
     return Array.isArray(binding.identifiers) && binding.identifiers.length > 0
         ? binding.identifiers
         : collectExpressionIdentifiers(binding.expression);
 }
 
-function isOakPathLiteral(binding) {
+function isOakPathLiteral(binding: WxmlBinding): boolean {
     return (
         binding.attributeName === 'oakPath' &&
         /^\$\$[A-Za-z0-9_-]+$/u.test(String(binding.expression || '').trim())
     );
 }
 
-function buildOakTemplateLinking({ wxmlAnalysis, componentAnalysis }) {
-    const boundDataExpressions = [];
-    const eventHandlers = [];
-    const undeclaredData = [];
-    const unresolved = [];
+function buildOakTemplateLinking({
+    wxmlAnalysis,
+    componentAnalysis,
+}: {
+    wxmlAnalysis: WxmlAnalysis;
+    componentAnalysis: ComponentAnalysis;
+}): TemplateLinking {
+    const boundDataExpressions: LinkingEntry[] = [];
+    const eventHandlers: LinkingEntry[] = [];
+    const undeclaredData: LinkingEntry[] = [];
+    const unresolved: LinkingEntry[] = [];
 
     const seenBound = new Set();
     const seenEvents = new Set();
@@ -117,6 +143,7 @@ function buildOakTemplateLinking({ wxmlAnalysis, componentAnalysis }) {
             if (kind) {
                 if (!seenBound.has(key)) {
                     const linkedEntry = {
+                        name,
                         expression: name,
                         originalExpression: binding.expression,
                         kind,
@@ -194,7 +221,7 @@ function buildOakTemplateLinking({ wxmlAnalysis, componentAnalysis }) {
     };
 }
 
-module.exports = {
+export {
     buildOakTemplateLinking,
     collectExpressionIdentifiers,
     collectExpressionNames,

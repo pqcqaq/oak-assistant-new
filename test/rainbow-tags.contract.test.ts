@@ -1,15 +1,13 @@
-'use strict';
-
-const assert = require('node:assert/strict');
-const test = require('node:test');
-const {
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
     RAINBOW_TAG_PALETTE,
     RainbowTagsController,
     collectRainbowTagEntries,
     createRainbowTagRanges,
     isRainbowTagDocument,
-} = require('../src/providers/rainbow-tags');
-const { createVscodeStub } = require('./harness');
+} from '../src/providers/rainbow-tags';
+import { createVscodeStub } from './harness';
 
 function createDocument(source, fsPath = 'D:/repo/config/example.xml') {
     const lines = source.split('\n');

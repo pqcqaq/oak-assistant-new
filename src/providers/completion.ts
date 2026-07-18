@@ -1,33 +1,72 @@
-'use strict';
-
-const vscode = require('vscode');
-const {
+import * as vscode from 'vscode';
+import {
     createPropCompletionNames,
     getBuiltinTag,
     getComponentPropsWithBuiltins,
-} = require('../metadata/store');
-const {
+} from '../metadata/store';
+import {
     getDocumentText,
     offsetAt,
     positionAt,
-} = require('../support/document');
-const {
+} from '../support/document';
+import {
     isMpTemplateDocument,
     normalizePath,
-} = require('../support/paths');
-const {
+} from '../support/paths';
+import {
     getCurrentAttributeNameInfo,
     getOpenTagRangeAt,
     getTagNameCompletionContext,
     isInsideQuotedValue,
-} = require('./template-context');
-const { BUILTIN_TAGS } = require('../support/constants');
-const { t } = require('../i18n');
+} from './template-context';
+import { BUILTIN_TAGS } from '../support/constants';
+import { t } from '../i18n';
+import type {
+    ComponentAnalysis,
+    ComponentEntry,
+    ComponentMetadata,
+    ComponentProp,
+    VscodeTextDocumentLike,
+} from '../types';
+import type { MetadataStore } from '../metadata/store';
+import type {
+    AttributeNameInfo,
+    OpenTagContext,
+} from './template-context';
+
+interface AttributeValueCompletionContext {
+    attributeName: string;
+    value: string;
+    valueStartOffset: number;
+}
+
+interface LinkedCompletionEntry extends ComponentEntry {
+    kind: 'data' | 'property' | 'method';
+}
+
+interface CompletionDebugInfo {
+    supported: boolean;
+    reason?: string;
+    tagName?: string;
+    componentFound?: boolean;
+    propNames?: string[];
+}
+
+interface PropCompletionContext {
+    reason?: string;
+    tag?: OpenTagContext;
+    component?: ComponentMetadata;
+    currentAttribute?: AttributeNameInfo;
+    propNames?: string[];
+}
 
 const EVENT_BINDING_ATTRIBUTE_NAME = /^(?:bind|catch|mut-bind)(?::[A-Za-z_$][\w$-]*|[A-Za-z][\w$-]*)$/u;
 const IDENTIFIER_PREFIX = /[A-Za-z_$][\w$]*$/u;
 
-function shouldUseMetadataProps(component, metadataStore) {
+function shouldUseMetadataProps(
+    component: ComponentMetadata | undefined,
+    metadataStore: MetadataStore
+): boolean {
     // Native components keep the legacy metadata path. OakComponent props are
     // supplied by the imported component type in the virtual TSX document.
     return !component ||
@@ -35,9 +74,13 @@ function shouldUseMetadataProps(component, metadataStore) {
         metadataStore?.useOakComponentMetadata === true;
 }
 
-function provideTagCompletionItems(metadataStore, document, tag) {
-    const items = [];
-    const seen = new Set();
+function provideTagCompletionItems(
+    metadataStore: MetadataStore,
+    document: VscodeTextDocumentLike,
+    tag: OpenTagContext
+): vscode.CompletionList {
+    const items: vscode.CompletionItem[] = [];
+    const seen = new Set<string>();
 
     BUILTIN_TAGS.forEach((builtinTag) => {
         if (seen.has(builtinTag.name)) {
@@ -94,7 +137,12 @@ function provideTagCompletionItems(metadataStore, document, tag) {
     return new vscode.CompletionList(items, false);
 }
 
-function applyTagCompletionInsertion(item, document, tag, tagName) {
+function applyTagCompletionInsertion(
+    item: vscode.CompletionItem,
+    document: VscodeTextDocumentLike,
+    tag: OpenTagContext,
+    tagName: string
+): void {
     const source = getDocumentText(document);
     const suffix = source.slice(tag.tagNameEnd);
     item.filterText = tagName;
@@ -114,7 +162,10 @@ function applyTagCompletionInsertion(item, document, tag, tagName) {
     );
 }
 
-function getAttributeValueCompletionContext(document, position) {
+function getAttributeValueCompletionContext(
+    document: VscodeTextDocumentLike,
+    position: vscode.Position
+): AttributeValueCompletionContext | undefined {
     const text = getDocumentText(document);
     const offset = offsetAt(document, position);
     const tagStart = text.lastIndexOf('<', offset);
@@ -146,12 +197,12 @@ function getAttributeValueCompletionContext(document, position) {
 }
 
 function provideAttributeValueCompletionItems(
-    metadataStore,
-    document,
-    position,
-    tag,
-    component
-) {
+    metadataStore: MetadataStore,
+    document: VscodeTextDocumentLike,
+    position: vscode.Position,
+    tag: OpenTagContext,
+    component: ComponentMetadata | undefined
+): vscode.CompletionList | undefined {
     if (!shouldUseMetadataProps(component, metadataStore)) {
         return undefined;
     }
@@ -169,7 +220,12 @@ function provideAttributeValueCompletionItems(
         context.valueStartOffset,
         offsetAt(document, position)
     );
-    const items = prop.values.map((value) => {
+    const values = prop.values.map((value) => (
+        typeof value === 'string'
+            ? { name: value }
+            : value
+    ));
+    const items = values.map((value) => {
         const item = new vscode.CompletionItem(
             value.name,
             vscode.CompletionItemKind.EnumMember || vscode.CompletionItemKind.Value
@@ -188,7 +244,10 @@ function provideAttributeValueCompletionItems(
     return new vscode.CompletionList(items, false);
 }
 
-function getMustacheCompletionContext(document, position) {
+function getMustacheCompletionContext(
+    document: VscodeTextDocumentLike,
+    position: vscode.Position
+): { prefix: string; range: vscode.Range } | undefined {
     const text = getDocumentText(document);
     const offset = offsetAt(document, position);
     const open = text.lastIndexOf('{{', offset);
@@ -211,7 +270,11 @@ function getMustacheCompletionContext(document, position) {
     };
 }
 
-function createRangeFromOffsets(document, startOffset, endOffset) {
+function createRangeFromOffsets(
+    document: VscodeTextDocumentLike,
+    startOffset: number,
+    endOffset: number
+): vscode.Range {
     const start = positionAt(document, startOffset, vscode);
     const end = positionAt(document, endOffset, vscode);
     return new vscode.Range(
@@ -222,7 +285,10 @@ function createRangeFromOffsets(document, startOffset, endOffset) {
     );
 }
 
-function createLinkedCompletionItem(entry, range) {
+function createLinkedCompletionItem(
+    entry: LinkedCompletionEntry,
+    range: vscode.Range
+): vscode.CompletionItem {
     const { name, kind, type } = entry;
     const completionKind = kind === 'method'
         ? vscode.CompletionItemKind.Method
@@ -244,9 +310,9 @@ function createLinkedCompletionItem(entry, range) {
     return item;
 }
 
-function getUniqueEntries(entries) {
-    const unique = [];
-    const seen = new Set();
+function getUniqueEntries(entries: LinkedCompletionEntry[]): LinkedCompletionEntry[] {
+    const unique: LinkedCompletionEntry[] = [];
+    const seen = new Set<string>();
     entries.forEach((entry) => {
         if (!entry?.name || seen.has(entry.name)) {
             return;
@@ -257,25 +323,33 @@ function getUniqueEntries(entries) {
     return unique;
 }
 
-function getComponentDataCompletionEntries(componentAnalysis) {
+function getComponentDataCompletionEntries(
+    componentAnalysis: ComponentAnalysis
+): LinkedCompletionEntry[] {
     return getUniqueEntries([
-        ...(componentAnalysis?.dataEntries || []).map((entry) => ({ ...entry, kind: 'data' })),
-        ...(componentAnalysis?.propertyEntries || []).map((entry) => ({ ...entry, kind: 'property' })),
-        ...(componentAnalysis?.methodEntries || []).map((entry) => ({ ...entry, kind: 'method' })),
+        ...(componentAnalysis.dataEntries || []).map((entry) => ({ ...entry, kind: 'data' as const })),
+        ...(componentAnalysis.propertyEntries || []).map((entry) => ({ ...entry, kind: 'property' as const })),
+        ...(componentAnalysis.methodEntries || []).map((entry) => ({ ...entry, kind: 'method' as const })),
     ]);
 }
 
-function getComponentMethodCompletionEntries(componentAnalysis) {
+function getComponentMethodCompletionEntries(
+    componentAnalysis: ComponentAnalysis
+): LinkedCompletionEntry[] {
     return getUniqueEntries([
         ...(componentAnalysis?.methodEntries || [])
-            .map((entry) => ({ ...entry, kind: 'method' })),
+            .map((entry) => ({ ...entry, kind: 'method' as const })),
         ...(componentAnalysis?.dataEntries || [])
             .filter((entry) => entry.type === 'function')
-            .map((entry) => ({ ...entry, kind: 'data' })),
+            .map((entry) => ({ ...entry, kind: 'data' as const })),
     ]);
 }
 
-function provideLinkedCompletionItems(metadataStore, document, position) {
+function provideLinkedCompletionItems(
+    metadataStore: MetadataStore,
+    document: VscodeTextDocumentLike,
+    position: vscode.Position
+): vscode.CompletionList | undefined {
     if (typeof metadataStore.getAnalysis !== 'function') {
         return undefined;
     }
@@ -309,7 +383,11 @@ function provideLinkedCompletionItems(metadataStore, document, position) {
     return items.length ? new vscode.CompletionList(items, false) : undefined;
 }
 
-function getCompletionDebugInfo(metadataStore, document, position) {
+function getCompletionDebugInfo(
+    metadataStore: MetadataStore,
+    document: VscodeTextDocumentLike,
+    position: vscode.Position
+): CompletionDebugInfo {
     if (!isMpTemplateDocument(document)) {
         return {
             supported: false,
@@ -339,7 +417,11 @@ function getCompletionDebugInfo(metadataStore, document, position) {
     };
 }
 
-function getPropCompletionContext(metadataStore, document, position) {
+function getPropCompletionContext(
+    metadataStore: MetadataStore,
+    document: VscodeTextDocumentLike,
+    position: vscode.Position
+): PropCompletionContext {
     if (!isMpTemplateDocument(document)) {
         return {
             reason: t('completionDebug.unsupportedDocument', {
@@ -394,7 +476,7 @@ function getPropCompletionContext(metadataStore, document, position) {
     };
 }
 
-function formatCompletionDebugInfo(info) {
+function formatCompletionDebugInfo(info: CompletionDebugInfo): string {
     if (!info.supported) {
         return t('completionDebug.summary', { reason: info.reason });
     }
@@ -403,6 +485,7 @@ function formatCompletionDebugInfo(info) {
         return t('completionDebug.summary', { reason: info.reason });
     }
 
+    const propNames = info.propNames || [];
     return [
         t('completionDebug.tag', { tag: info.tagName }),
         t('completionDebug.component', {
@@ -411,14 +494,14 @@ function formatCompletionDebugInfo(info) {
                 : 'completionDebug.missing'),
         }),
         t('completionDebug.props', {
-            props: info.propNames.length
-                ? info.propNames.join(', ')
+            props: propNames.length
+                ? propNames.join(', ')
                 : t('common.none'),
         }),
     ].join('\n');
 }
 
-function getActiveCompletionDebugInfo(metadataStore) {
+function getActiveCompletionDebugInfo(metadataStore: MetadataStore): CompletionDebugInfo {
     const editor = vscode.window.activeTextEditor;
     const document = editor?.document;
     if (!document || !editor?.selection?.active) {
@@ -431,7 +514,11 @@ function getActiveCompletionDebugInfo(metadataStore) {
     return getCompletionDebugInfo(metadataStore, document, editor.selection.active);
 }
 
-function provideCompletionItems(metadataStore, document, position) {
+function provideCompletionItems(
+    metadataStore: MetadataStore,
+    document: VscodeTextDocumentLike,
+    position: vscode.Position
+): vscode.CompletionList | undefined {
     if (!isMpTemplateDocument(document)) {
         return undefined;
     }
@@ -471,7 +558,7 @@ function provideCompletionItems(metadataStore, document, position) {
     }
 
     const currentAttribute = getCurrentAttributeNameInfo(document, tag);
-    const items = [];
+    const items: vscode.CompletionItem[] = [];
     const props = getComponentPropsWithBuiltins(component, tag.tagName);
 
     props.forEach((prop) => {
@@ -515,7 +602,7 @@ function provideCompletionItems(metadataStore, document, position) {
     return new vscode.CompletionList(items, false);
 }
 
-async function pickCurrentProp(metadataStore) {
+async function pickCurrentProp(metadataStore: MetadataStore): Promise<void> {
     metadataStore.output.appendLine(
         `[${t('log.pickProp')}] ${t('log.commandInvoked')}`
     );
@@ -535,7 +622,13 @@ async function pickCurrentProp(metadataStore) {
         return;
     }
 
-    const propNames = Array.from(new Set(context.propNames));
+    if (!context.tag || !context.currentAttribute) {
+        await vscode.commands.executeCommand('editor.action.triggerSuggest');
+        return;
+    }
+
+    const currentAttribute = context.currentAttribute;
+    const propNames = Array.from(new Set(context.propNames || []));
     if (!propNames.length) {
         vscode.window.showInformationMessage(t('completion.noDeclaredProps', {
             tag: context.tag.tagName,
@@ -554,11 +647,11 @@ async function pickCurrentProp(metadataStore) {
     }
 
     await editor.edit((editBuilder) => {
-        editBuilder.replace(context.currentAttribute.range, picked);
+        editBuilder.replace(currentAttribute.range, picked);
     });
 }
 
-module.exports = {
+export {
     applyTagCompletionInsertion,
     formatCompletionDebugInfo,
     getActiveCompletionDebugInfo,

@@ -194,12 +194,15 @@ WXML 解析入口
 - `npm run build` 先清理 `dist/`，再调用 `tsc`，避免已删除的旧 JavaScript 模块残留。
 - VS Code 主入口加载 `dist/extension.js`；tsserver plugin 在开发环境解析编译后的 `dist/typescript-plugin/index.js`，发布包则复制为独立的 `index.js`。
 - 契约测试和 Extension Host harness 也迁移为 TypeScript；Node 只执行 `dist/extension.test.js`、`dist/test/**/*.js`，正常和 TypeScript 7 fallback Extension Host 均覆盖编译产物。
+- 后续进一步将静态 CommonJS `require()`/`module.exports` 全部改为 ES Module `import`/`export`；`createRequire` 只用于同步动态加载，tsserver plugin 的 `export =` 只用于 VS Code callable module 协议。
+- 增加模块风格契约测试，生产 TypeScript 出现静态 CommonJS 写法时直接失败。
+- 生产编译配置开启 `strict` 与 `noImplicitAny`，补齐扩展、分析器、provider、Oak resolver、tsserver service 和 VS Code 边界的参数类型；测试 mock 单独使用 `tsconfig.test.json`，不再让动态 harness 降低生产类型检查强度。
 
 ## 当前验证基线
 
 截至 `caebc20`：
 
-- 157 个契约/单元测试通过，包含 Oak CLI workspace dependency 和已安装 VSIX tsserver plugin 布局解析。
+- 159 个契约/单元测试通过，包含 ES Module 源码风格、生产 `any` 门禁、Oak CLI workspace dependency 和已安装 VSIX tsserver plugin 布局解析。
 - 正常 TypeScript Extension Host 通过。
 - TypeScript 7 fallback Extension Host 通过。
 - 从真实安装 VSIX 目录加载并通过 Extension Host 测试。

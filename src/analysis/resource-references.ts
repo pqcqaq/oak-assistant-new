@@ -1,9 +1,15 @@
-'use strict';
-
-const fs = require('fs');
-const { getDocumentText, positionAt } = require('../support/document');
-const { requireWechatMpShared } = require('../support/shared');
-const { t } = require('../i18n');
+import * as fs from 'node:fs';
+import { t } from '../i18n';
+import { getDocumentText, positionAt } from '../support/document';
+import { requireWechatMpShared } from '../support/shared';
+import type * as vscodeTypes from 'vscode';
+import type {
+    FileSystemLike,
+    ResourceAnalysis,
+    RuntimeIssue,
+    VscodeApi,
+    VscodeTextDocumentLike,
+} from '../types';
 
 const {
     analyzeLoopScopeDeclarations,
@@ -11,7 +17,12 @@ const {
     analyzeRelativeResourcePaths,
 } = requireWechatMpShared('template-checks');
 
-function createRange(vscode, document, offset, length) {
+function createRange(
+    vscode: VscodeApi,
+    document: VscodeTextDocumentLike,
+    offset: number,
+    length: number
+): vscodeTypes.Range {
     const start = positionAt(document, offset, vscode);
     const end = positionAt(document, offset + Math.max(length || 1, 1), vscode);
     return new vscode.Range(
@@ -22,11 +33,15 @@ function createRange(vscode, document, offset, length) {
     );
 }
 
-function createDiagnostic(vscode, document, issue) {
+function createDiagnostic(
+    vscode: VscodeApi,
+    document: VscodeTextDocumentLike,
+    issue: RuntimeIssue
+): vscodeTypes.Diagnostic {
     const severity = issue.severity === 'error'
         ? vscode.DiagnosticSeverity.Error
         : vscode.DiagnosticSeverity.Warning;
-    const messageKeyByCode = {
+    const messageKeyByCode: Record<string, string> = {
         OAK_MP_XML_UNKNOWN_NATIVE_ATTRIBUTE: 'diagnostic.unknownNativeAttribute',
         OAK_MP_XML_INVALID_NATIVE_BOOLEAN: 'diagnostic.invalidNativeBoolean',
         OAK_MP_XML_INVALID_NATIVE_NUMBER: 'diagnostic.invalidNativeNumber',
@@ -51,7 +66,10 @@ function createDiagnostic(vscode, document, issue) {
     return diagnostic;
 }
 
-function analyzeTemplateResources(document, options: any = {}) {
+function analyzeTemplateResources(
+    document: VscodeTextDocumentLike,
+    options: { vscode?: VscodeApi; fileSystem?: FileSystemLike } = {}
+): ResourceAnalysis {
     const vscode = options.vscode;
     const fileSystem = options.fileSystem || fs;
     const filePath = document?.uri?.fsPath;
@@ -79,7 +97,7 @@ function analyzeTemplateResources(document, options: any = {}) {
     };
 }
 
-module.exports = {
+export {
     analyzeTemplateResources,
     createRange,
 };

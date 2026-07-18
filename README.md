@@ -2,7 +2,7 @@
 
 Oak WeChat MP XML 是面向 Oak 小程序项目的 VS Code 编辑器扩展。它为 `index.xml`、`index.wxml` 以及 Oak 页面/组件目录中的 WXML 模板提供语法高亮、诊断、补全、悬浮、跳转、格式化和 TypeScript 级别的模板智能提示。
 
-当前项目是从 `oak-cli/tooling/vscode/oak-wechat-mp-xml` 拆出的独立插件项目，当前扩展版本为 `0.0.22`。编辑器能力独立演进，但仍复用 Oak CLI 生成的 metadata、共享 WXML 分析器和虚拟 TSX runtime。
+当前项目是从 `oak-cli/tooling/vscode/oak-wechat-mp-xml` 拆出的独立插件项目，当前扩展版本为 `0.0.23`。编辑器能力独立演进，但仍复用 Oak CLI 生成的 metadata、共享 WXML 分析器和虚拟 TSX runtime。
 
 ## 能力边界
 
@@ -131,7 +131,7 @@ npm test
 ## 测试和打包
 
 ```powershell
-# 157 个契约/单元测试
+# 159 个契约/单元测试
 npm run test:contracts
 
 # 两套 VS Code Extension Host：正常 TypeScript + TypeScript 7 fallback
@@ -147,7 +147,7 @@ npm run package:vsix
 Extension Host 测试默认使用 VS Code `1.129.0`。可以通过 `OAK_VSCODE_EXECUTABLE` 指定本机 Code.exe；如果已经安装了打包后的扩展，可以通过 `OAK_MP_XML_EXTENSION_PATH` 让测试直接加载安装目录：
 
 ```powershell
-$env:OAK_MP_XML_EXTENSION_PATH = "$env:USERPROFILE\.vscode\extensions\oak-team.oak-wechat-mp-xml-0.0.22"
+$env:OAK_MP_XML_EXTENSION_PATH = "$env:USERPROFILE\.vscode\extensions\oak-team.oak-wechat-mp-xml-0.0.23"
 $env:OAK_VSCODE_EXECUTABLE = 'D:\Develop\Projects\oak\oak-cli\.vscode-test\vscode-win32-x64-archive-1.129.0\Code.exe'
 npm run test:vscode
 ```
@@ -156,7 +156,7 @@ npm run test:vscode
 
 ```powershell
 npm run package:vsix
-code --install-extension .\oak-wechat-mp-xml-0.0.22.vsix --force
+code --install-extension .\oak-wechat-mp-xml-0.0.23.vsix --force
 ```
 
 VSIX 使用临时 staging 目录，只包含扩展运行文件、生产依赖、Oak CLI resolver、语法文件和语言包；完整 Oak CLI、测试、`.vscode-test`、`package-lock.json`、构建脚本和项目进度文档不会进入安装包。扩展运行时从当前 Oak 工作区的项目依赖读取语言 runtime。
@@ -201,7 +201,7 @@ locales/                              # 运行时诊断和提示的中英文资�
 test/                                 # TypeScript 契约测试、Extension Host 测试和回退模式测试
 ```
 
-仓库内维护的扩展、provider、Oak CLI resolver、tsserver plugin、VSIX staging 脚本和测试全部使用 TypeScript。`npm run build` 会先清理 `dist/`，再用 `tsc` 编译这些源码；Node、VS Code 和 VSIX 最终只执行 `dist/**/*.js`。VSIX staging 会排除 `dist/test` 与 `dist/scripts`，不会把测试或打包工具带入安装包。
+仓库内维护的扩展、provider、Oak CLI resolver、tsserver plugin、VSIX staging 脚本和测试全部使用 ES Module 风格的 TypeScript `import`/`export`。生产 `tsconfig.json` 开启 `strict` 与 `noImplicitAny`，所有生产函数参数、回调参数和公共动态边界都必须有可验证的类型；测试 mock 使用独立的 `tsconfig.test.json` 编译，避免动态 VS Code 桩污染生产类型门禁。同步动态加载统一通过 `createRequire` 隔离；tsserver plugin 仅在 VS Code 要求的 callable CommonJS 模块边界使用 TypeScript `export =`。`npm run build` 会先清理 `dist/`，再分别用两个 `tsc` 配置编译生产和测试 JavaScript；Node、VS Code 和 VSIX 最终只执行 `dist/**/*.js`。VSIX staging 会排除 `dist/test` 与 `dist/scripts`，不会把测试或打包工具带入安装包。
 
 ## 相关文档
 

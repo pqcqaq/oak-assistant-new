@@ -1,7 +1,15 @@
-'use strict';
+import { createRequire } from 'node:module';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import type * as ts from 'typescript/lib/tsserverlibrary';
 
-const fs = require('node:fs');
-const path = require('node:path');
+interface PluginModules {
+    typescript: typeof import('typescript/lib/tsserverlibrary');
+}
+
+type OakTypeScriptPluginFactory = (modules: PluginModules) => ts.server.PluginModule;
+
+const runtimeRequire = createRequire(__filename);
 
 const resolverPath = [
     path.resolve(__dirname, '..', 'oak-cli-resolver.js'),
@@ -13,16 +21,21 @@ if (!resolverPath) {
     throw new Error('Cannot find the Oak CLI dependency resolver.');
 }
 
-const { requireOakCliExport } = require(resolverPath);
+const { requireOakCliExport } = runtimeRequire(resolverPath) as typeof import('../oak-cli-resolver');
 
-module.exports = function oakWechatMpTypeScriptPlugin(modules) {
+function oakWechatMpTypeScriptPlugin(modules: PluginModules): ts.server.PluginModule {
     return {
-        create(info) {
-            const plugin = requireOakCliExport(
+        create(info: ts.server.PluginCreateInfo): ts.LanguageService {
+            const plugin = requireOakCliExport<OakTypeScriptPluginFactory>(
                 'wechat-mp/runtime/tsserverPlugin',
                 { searchPaths: [info.project.getCurrentDirectory()] }
             )(modules);
             return plugin.create(info);
         },
     };
-};
+}
+
+// TypeScript server discovers plugins through CommonJS' callable module
+// contract. This is the only intentional CJS boundary; the implementation
+// and the rest of the extension use ES module imports/exports.
+export = oakWechatMpTypeScriptPlugin;

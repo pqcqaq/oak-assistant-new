@@ -1,9 +1,11 @@
-'use strict';
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import { createRequire } from 'node:module';
+import * as path from 'node:path';
+import * as vscodeApi from 'vscode';
 
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vscode = require('vscode');
+const runtimeRequire = createRequire(__filename);
+const vscode: any = vscodeApi;
 
 const EXTENSION_ID = 'oak-team.oak-wechat-mp-xml';
 const DIAGNOSTIC_SOURCE = 'oak-wechat-mp-xml';
@@ -151,7 +153,7 @@ async function run() {
     assert.ok(extension, `${EXTENSION_ID} was not loaded in the Extension Host.`);
     await extension.activate();
     assert.equal(extension.isActive, true);
-    const extensionApi = require('../../extension').__test;
+    const extensionApi = runtimeRequire('../../extension').__test;
     const expectedLocale = /^zh(?:[-_]|$)/iu.test(vscode.env.language)
         ? 'zh_CN'
         : 'en_US';
@@ -1186,6 +1188,6 @@ async function run() {
     }
 }
 
-module.exports = {
+export {
     run,
 };

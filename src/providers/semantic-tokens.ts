@@ -1,12 +1,18 @@
-'use strict';
+import * as vscode from 'vscode';
+import type { MetadataStore } from '../metadata/store';
+import type { VscodeTextDocumentLike } from '../types';
 
-const vscode = require('vscode');
-
-function createSemanticTokensBuilder(legend) {
+function createSemanticTokensBuilder(
+    legend: vscode.SemanticTokensLegend
+): vscode.SemanticTokensBuilder {
     return new vscode.SemanticTokensBuilder(legend);
 }
 
-function buildSemanticTokens(metadataStore, document, legend) {
+function buildSemanticTokens(
+    metadataStore: MetadataStore,
+    document: VscodeTextDocumentLike,
+    legend: vscode.SemanticTokensLegend
+): vscode.SemanticTokens {
     const analysis = metadataStore.getAnalysis(document);
     const builder = createSemanticTokensBuilder(legend);
     analysis.semanticTokens.forEach((token) => {
@@ -19,7 +25,7 @@ function buildSemanticTokens(metadataStore, document, legend) {
     return builder.build();
 }
 
-module.exports = {
+export {
     buildSemanticTokens,
     createSemanticTokensBuilder,
 };

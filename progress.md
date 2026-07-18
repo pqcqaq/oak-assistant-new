@@ -1,7 +1,7 @@
 # Oak WeChat MP XML 进度记录
 
 最后更新：2026-07-18
-当前扩展版本：`0.0.22`
+当前扩展版本：`0.0.23`
 当前仓库提交：`caebc20 feat: initialize Oak WeChat MP XML extension`
 
 ## 当前结论
@@ -11,11 +11,11 @@
 当前验证结果：
 
 - `npm install`：通过。
-- `npm run test:contracts`：157/157 通过，包含工作区 peer dependency、公开导出解析和已安装 VSIX tsserver plugin 布局测试。
+- `npm run test:contracts`：159/159 通过，包含 ES Module 源码风格、生产 `any` 门禁、工作区 peer dependency、公开导出解析和已安装 VSIX tsserver plugin 布局测试。
 - `npm run test:vscode`：正常 TypeScript Extension Host 通过，TypeScript 7 fallback Extension Host 通过。
-- `npm run package:vsix`：通过，生成约 5.96 MB 的 VSIX；包内只包含 `dist` 编译产物和已编译的 tsserver plugin，不包含 `oak-cli-lib`、TypeScript 源码或完整 Oak CLI。
+- `npm run package:vsix`：通过，生成约 5.97 MB 的 VSIX；包内只包含 `dist` 编译产物和已编译的 tsserver plugin，不包含 `oak-cli-lib`、TypeScript 源码或完整 Oak CLI。
 - 使用 VSIX 安装目录作为 `OAK_MP_XML_EXTENSION_PATH`，并让测试 workspace 通过 `node_modules/@xuchangzju/oak-cli` 解析：再次通过完整 Extension Host 测试。
-- `npm run build`：通过，先清理 `dist` 再由 `tsc` 生成扩展、测试和工具的 JavaScript；源码目录已无维护中的 `.js` 文件。
+- `npm run build`：通过，先清理 `dist`，再由生产 `tsconfig.json`（`strict: true`、`noImplicitAny: true`）和独立的 `tsconfig.test.json` 生成扩展、测试和工具的 JavaScript；生产源码 0 个隐式或显式 `any`，源码目录已无维护中的 `.js` 文件。
 - `npm ls --omit=dev`：退出码为 0；独立插件 checkout 中显示预期的 `UNMET OPTIONAL DEPENDENCY @xuchangzju/oak-cli`，真实 Extension Host 测试由 workspace dependency 提供该 peer。
 
 VS Code 测试日志中出现的 updater mutex 和内置 Mermaid 扩展 API 警告来自测试宿主本身，所有 Extension Host 均以退出码 `0` 结束，不影响断言结果。
@@ -75,6 +75,8 @@ VS Code 测试日志中出现的 updater mutex 和内置 Mermaid 扩展 API 警�
 - [x] 独立 VSIX staging 打包，不携带完整 Oak CLI。
 - [x] 生产扩展代码、Oak CLI resolver、tsserver plugin 和 VSIX staging 脚本迁移到 TypeScript；VSIX 只执行 `dist` JavaScript。
 - [x] 契约测试和 Extension Host harness 也迁移到 TypeScript，由 `dist/test` 编译产物执行。
+- [x] 维护源码统一使用 ES Module `import`/`export`，并通过契约测试禁止生产代码回退到 `require()`/`module.exports`。
+- [x] 生产函数参数和回调边界显式类型化，`tsc` 生产编译开启 `strict` 与 `noImplicitAny`；测试 mock 通过独立配置隔离。
 - [x] 契约测试、Extension Host 测试、TypeScript 7 fallback 测试。
 - [x] 独立 Git 仓库初始化和初始提交。
 

@@ -2,7 +2,7 @@
     "name": "oak-wechat-mp-xml",
     "displayName": "Oak WeChat MP XML",
     "description": "%extension.description%",
-    "version": "0.0.22",
+    "version": "0.0.23",
     "private": true,
     "publisher": "oak-team",
     "license": "GPL-3.0-or-later",
@@ -47,7 +47,7 @@
     "main": "./dist/extension.js",
     "scripts": {
         "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
-        "build": "npm run clean && tsc -p tsconfig.json",
+        "build": "npm run clean && tsc -p tsconfig.json && tsc -p tsconfig.test.json",
         "test:contracts": "npm run build && node --test dist/extension.test.js dist/test/*.contract.test.js",
         "test:vscode": "npm run build && node -e \"process.env.OAK_VSCODE_TEST_VERSION='1.129.0'; require('./dist/test/run-vscode-tests.js')\"",
         "test": "npm run test:contracts && npm run test:vscode",

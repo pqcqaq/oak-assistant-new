@@ -1,8 +1,14 @@
-'use strict';
-
-const ts = require('typescript');
-const { parseExpressionSource } = require('./expression-identifiers');
-const { positionAt } = require('../support/document');
+import * as ts from 'typescript';
+import { parseExpressionSource } from './expression-identifiers';
+import { positionAt } from '../support/document';
+import type * as vscodeTypes from 'vscode';
+import type {
+    AttributeRecord,
+    ClassReference,
+    OffsetRange,
+    VscodeApi,
+    VscodeTextDocumentLike,
+} from '../types';
 
 const CLASS_NAME = /^-?[_A-Za-z][-_A-Za-z0-9]*$/u;
 const LOGICAL_OPERATORS = new Set([
@@ -11,7 +17,12 @@ const LOGICAL_OPERATORS = new Set([
     ts.SyntaxKind.QuestionQuestionToken,
 ]);
 
-function createRangeFromOffset(vscode, document, startOffset, length) {
+function createRangeFromOffset(
+    vscode: VscodeApi,
+    document: VscodeTextDocumentLike,
+    startOffset: number,
+    length: number
+): vscodeTypes.Range {
     const start = positionAt(document, startOffset, vscode);
     const end = positionAt(document, startOffset + length, vscode);
     return new vscode.Range(
@@ -22,8 +33,13 @@ function createRangeFromOffset(vscode, document, startOffset, length) {
     );
 }
 
-function collectClassTokens(source, sourceStartOffset, document, vscode) {
-    const references = [];
+function collectClassTokens(
+    source: string,
+    sourceStartOffset: number,
+    document: VscodeTextDocumentLike,
+    vscode: VscodeApi
+): ClassReference[] {
+    const references: ClassReference[] = [];
     const pattern = /\S+/gu;
     let match;
     while ((match = pattern.exec(source))) {
@@ -43,7 +59,7 @@ function collectClassTokens(source, sourceStartOffset, document, vscode) {
     return references;
 }
 
-function collectPossibleStringNodes(node) {
+function collectPossibleStringNodes(node: ts.Expression): ts.StringLiteralLike[] {
     if (
         ts.isStringLiteral(node) ||
         ts.isNoSubstitutionTemplateLiteral(node)
@@ -78,11 +94,11 @@ function collectPossibleStringNodes(node) {
 }
 
 function collectExpressionClassReferences(
-    expression,
-    expressionStartOffset,
-    document,
-    vscode
-) {
+    expression: string,
+    expressionStartOffset: number,
+    document: VscodeTextDocumentLike,
+    vscode: VscodeApi
+): ClassReference[] {
     const parsed = parseExpressionSource(expression);
     if (!parsed) {
         return [];
@@ -104,8 +120,14 @@ function collectExpressionClassReferences(
     });
 }
 
-function collectPlainClassReferences(value, dynamicRanges, valueStartOffset, document, vscode) {
-    const references = [];
+function collectPlainClassReferences(
+    value: string,
+    dynamicRanges: OffsetRange[],
+    valueStartOffset: number,
+    document: VscodeTextDocumentLike,
+    vscode: VscodeApi
+): ClassReference[] {
+    const references: ClassReference[] = [];
     const pattern = /\S+/gu;
     let match;
     while ((match = pattern.exec(value))) {
@@ -124,13 +146,17 @@ function collectPlainClassReferences(value, dynamicRanges, valueStartOffset, doc
     return references;
 }
 
-function collectClassReferences(attribute, document, vscode) {
+function collectClassReferences(
+    attribute: AttributeRecord | undefined,
+    document: VscodeTextDocumentLike,
+    vscode: VscodeApi
+): ClassReference[] {
     if (attribute?.valueStartOffset === undefined) {
         return [];
     }
     const value = String(attribute.value || '');
-    const dynamicRanges = [];
-    const expressionReferences = [];
+    const dynamicRanges: OffsetRange[] = [];
+    const expressionReferences: ClassReference[] = [];
     const pattern = /\{\{([\s\S]*?)\}\}/gu;
     let match;
 
@@ -165,7 +191,7 @@ function collectClassReferences(attribute, document, vscode) {
     ];
 }
 
-module.exports = {
+export {
     collectClassReferences,
     collectExpressionClassReferences,
 };

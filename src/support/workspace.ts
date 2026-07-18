@@ -1,20 +1,30 @@
-'use strict';
-
-const fs = require('fs');
-const path = require('path');
-const {
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import {
     DEFAULT_METADATA_PATH,
-} = require('./constants');
-const {
+} from './constants';
+import {
     getDefaultMetadataPathFromDirectory,
-} = require('./paths');
+} from './paths';
+import type * as vscodeTypes from 'vscode';
+import type {
+    FileSystemLike,
+    VscodeApi,
+    VscodeTextDocumentLike,
+} from '../types';
 
-function getWorkspaceFolder(vscode, document) {
-    return vscode.workspace.getWorkspaceFolder(document.uri) ||
+function getWorkspaceFolder(
+    vscode: VscodeApi,
+    document: VscodeTextDocumentLike
+): vscodeTypes.WorkspaceFolder | undefined {
+    return vscode.workspace.getWorkspaceFolder(document.uri as vscodeTypes.Uri) ||
         vscode.workspace.workspaceFolders?.[0];
 }
 
-function getConfiguredMetadataPaths(vscode, folder) {
+function getConfiguredMetadataPaths(
+    vscode: VscodeApi,
+    folder: vscodeTypes.WorkspaceFolder | undefined
+): string[] {
     if (!folder?.uri?.fsPath) {
         return [];
     }
@@ -30,7 +40,11 @@ function getConfiguredMetadataPaths(vscode, folder) {
             : path.join(folder.uri.fsPath, entry));
 }
 
-function findNearestDefaultMetadataPath(filePath, workspaceFolder, fileSystem = fs) {
+function findNearestDefaultMetadataPath(
+    filePath: string,
+    workspaceFolder: vscodeTypes.WorkspaceFolder | undefined,
+    fileSystem: FileSystemLike = fs
+): string | undefined {
     const workspaceRoot = workspaceFolder?.uri?.fsPath
         ? path.resolve(workspaceFolder.uri.fsPath)
         : undefined;
@@ -57,7 +71,7 @@ function findNearestDefaultMetadataPath(filePath, workspaceFolder, fileSystem = 
     return undefined;
 }
 
-module.exports = {
+export {
     findNearestDefaultMetadataPath,
     getConfiguredMetadataPaths,
     getWorkspaceFolder,

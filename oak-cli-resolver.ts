@@ -1,16 +1,37 @@
-'use strict';
+import * as fs from 'node:fs';
+import { createRequire } from 'node:module';
+import * as path from 'node:path';
+import type {
+    LessClassesModule,
+    NativeComponentsModule,
+    OakTypeScriptRuntime,
+    TemplateChecksModule,
+    WxmlTagsModule,
+} from './src/types';
 
-const fs = require('node:fs');
-const path = require('node:path');
-const { createRequire } = require('node:module');
+const projectRequire = createRequire(__filename);
 
 const OAK_CLI_PACKAGE = '@xuchangzju/oak-cli';
 const projectRoot = path.basename(__dirname) === 'dist'
     ? path.resolve(__dirname, '..')
     : path.resolve(__dirname);
-let configuredSearchPaths = [];
+let configuredSearchPaths: string[] = [];
 
-function normalizeSearchPath(value) {
+interface FindOakCliRootOptions {
+    searchPaths?: string[];
+}
+
+function isString(value: string | undefined): value is string {
+    return typeof value === 'string';
+}
+
+function hasErrorCode(error: unknown, code: string): boolean {
+    return error instanceof Error &&
+        'code' in error &&
+        error.code === code;
+}
+
+function normalizeSearchPath(value: string | undefined): string | undefined {
     if (!value) {
         return undefined;
     }
@@ -21,26 +42,26 @@ function normalizeSearchPath(value) {
     }
 }
 
-function configureOakCliSearchPaths(paths) {
+function configureOakCliSearchPaths(paths: string[] = []): void {
     configuredSearchPaths = Array.from(new Set(
         Array.from(paths || [])
             .map(normalizeSearchPath)
-            .filter(Boolean)
+            .filter(isString)
     ));
 }
 
-function getSearchPaths(extraPaths = []) {
+function getSearchPaths(extraPaths: string[] = []): string[] {
     return Array.from(new Set([
         ...configuredSearchPaths,
-        ...Array.from(extraPaths || []).map(normalizeSearchPath).filter(Boolean),
+        ...Array.from(extraPaths || []).map(normalizeSearchPath).filter(isString),
         normalizeSearchPath(process.env.OAK_CLI_ROOT),
         normalizeSearchPath(process.cwd()),
         path.resolve(projectRoot, '..', 'oak-cli'),
         projectRoot,
-    ].filter(Boolean)));
+    ].filter(isString)));
 }
 
-function isOakCliRoot(directory) {
+function isOakCliRoot(directory: string | undefined): boolean {
     if (!directory || !fs.existsSync(path.join(directory, 'package.json'))) {
         return false;
     }
@@ -56,13 +77,13 @@ function isOakCliRoot(directory) {
     }
 }
 
-function resolvePackageRoot(searchPath) {
+function resolvePackageRoot(searchPath: string): string | undefined {
     if (isOakCliRoot(searchPath)) {
         return searchPath;
     }
 
     try {
-        const packageJsonPath = require.resolve(
+        const packageJsonPath = projectRequire.resolve(
             `${OAK_CLI_PACKAGE}/package.json`,
             { paths: [searchPath] }
         );
@@ -79,7 +100,7 @@ function resolvePackageRoot(searchPath) {
     }
 }
 
-function findOakCliRoot(options: { searchPaths?: string[] } = {}) {
+function findOakCliRoot(options: FindOakCliRootOptions = {}): string | undefined {
     for (const searchPath of getSearchPaths(options.searchPaths)) {
         const root = resolvePackageRoot(searchPath);
         if (root) {
@@ -89,7 +110,34 @@ function findOakCliRoot(options: { searchPaths?: string[] } = {}) {
     return undefined;
 }
 
-function requireOakCliExport(exportPath, options = {}) {
+function requireOakCliExport(
+    exportPath: 'wechat-mp/runtime',
+    options?: FindOakCliRootOptions
+): OakTypeScriptRuntime;
+function requireOakCliExport(
+    exportPath: 'wechat-mp/shared/native-components',
+    options?: FindOakCliRootOptions
+): NativeComponentsModule;
+function requireOakCliExport(
+    exportPath: 'wechat-mp/shared/less-classes',
+    options?: FindOakCliRootOptions
+): LessClassesModule;
+function requireOakCliExport(
+    exportPath: 'wechat-mp/shared/template-checks',
+    options?: FindOakCliRootOptions
+): TemplateChecksModule;
+function requireOakCliExport(
+    exportPath: 'wechat-mp/shared/wxml-tags',
+    options?: FindOakCliRootOptions
+): WxmlTagsModule;
+function requireOakCliExport<T = Record<string, unknown>>(
+    exportPath: string,
+    options?: FindOakCliRootOptions
+): T;
+function requireOakCliExport(
+    exportPath: string,
+    options: FindOakCliRootOptions = {}
+): unknown {
     const root = findOakCliRoot(options);
     if (!root) {
         throw new Error(
@@ -102,7 +150,7 @@ function requireOakCliExport(exportPath, options = {}) {
     try {
         return packageRequire(`${OAK_CLI_PACKAGE}/${exportPath}`);
     } catch (error) {
-        if (error?.code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED') {
+        if (!hasErrorCode(error, 'ERR_PACKAGE_PATH_NOT_EXPORTED')) {
             throw error;
         }
         // Keep local development compatible with an older checked-out oak-cli
@@ -124,11 +172,12 @@ function requireOakCliExport(exportPath, options = {}) {
                     'wechat-mp',
                     `${exportPath.slice('wechat-mp/shared/'.length)}.js`
                 );
-        return require(fallbackPath);
+        return projectRequire(fallbackPath);
     }
 }
 
-module.exports = {
+export {
+    FindOakCliRootOptions,
     OAK_CLI_PACKAGE,
     configureOakCliSearchPaths,
     findOakCliRoot,

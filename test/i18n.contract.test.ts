@@ -1,18 +1,18 @@
-'use strict';
-
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const {
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import { createRequire } from 'node:module';
+import * as path from 'node:path';
+import test from 'node:test';
+import {
     LOCALES,
     getLocale,
     initializeI18n,
     resolveLocale,
     t,
-} = require('../src/i18n');
+} from '../src/i18n';
 
 const extensionRoot = path.resolve(__dirname, '..', '..');
+const runtimeRequire = createRequire(__filename);
 
 test.afterEach(() => {
     initializeI18n('en-US');
@@ -76,14 +76,14 @@ test('preserves missing interpolation parameters and unknown keys', () => {
 });
 
 test('localizes module-load-time completion metadata after initialization', () => {
-    const constantsPath = require.resolve('../src/support/constants');
+    const constantsPath = runtimeRequire.resolve('../src/support/constants');
     initializeI18n('zh-TW');
-    delete require.cache[constantsPath];
-    const { BUILTIN_TAGS } = require(constantsPath);
+    delete runtimeRequire.cache[constantsPath];
+    const { BUILTIN_TAGS } = runtimeRequire(constantsPath);
     const image = BUILTIN_TAGS.find((entry) => entry.name === 'image');
     assert.match(image.documentation, /图片/u);
     assert.match(image.documentation, /微信官方文档/u);
-    delete require.cache[constantsPath];
+    delete runtimeRequire.cache[constantsPath];
 });
 
 test('runtime locale JSON files have identical leaf keys', () => {

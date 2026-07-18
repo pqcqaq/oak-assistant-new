@@ -1,14 +1,47 @@
-'use strict';
-
-const {
+import {
     collectTagIssues,
     scanWxmlTags,
-} = require('../analysis/wxml-tags');
+} from '../analysis/wxml-tags';
+import type {
+    FormattingContext,
+    FormattingElement,
+    FormattingNode,
+    FormattingTagToken,
+    FormattingTextToken,
+    FormattingToken,
+    VscodeTextDocumentLike,
+    WxmlTag,
+} from '../types';
+
+type ElementNode = FormattingElement & {
+    type: 'element';
+    open: FormattingTagToken;
+    close?: FormattingTagToken;
+};
+
+function isElementNode(node: FormattingNode): node is ElementNode {
+    return node.type === 'element' && Boolean(node.open);
+}
+
+function isFormattingToken(node: FormattingNode): node is FormattingToken {
+    return node.type !== 'element' && node.type !== 'root';
+}
+
+interface FormattingOptions {
+    insertSpaces?: boolean;
+    maxLineLength?: number;
+    tabSize?: number;
+}
 
 const DEFAULT_MAX_LINE_LENGTH = 120;
 const XML_FILE_NAME = /\.(?:xml|wxml)$/iu;
 
-function findSequenceEnd(source, startOffset, sequence, limit) {
+function findSequenceEnd(
+    source: string,
+    startOffset: number,
+    sequence: string,
+    limit: number
+): number {
     const endOffset = source.indexOf(sequence, startOffset);
     if (endOffset < 0 || endOffset + sequence.length > limit) {
         return limit;
@@ -16,7 +49,7 @@ function findSequenceEnd(source, startOffset, sequence, limit) {
     return endOffset + sequence.length;
 }
 
-function findDeclarationEnd(source, startOffset, limit) {
+function findDeclarationEnd(source: string, startOffset: number, limit: number): number {
     let bracketDepth = 0;
     let quote = '';
     for (let index = startOffset + 2; index < limit; index += 1) {
@@ -46,7 +79,7 @@ function findDeclarationEnd(source, startOffset, limit) {
     return limit;
 }
 
-function findNextSpecialStart(source, startOffset, limit) {
+function findNextSpecialStart(source: string, startOffset: number, limit: number): number {
     const sequences = ['<!--', '<![CDATA[', '<?', '<!'];
     let nextOffset = limit;
     sequences.forEach((sequence) => {
@@ -58,8 +91,12 @@ function findNextSpecialStart(source, startOffset, limit) {
     return nextOffset;
 }
 
-function tokenizeGap(source, startOffset, endOffset) {
-    const tokens = [];
+function tokenizeGap(
+    source: string,
+    startOffset: number,
+    endOffset: number
+): FormattingTextToken[] {
+    const tokens: FormattingTextToken[] = [];
     let offset = startOffset;
     while (offset < endOffset) {
         const specialStart = findNextSpecialStart(source, offset, endOffset);
@@ -74,8 +111,8 @@ function tokenizeGap(source, startOffset, endOffset) {
             continue;
         }
 
-        let type = 'declaration';
-        let specialEnd;
+        let type: FormattingTextToken['type'] = 'declaration';
+        let specialEnd: number;
         if (source.startsWith('<!--', offset)) {
             type = 'comment';
             specialEnd = findSequenceEnd(source, offset + 4, '-->', endOffset);
@@ -99,9 +136,9 @@ function tokenizeGap(source, startOffset, endOffset) {
     return tokens;
 }
 
-function tokenizeDocument(source) {
+function tokenizeDocument(source: string): FormattingToken[] {
     const { tags } = scanWxmlTags(source);
-    const tokens = [];
+    const tokens: FormattingToken[] = [];
     let offset = 0;
     tags.forEach((tag) => {
         tokens.push(...tokenizeGap(source, offset, tag.startOffset));
@@ -117,18 +154,18 @@ function tokenizeDocument(source) {
     return tokens;
 }
 
-function createDocumentTree(source) {
+function createDocumentTree(source: string): FormattingElement | undefined {
     if (collectTagIssues(source).length) {
         return undefined;
     }
 
-    const root: any = {
+    const root: FormattingElement = {
         children: [],
         endOffset: source.length,
         startOffset: 0,
         type: 'root',
     };
-    const stack: any[] = [root];
+    const stack: FormattingElement[] = [root];
     tokenizeDocument(source).forEach((token) => {
         const parent = stack[stack.length - 1];
         if (token.type !== 'tag') {
@@ -137,12 +174,15 @@ function createDocumentTree(source) {
         }
         if (token.tag.closing) {
             const element = stack.pop();
+            if (!element) {
+                return;
+            }
             element.close = token;
             element.endOffset = token.endOffset;
             return;
         }
 
-        const element: any = {
+        const element: FormattingElement = {
             children: [],
             endOffset: token.endOffset,
             open: token,
@@ -157,7 +197,10 @@ function createDocumentTree(source) {
     return root;
 }
 
-function getAttributeText(source, attribute) {
+function getAttributeText(
+    source: string,
+    attribute: WxmlTag['attributes'][number]
+): string {
     if (attribute.valueStartOffset === undefined) {
         return attribute.name;
     }
@@ -170,9 +213,14 @@ function getAttributeText(source, attribute) {
         : `${attribute.name}=${value}`;
 }
 
-function normalizeOptions(source, options: any = {}) {
-    const tabSize = Number.isInteger(options.tabSize) && options.tabSize > 0
-        ? options.tabSize
+function normalizeOptions(
+    source: string,
+    options: FormattingOptions = {}
+): FormattingContext {
+    const requestedTabSize = options.tabSize;
+    const tabSize = typeof requestedTabSize === 'number' &&
+        Number.isInteger(requestedTabSize) && requestedTabSize > 0
+        ? requestedTabSize
         : 4;
     const configuredMaxLineLength = Number(options.maxLineLength);
     const maxLineLength = Number.isFinite(configuredMaxLineLength) &&
@@ -189,15 +237,15 @@ function normalizeOptions(source, options: any = {}) {
     };
 }
 
-function getIndent(context, depth) {
+function getIndent(context: FormattingContext, depth: number): string {
     return context.indentUnit.repeat(depth);
 }
 
-function getIndentWidth(context, depth) {
+function getIndentWidth(context: FormattingContext, depth: number): number {
     return context.tabSize * depth;
 }
 
-function appendVerbatim(lines, raw, indent) {
+function appendVerbatim(lines: string[], raw: string, indent: string): void {
     const rawLines = raw.replace(/\r\n/gu, '\n').split('\n');
     lines.push(`${indent}${rawLines[0]}`);
     for (let index = 1; index < rawLines.length; index += 1) {
@@ -205,7 +253,12 @@ function appendVerbatim(lines, raw, indent) {
     }
 }
 
-function formatOpenTagLines(element, source, context, depth) {
+function formatOpenTagLines(
+    element: ElementNode,
+    source: string,
+    context: FormattingContext,
+    depth: number
+): string[] {
     const tag = element.open.tag;
     const indent = getIndent(context, depth);
     const raw = source.slice(element.open.startOffset, element.open.endOffset);
@@ -213,7 +266,7 @@ function formatOpenTagLines(element, source, context, depth) {
         getAttributeText(source, attribute)
     ));
     if (attributes.some((attribute) => /[\r\n]/u.test(attribute))) {
-        const lines = [];
+        const lines: string[] = [];
         appendVerbatim(lines, raw, indent);
         return lines;
     }
@@ -238,7 +291,7 @@ function formatOpenTagLines(element, source, context, depth) {
     ];
 }
 
-function isInlineWhitespaceContent(children, index) {
+function isInlineWhitespaceContent(children: FormattingNode[], index: number): boolean {
     const child = children[index];
     if (
         child.type !== 'text' ||
@@ -259,7 +312,7 @@ function isInlineWhitespaceContent(children, index) {
     );
 }
 
-function getSignificantChildren(element) {
+function getSignificantChildren(element: FormattingElement): FormattingNode[] {
     return element.children.filter((child, index, children) => (
         child.type !== 'text' ||
         /\S/u.test(child.raw) ||
@@ -267,17 +320,26 @@ function getSignificantChildren(element) {
     ));
 }
 
-function hasMixedContent(element) {
+function hasMixedContent(element: FormattingElement): boolean {
     const significantChildren = getSignificantChildren(element);
     const hasText = significantChildren.some((child) => child.type === 'text');
     const hasStructure = significantChildren.some((child) => child.type !== 'text');
     return hasText && hasStructure;
 }
 
-function renderLeafTextElement(element, source, context, depth, textToken) {
+function renderLeafTextElement(
+    element: ElementNode,
+    source: string,
+    context: FormattingContext,
+    depth: number,
+    textToken: FormattingTextToken
+): string[] {
+    if (!element.close) {
+        return renderRawElement(element, source, context, depth);
+    }
     const innerSource = source.slice(element.open.endOffset, element.close.startOffset);
     if (/[\r\n]/u.test(innerSource)) {
-        const lines = [];
+        const lines: string[] = [];
         appendVerbatim(
             lines,
             source.slice(element.startOffset, element.endOffset),
@@ -290,8 +352,13 @@ function renderLeafTextElement(element, source, context, depth, textToken) {
     return lines;
 }
 
-function renderRawElement(element, source, context, depth) {
-    const lines = [];
+function renderRawElement(
+    element: ElementNode,
+    source: string,
+    context: FormattingContext,
+    depth: number
+): string[] {
+    const lines: string[] = [];
     appendVerbatim(
         lines,
         source.slice(element.startOffset, element.endOffset),
@@ -300,31 +367,53 @@ function renderRawElement(element, source, context, depth) {
     return lines;
 }
 
-function renderToken(token, context, depth) {
+function renderToken(
+    token: FormattingToken,
+    context: FormattingContext,
+    depth: number
+): string[] {
+    if (token.type === 'tag') {
+        return [];
+    }
     if (token.type === 'text') {
         if (!/\S/u.test(token.raw)) {
             return [];
         }
-        const lines = [];
+        const lines: string[] = [];
         appendVerbatim(lines, token.raw, getIndent(context, depth));
         return lines;
     }
-    const lines = [];
+    const lines: string[] = [];
     appendVerbatim(lines, token.raw, getIndent(context, depth));
     return lines;
 }
 
-function renderChildren(children, source, context, depth) {
-    const lines = [];
+function renderChildren(
+    children: FormattingNode[],
+    source: string,
+    context: FormattingContext,
+    depth: number
+): string[] {
+    const lines: string[] = [];
     let pendingBlankLine = false;
     children.forEach((child) => {
         if (child.type === 'text' && !/\S/u.test(child.raw)) {
             pendingBlankLine = /(?:\r?\n)[\t ]*(?:\r?\n)/u.test(child.raw);
             return;
         }
-        const childLines = child.type === 'element'
-            ? renderElement(child, source, context, depth)
-            : renderToken(child, context, depth);
+        let childLines: string[];
+        if (child.type === 'element') {
+            if (!child.open) {
+                return;
+            }
+            childLines = renderElement(child as ElementNode, source, context, depth);
+        } else if (child.type === 'root') {
+            childLines = renderChildren(child.children, source, context, depth);
+        } else if (isFormattingToken(child)) {
+            childLines = renderToken(child, context, depth);
+        } else {
+            childLines = [];
+        }
         if (!childLines.length) {
             return;
         }
@@ -337,10 +426,18 @@ function renderChildren(children, source, context, depth) {
     return lines;
 }
 
-function renderElement(element, source, context, depth) {
+function renderElement(
+    element: ElementNode,
+    source: string,
+    context: FormattingContext,
+    depth: number
+): string[] {
     const tag = element.open.tag;
     if (tag.selfClosing) {
         return formatOpenTagLines(element, source, context, depth);
+    }
+    if (!element.close) {
+        return renderRawElement(element, source, context, depth);
     }
     if (
         tag.name.toLowerCase() === 'wxs' ||
@@ -383,7 +480,10 @@ function renderElement(element, source, context, depth) {
     ];
 }
 
-function formatXmlDocument(sourceValue, options: any = {}) {
+function formatXmlDocument(
+    sourceValue: string,
+    options: FormattingOptions = {}
+): string | undefined {
     const source = String(sourceValue || '');
     if (!source) {
         return source;
@@ -399,14 +499,14 @@ function formatXmlDocument(sourceValue, options: any = {}) {
     return trailingLineBreak ? `${formatted}${context.eol}` : formatted;
 }
 
-function isXmlFormattingDocument(document) {
+function isXmlFormattingDocument(document: VscodeTextDocumentLike | undefined): boolean {
     if (!document || document.uri?.scheme !== 'file') {
         return false;
     }
     return XML_FILE_NAME.test(document.uri.fsPath || document.fileName || '');
 }
 
-module.exports = {
+export {
     DEFAULT_MAX_LINE_LENGTH,
     createDocumentTree,
     formatXmlDocument,

@@ -1,16 +1,28 @@
-'use strict';
+import * as path from 'node:path';
+import { t } from '../i18n';
+import { analyzeWxmlDocument } from './wxml-document';
+import type * as vscodeTypes from 'vscode';
+import type {
+    FileSystemLike,
+    ReferenceAnalysis,
+    VscodeApi,
+    VscodeTextDocumentLike,
+    WxmlAnalysis,
+    AttributeMetadata,
+} from '../types';
 
-const path = require('path');
-const { analyzeWxmlDocument } = require('./wxml-document');
-const { t } = require('../i18n');
-
-function createDiagnostic(vscode, range, message, severity) {
+function createDiagnostic(
+    vscode: VscodeApi,
+    range: vscodeTypes.Range,
+    message: string,
+    severity: vscodeTypes.DiagnosticSeverity
+): vscodeTypes.Diagnostic {
     const diagnostic = new vscode.Diagnostic(range, message, severity);
     diagnostic.source = 'oak-wechat-mp-xml';
     return diagnostic;
 }
 
-function createTextDocument(text, filePath) {
+function createTextDocument(text: string, filePath: string): VscodeTextDocumentLike {
     const source = String(text || '');
     const lines = source.split('\n');
     return {
@@ -18,7 +30,7 @@ function createTextDocument(text, filePath) {
         uri: {
             fsPath: filePath,
             scheme: 'file',
-        },
+        } as vscodeTypes.Uri,
         lineCount: lines.length,
         getText() {
             return source;
@@ -43,19 +55,22 @@ function createTextDocument(text, filePath) {
                     return {
                         line: lineIndex,
                         character: remaining,
-                    };
+                    } as vscodeTypes.Position;
                 }
                 remaining -= line.length + 1;
             }
             return {
                 line: Math.max(lines.length - 1, 0),
                 character: (lines[lines.length - 1] || '').length,
-            };
+            } as vscodeTypes.Position;
         },
     };
 }
 
-function resolveWxmlSourcePath(documentPath, src) {
+function resolveWxmlSourcePath(
+    documentPath: string,
+    src: string | undefined
+): string | undefined {
     if (!src || /^(?:[a-z]+:)?\/\//iu.test(src)) {
         return undefined;
     }
@@ -65,16 +80,38 @@ function resolveWxmlSourcePath(documentPath, src) {
     return path.normalize(path.resolve(path.dirname(documentPath), src));
 }
 
-function readReferencedWxml(filePath, fileSystem) {
+function readReferencedWxml(
+    filePath: string | undefined,
+    fileSystem: FileSystemLike
+): string | undefined {
     if (!filePath || !fileSystem.existsSync(filePath)) {
         return undefined;
     }
-    return String(fileSystem.readFileSync(filePath, 'utf8') || '');
+    return String(fileSystem.readFileSync?.(filePath, 'utf8') || '');
 }
 
-function collectDirectImportedTemplates({ wxmlAnalysis, documentPath, fileSystem, vscode }) {
-    const templates = new Map();
-    const resolvedImports = [];
+function collectDirectImportedTemplates({
+    wxmlAnalysis,
+    documentPath,
+    fileSystem,
+    vscode,
+}: {
+    wxmlAnalysis: WxmlAnalysis;
+    documentPath: string;
+    fileSystem: FileSystemLike;
+    vscode: VscodeApi;
+}): {
+    templates: Map<string, AttributeMetadata>;
+    resolvedImports: Array<AttributeMetadata & {
+        filePath: string;
+        analysis: WxmlAnalysis;
+    }>;
+} {
+    const templates = new Map<string, AttributeMetadata>();
+    const resolvedImports: Array<AttributeMetadata & {
+        filePath: string;
+        analysis: WxmlAnalysis;
+    }> = [];
 
     (wxmlAnalysis.imports || []).forEach((entry) => {
         const filePath = resolveWxmlSourcePath(documentPath, entry.src);
@@ -96,7 +133,7 @@ function collectDirectImportedTemplates({ wxmlAnalysis, documentPath, fileSystem
         });
 
         (importedAnalysis.templateDefinitions || []).forEach((template) => {
-            if (!templates.has(template.name)) {
+            if (template.name && !templates.has(template.name)) {
                 templates.set(template.name, {
                     ...template,
                     filePath,
@@ -111,8 +148,18 @@ function collectDirectImportedTemplates({ wxmlAnalysis, documentPath, fileSystem
     };
 }
 
-function createMissingSourceDiagnostics({ wxmlAnalysis, documentPath, fileSystem, vscode }) {
-    const diagnostics = [];
+function createMissingSourceDiagnostics({
+    wxmlAnalysis,
+    documentPath,
+    fileSystem,
+    vscode,
+}: {
+    wxmlAnalysis: WxmlAnalysis;
+    documentPath: string;
+    fileSystem: FileSystemLike;
+    vscode: VscodeApi;
+}): vscodeTypes.Diagnostic[] {
+    const diagnostics: vscodeTypes.Diagnostic[] = [];
     [
         ...(wxmlAnalysis.imports || []).map((entry) => ({ ...entry, kind: 'import' })),
         ...(wxmlAnalysis.includes || []).map((entry) => ({ ...entry, kind: 'include' })),
@@ -127,7 +174,7 @@ function createMissingSourceDiagnostics({ wxmlAnalysis, documentPath, fileSystem
                 entry.range,
                 t('diagnostic.missingWxmlSource', {
                     kind: t(`wxmlSourceKind.${entry.kind}`),
-                    src: entry.src,
+                    src: entry.src || '',
                 }),
                 vscode.DiagnosticSeverity.Warning
             )
@@ -136,13 +183,24 @@ function createMissingSourceDiagnostics({ wxmlAnalysis, documentPath, fileSystem
     return diagnostics;
 }
 
-function createTemplateUsageDiagnostics({ wxmlAnalysis, importedTemplates, vscode }) {
+function createTemplateUsageDiagnostics({
+    wxmlAnalysis,
+    importedTemplates,
+    vscode,
+}: {
+    wxmlAnalysis: WxmlAnalysis;
+    importedTemplates: Map<string, AttributeMetadata>;
+    vscode: VscodeApi;
+}): vscodeTypes.Diagnostic[] {
     const localTemplates = new Set(
         (wxmlAnalysis.templateDefinitions || []).map((entry) => entry.name)
     );
-    const diagnostics = [];
+    const diagnostics: vscodeTypes.Diagnostic[] = [];
 
     (wxmlAnalysis.templateUsages || []).forEach((entry) => {
+        if (!entry.name) {
+            return;
+        }
         if (
             entry.dynamic ||
             localTemplates.has(entry.name) ||
@@ -163,7 +221,11 @@ function createTemplateUsageDiagnostics({ wxmlAnalysis, importedTemplates, vscod
     return diagnostics;
 }
 
-function analyzeWxmlReferences(document, wxmlAnalysis, options: any = {}) {
+function analyzeWxmlReferences(
+    document: VscodeTextDocumentLike,
+    wxmlAnalysis: WxmlAnalysis,
+    options: { vscode?: VscodeApi; fileSystem?: FileSystemLike } = {}
+): ReferenceAnalysis {
     const vscode = options.vscode;
     const fileSystem = options.fileSystem;
     const documentPath = document?.uri?.fsPath;
@@ -202,7 +264,7 @@ function analyzeWxmlReferences(document, wxmlAnalysis, options: any = {}) {
     };
 }
 
-module.exports = {
+export {
     analyzeWxmlReferences,
     resolveWxmlSourcePath,
 };

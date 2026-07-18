@@ -1,24 +1,32 @@
-'use strict';
-
-const vscode = require('vscode');
-const {
+import * as vscode from 'vscode';
+import {
     getBuiltinTag,
     getComponentPropsForEditor,
     getComponentPropsWithBuiltins,
-} = require('../metadata/store');
-const {
+} from '../metadata/store';
+import {
     isMpTemplateDocument,
     normalizePath,
-} = require('../support/paths');
-const {
+} from '../support/paths';
+import {
     getAttributeAtPosition,
     getOpenTagRangeAt,
-} = require('./template-context');
-const { provideStyleHover } = require('./style-navigation');
-const { provideResourceHover } = require('./resource-navigation');
-const { t } = require('../i18n');
+} from './template-context';
+import { provideResourceHover } from './resource-navigation';
+import { provideStyleHover } from './style-navigation';
+import { t } from '../i18n';
+import type {
+    ComponentMetadata,
+    ComponentProp,
+    NativeTagMetadata,
+    VscodeTextDocumentLike,
+} from '../types';
+import type { MetadataStore } from '../metadata/store';
 
-function formatComponentHover(component, options: any = {}) {
+function formatComponentHover(
+    component: ComponentMetadata,
+    options: { useOakComponentMetadata?: boolean } = {}
+): vscode.MarkdownString {
     const markdown = new vscode.MarkdownString();
     markdown.appendMarkdown(`**${component.originalTagName || component.tagName}**\n\n`);
     const componentKind = component.componentKind === 'native'
@@ -50,7 +58,7 @@ function formatComponentHover(component, options: any = {}) {
     return markdown;
 }
 
-function formatBuiltinTagHover(tag) {
+function formatBuiltinTagHover(tag: NativeTagMetadata): vscode.MarkdownString {
     const markdown = new vscode.MarkdownString();
     markdown.appendMarkdown(`**${tag.name}**\n\n`);
     markdown.appendMarkdown(`${tag.documentation}\n`);
@@ -66,7 +74,10 @@ function formatBuiltinTagHover(tag) {
     return markdown;
 }
 
-function formatPropHover(component, prop) {
+function formatPropHover(
+    component: ComponentMetadata,
+    prop: ComponentProp
+): vscode.MarkdownString {
     const markdown = new vscode.MarkdownString();
     markdown.appendMarkdown(`**${component.originalTagName || component.tagName}.${prop.name}**\n\n`);
     markdown.appendMarkdown(`| ${t('hover.field')} | ${t('hover.value')} |\n`);
@@ -87,7 +98,10 @@ function formatPropHover(component, prop) {
     }
     if (prop.values?.length) {
         markdown.appendMarkdown(`\n${t('hover.allowedValues')}\n\n`);
-        prop.values.forEach((value) => {
+        prop.values.forEach((rawValue) => {
+            const value = typeof rawValue === 'string'
+                ? { name: rawValue }
+                : rawValue;
             const description = value.documentation
                 ? ` - ${value.documentation}`
                 : '';
@@ -97,26 +111,40 @@ function formatPropHover(component, prop) {
     return markdown;
 }
 
-function findComponentProp(component, attributeName) {
+function findComponentProp(
+    component: ComponentMetadata,
+    attributeName: string
+): ComponentProp | undefined {
     return getComponentPropsForEditor(component).find((prop) => (
         prop.name === attributeName ||
         prop.kebabName === attributeName
     ));
 }
 
-function findKnownProp(component, tagName, attributeName) {
+function findKnownProp(
+    component: ComponentMetadata | undefined,
+    tagName: string,
+    attributeName: string
+): ComponentProp | undefined {
     return getComponentPropsWithBuiltins(component, tagName).find((prop) => (
         prop.name === attributeName ||
         prop.kebabName === attributeName
     ));
 }
 
-function isComponentTagHoverEnabled(document) {
-    const config = vscode.workspace?.getConfiguration?.('oak.wechatMpXml', document?.uri);
-    return config?.get?.('hoverComponentTags', true) !== false;
+function isComponentTagHoverEnabled(document: VscodeTextDocumentLike): boolean {
+    const config = vscode.workspace?.getConfiguration?.(
+        'oak.wechatMpXml',
+        document?.uri as vscode.Uri
+    );
+    return config?.get?.<boolean>('hoverComponentTags', true) !== false;
 }
 
-function provideHover(metadataStore, document, position) {
+function provideHover(
+    metadataStore: MetadataStore,
+    document: VscodeTextDocumentLike,
+    position: vscode.Position
+): vscode.Hover | undefined {
     if (!isMpTemplateDocument(document)) {
         return undefined;
     }
@@ -156,7 +184,9 @@ function provideHover(metadataStore, document, position) {
     if (tag.tagNameRange.contains(position)) {
         const contents = component
             ? formatComponentHover(component, metadataStore)
-            : formatBuiltinTagHover(builtinTag);
+            : builtinTag
+                ? formatBuiltinTagHover(builtinTag)
+                : [];
         return isComponentTagHoverEnabled(document)
             ? new vscode.Hover(contents, tag.tagNameRange)
             : undefined;
@@ -164,8 +194,13 @@ function provideHover(metadataStore, document, position) {
 
     const attribute = getAttributeAtPosition(document, tag, position);
     if (!attribute) {
+        const contents = component
+            ? formatComponentHover(component, metadataStore)
+            : builtinTag
+                ? formatBuiltinTagHover(builtinTag)
+                : [];
         return new vscode.Hover(
-            component ? formatComponentHover(component, metadataStore) : formatBuiltinTagHover(builtinTag),
+            contents,
             tag.openTagRange
         );
     }
@@ -184,10 +219,10 @@ function provideHover(metadataStore, document, position) {
     );
 }
 
-async function toggleComponentTagHover() {
+async function toggleComponentTagHover(): Promise<void> {
     const editor = vscode.window.activeTextEditor;
     const config = vscode.workspace.getConfiguration('oak.wechatMpXml', editor?.document?.uri);
-    const current = config.get('hoverComponentTags', true) !== false;
+    const current = config.get<boolean>('hoverComponentTags', true) !== false;
     await config.update(
         'hoverComponentTags',
         !current,
@@ -200,7 +235,7 @@ async function toggleComponentTagHover() {
     );
 }
 
-module.exports = {
+export {
     findComponentProp,
     findKnownProp,
     formatBuiltinTagHover,

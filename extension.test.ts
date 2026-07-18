@@ -1,13 +1,15 @@
-'use strict';
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import Module, { createRequire } from 'node:module';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import test from 'node:test';
 
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const Module = require('module');
-
-const originalLoad = Module._load;
+const runtimeRequire = createRequire(__filename);
+const moduleLoader = Module as typeof Module & {
+    _load: (...args: any[]) => any;
+};
+const originalLoad = moduleLoader._load;
 
 class Position {
     line: number;
@@ -154,7 +156,7 @@ const vscodeStub = {
     },
 };
 
-Module._load = function load(request, parent, isMain) {
+moduleLoader._load = function load(request, parent, isMain) {
     if (request === 'vscode') {
         return vscodeStub;
     }
@@ -163,9 +165,9 @@ Module._load = function load(request, parent, isMain) {
 
 const {
     __test,
-} = require('./extension');
+} = runtimeRequire('./extension');
 
-Module._load = originalLoad;
+moduleLoader._load = originalLoad;
 
 function createDocument(lineText, options: any = {}) {
     const lines = lineText.split('\n');

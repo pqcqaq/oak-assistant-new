@@ -9,19 +9,17 @@
         "declaration": false,
         "esModuleInterop": true,
         "allowSyntheticDefaultImports": true,
-        "strict": false,
-        "noImplicitAny": false,
+        "strict": true,
+        "noImplicitAny": true,
         "skipLibCheck": true,
         "moduleDetection": "force",
         "types": ["node", "vscode"]
     },
     "include": [
         "extension.ts",
-        "extension.test.ts",
         "oak-cli-resolver.ts",
         "scripts/**/*.ts",
         "src/**/*.ts",
-        "test/**/*.ts",
         "typescript-plugin/index.ts"
     ],
     "exclude": [

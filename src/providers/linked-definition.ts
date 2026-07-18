@@ -1,28 +1,66 @@
-'use strict';
+import type * as vscodeTypes from 'vscode';
+import type {
+    AttributeMetadata,
+    ComponentEntry,
+    LinkingEntry,
+    RangeLocation,
+    ReferenceAnalysis,
+    VscodeApi,
+    VscodeTextDocumentLike,
+    WxmlAnalysis,
+} from '../types';
 
-function toLocation(vscode, scriptFilePath, target) {
+function toLocation(
+    vscode: VscodeApi,
+    scriptFilePath: string | undefined,
+    target: ComponentEntry | undefined
+): vscodeTypes.Location | undefined {
     if (!scriptFilePath || !target?.range) {
         return undefined;
     }
 
+    const range = target.range instanceof vscode.Range
+        ? target.range
+        : new vscode.Range(
+            target.range.start.line,
+            target.range.start.character,
+            target.range.end.line,
+            target.range.end.character
+        );
     return new vscode.Location(
         vscode.Uri.file(scriptFilePath),
-        target.range
+        range
     );
 }
 
-function toFileLocation(vscode, filePath, target) {
+function toFileLocation(
+    vscode: VscodeApi,
+    filePath: string | undefined,
+    target: AttributeMetadata | ComponentEntry | undefined
+): vscodeTypes.Location | undefined {
     if (!filePath || !target?.range) {
         return undefined;
     }
 
+    const range = target.range instanceof vscode.Range
+        ? target.range
+        : new vscode.Range(
+            target.range.start.line,
+            target.range.start.character,
+            target.range.end.line,
+            target.range.end.character
+        );
     return new vscode.Location(
         vscode.Uri.file(filePath),
-        target.range
+        range
     );
 }
 
-function getBindingTextRange(vscode, location, text) {
+function getBindingTextRange(
+    vscode: VscodeApi,
+    location: RangeLocation | undefined,
+    text: string | undefined
+): vscodeTypes.Range {
     const line = Math.max((location?.lineNumber || 1) - 1, 0);
     const startCharacter = Math.max((location?.columnNumber || 1) - 1, 0);
     const length = Math.max(String(text || '').length, 1);
@@ -34,16 +72,34 @@ function getBindingTextRange(vscode, location, text) {
     );
 }
 
-function matchesPosition(range, position) {
-    return range?.contains(position);
+function matchesPosition(
+    range: vscodeTypes.Range | undefined,
+    position: vscodeTypes.Position
+): boolean {
+    return range?.contains(position) === true;
 }
 
-function findLocalTemplateDefinition(wxmlAnalysis, name) {
+function findLocalTemplateDefinition(
+    wxmlAnalysis: WxmlAnalysis,
+    name: string | undefined
+): AttributeMetadata | undefined {
     return (wxmlAnalysis?.templateDefinitions || [])
         .find((entry) => entry.name === name);
 }
 
-function provideTemplateDefinition({ vscode, document, position, wxmlAnalysis, referenceAnalysis }) {
+function provideTemplateDefinition({
+    vscode,
+    document,
+    position,
+    wxmlAnalysis,
+    referenceAnalysis,
+}: {
+    vscode: VscodeApi;
+    document: VscodeTextDocumentLike;
+    position: vscodeTypes.Position;
+    wxmlAnalysis: WxmlAnalysis;
+    referenceAnalysis: ReferenceAnalysis;
+}): vscodeTypes.Location | undefined {
     for (const usage of wxmlAnalysis?.templateUsages || []) {
         if (usage.dynamic || !matchesPosition(usage.range, position)) {
             continue;
@@ -54,7 +110,9 @@ function provideTemplateDefinition({ vscode, document, position, wxmlAnalysis, r
             return toFileLocation(vscode, document?.uri?.fsPath, localDefinition);
         }
 
-        const importedDefinition = referenceAnalysis?.importedTemplates?.get?.(usage.name);
+        const importedDefinition = usage.name
+            ? referenceAnalysis?.importedTemplates?.get(usage.name)
+            : undefined;
         if (importedDefinition) {
             return toFileLocation(vscode, importedDefinition.filePath, importedDefinition);
         }
@@ -63,7 +121,17 @@ function provideTemplateDefinition({ vscode, document, position, wxmlAnalysis, r
     return undefined;
 }
 
-function provideLocalDefinition({ vscode, document, position, wxmlAnalysis }) {
+function provideLocalDefinition({
+    vscode,
+    document,
+    position,
+    wxmlAnalysis,
+}: {
+    vscode: VscodeApi;
+    document: VscodeTextDocumentLike;
+    position: vscodeTypes.Position;
+    wxmlAnalysis: WxmlAnalysis;
+}): vscodeTypes.Location | undefined {
     for (const reference of wxmlAnalysis?.localReferences || []) {
         if (matchesPosition(reference.range, position)) {
             return toFileLocation(
@@ -84,7 +152,18 @@ function provideLinkedDefinition({
     scriptFilePath,
     wxmlAnalysis,
     referenceAnalysis,
-}) {
+}: {
+    vscode: VscodeApi;
+    document: VscodeTextDocumentLike;
+    position: vscodeTypes.Position;
+    linking: {
+        eventHandlers: LinkingEntry[];
+        boundDataExpressions: LinkingEntry[];
+    };
+    scriptFilePath?: string;
+    wxmlAnalysis: WxmlAnalysis;
+    referenceAnalysis: ReferenceAnalysis;
+}): vscodeTypes.Location | undefined {
     const localDefinition = provideLocalDefinition({
         vscode,
         document,
@@ -123,7 +202,7 @@ function provideLinkedDefinition({
     return undefined;
 }
 
-module.exports = {
+export {
     provideLocalDefinition,
     provideLinkedDefinition,
     provideTemplateDefinition,

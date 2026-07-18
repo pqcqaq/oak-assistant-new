@@ -1,21 +1,14 @@
-'use strict';
-
-const test = require('node:test');
-const assert = require('node:assert/strict');
-
-let analyzeOakComponentSource;
-try {
-    ({ analyzeOakComponentSource } = require('../src/oak/component-source'));
-} catch (_err) {
-    analyzeOakComponentSource = undefined;
-}
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { analyzeOakComponentSource } from '../src/oak/component-source';
+import { createVscodeStub } from './harness';
 
 test('oak component source analyzer module exists', () => {
     assert.equal(typeof analyzeOakComponentSource, 'function');
 });
 
 test('oak component source analyzer extracts properties data methods and formData keys', () => {
-    const vscode = require('./harness').createVscodeStub();
+    const vscode = createVscodeStub();
     const source = `
 export default OakComponent({
     formData({ data }) {
@@ -57,7 +50,7 @@ export default OakComponent({
 });
 
 test('oak component source analyzer tolerates TypeScript annotations and nested object literals', () => {
-    const vscode = require('./harness').createVscodeStub();
+    const vscode = createVscodeStub();
     const source = `
 export default OakComponent({
     properties: {

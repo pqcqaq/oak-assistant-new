@@ -1,17 +1,28 @@
-'use strict';
+import { t } from '../i18n';
+import { normalizePath } from '../support/paths';
+import type * as vscodeTypes from 'vscode';
+import type {
+    ResourceReference,
+    TemplateDocumentAnalysis,
+    VscodeApi,
+} from '../types';
 
-const { normalizePath } = require('../support/paths');
-const { t } = require('../i18n');
-
-function findResourceReferenceAtPosition(analysis, position) {
+function findResourceReferenceAtPosition(
+    analysis: TemplateDocumentAnalysis,
+    position: vscodeTypes.Position
+): ResourceReference | undefined {
     return (analysis?.resourceAnalysis?.references || []).find((reference) => (
         reference.range?.contains(position)
     ));
 }
 
-function provideResourceDefinition(vscode, analysis, position) {
+function provideResourceDefinition(
+    vscode: VscodeApi,
+    analysis: TemplateDocumentAnalysis,
+    position: vscodeTypes.Position
+): vscodeTypes.Location | undefined {
     const reference = findResourceReferenceAtPosition(analysis, position);
-    if (!reference?.exists) {
+    if (!reference?.exists || !reference.filePath) {
         return undefined;
     }
     return new vscode.Location(
@@ -20,7 +31,11 @@ function provideResourceDefinition(vscode, analysis, position) {
     );
 }
 
-function provideResourceHover(vscode, analysis, position) {
+function provideResourceHover(
+    vscode: VscodeApi,
+    analysis: TemplateDocumentAnalysis,
+    position: vscodeTypes.Position
+): vscodeTypes.Hover | undefined {
     const reference = findResourceReferenceAtPosition(analysis, position);
     if (!reference) {
         return undefined;
@@ -34,7 +49,7 @@ function provideResourceHover(vscode, analysis, position) {
     return new vscode.Hover(markdown, reference.range);
 }
 
-module.exports = {
+export {
     findResourceReferenceAtPosition,
     provideResourceDefinition,
     provideResourceHover,

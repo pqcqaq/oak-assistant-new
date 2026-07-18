@@ -1,15 +1,17 @@
-'use strict';
-
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const Module = require('node:module');
-const { createDocument, createVscodeStub, Position } = require('./harness');
-const { analyzeWxmlDocument } = require('../src/analysis/wxml-document');
+import assert from 'node:assert/strict';
+import Module, { createRequire } from 'node:module';
+import test from 'node:test';
+import { analyzeWxmlDocument } from '../src/analysis/wxml-document';
+import { createDocument, createVscodeStub, Position } from './harness';
 
 const vscodeStub = createVscodeStub();
-const originalLoad = Module._load;
+const runtimeRequire = createRequire(__filename);
+const moduleLoader = Module as typeof Module & {
+    _load: (...args: any[]) => any;
+};
+const originalLoad = moduleLoader._load;
 
-Module._load = function load(request, parent, isMain) {
+moduleLoader._load = function load(request, parent, isMain) {
     if (request === 'vscode') {
         return vscodeStub;
     }
@@ -19,14 +21,14 @@ Module._load = function load(request, parent, isMain) {
 let provideLinkedDefinition;
 let provideLinkedCompletionItems;
 try {
-    ({ provideLinkedDefinition } = require('../src/providers/linked-definition'));
-    ({ provideLinkedCompletionItems } = require('../src/providers/completion'));
+    ({ provideLinkedDefinition } = runtimeRequire('../src/providers/linked-definition'));
+    ({ provideLinkedCompletionItems } = runtimeRequire('../src/providers/completion'));
 } catch (_err) {
     provideLinkedDefinition = undefined;
     provideLinkedCompletionItems = undefined;
 }
 
-Module._load = originalLoad;
+moduleLoader._load = originalLoad;
 
 test('linked definition provider module exists', () => {
     assert.equal(typeof provideLinkedDefinition, 'function');

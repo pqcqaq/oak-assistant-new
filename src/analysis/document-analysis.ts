@@ -1,18 +1,32 @@
-'use strict';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { t } from '../i18n';
+import { analyzeOakComponentSource } from '../oak/component-source';
+import { resolveSiblingOakComponentPath } from '../support/paths';
+import { analyzeTemplateResources } from './resource-references';
+import { LessClassStore } from './less-classes';
+import { buildOakTemplateLinking } from './oak-linking';
+import { analyzeWxmlDocument } from './wxml-document';
+import { analyzeWxmlReferences } from './wxml-references';
+import { analyzeWxmlTagPairs } from './wxml-tags';
+import type * as vscodeTypes from 'vscode';
+import type {
+    ComponentAnalysis,
+    FileSystemLike,
+    LinkingEntry,
+    ResourceAnalysis,
+    ReferenceAnalysis,
+    StyleAnalysis,
+    TemplateAnalysisOptions,
+    TemplateDocumentAnalysis,
+    TemplateSymbols,
+    TemplateLinking,
+    VscodeApi,
+    VscodeTextDocumentLike,
+    WxmlAnalysis,
+} from '../types';
 
-const fs = require('fs');
-const path = require('path');
-const { analyzeOakComponentSource } = require('../oak/component-source');
-const { LessClassStore } = require('./less-classes');
-const { buildOakTemplateLinking } = require('./oak-linking');
-const { analyzeWxmlDocument } = require('./wxml-document');
-const { analyzeWxmlReferences } = require('./wxml-references');
-const { analyzeWxmlTagPairs } = require('./wxml-tags');
-const { analyzeTemplateResources } = require('./resource-references');
-const { resolveSiblingOakComponentPath } = require('../support/paths');
-const { t } = require('../i18n');
-
-function createEmptyComponentAnalysis() {
+function createEmptyComponentAnalysis(): ComponentAnalysis {
     return {
         propertyNames: [],
         dataFieldNames: [],
@@ -25,7 +39,7 @@ function createEmptyComponentAnalysis() {
     };
 }
 
-function createEmptyLinking() {
+function createEmptyLinking(): TemplateLinking {
     return {
         boundDataExpressions: [],
         eventHandlers: [],
@@ -34,7 +48,9 @@ function createEmptyLinking() {
     };
 }
 
-function createComponentAnalysisFromTemplateSymbols(templateSymbols) {
+function createComponentAnalysisFromTemplateSymbols(
+    templateSymbols: TemplateSymbols
+): ComponentAnalysis {
     const propertyEntries = templateSymbols?.properties || [];
     const dataEntries = templateSymbols?.data || [];
     const methodEntries = templateSymbols?.methods || [];
@@ -52,7 +68,10 @@ function createComponentAnalysisFromTemplateSymbols(templateSymbols) {
     };
 }
 
-function isTemplateMetadataFresh(templateSymbols, fileSystem = fs) {
+function isTemplateMetadataFresh(
+    templateSymbols: TemplateSymbols | undefined,
+    fileSystem: FileSystemLike = fs
+): boolean {
     if (
         !templateSymbols?.scriptPath ||
         typeof templateSymbols.scriptMtimeMs !== 'number' ||
@@ -68,7 +87,7 @@ function isTemplateMetadataFresh(templateSymbols, fileSystem = fs) {
     }
 }
 
-function createEmptyWxmlAnalysis() {
+function createEmptyWxmlAnalysis(): WxmlAnalysis {
     return {
         diagnostics: [],
         bindings: [],
@@ -84,14 +103,24 @@ function createEmptyWxmlAnalysis() {
     };
 }
 
-function createStyleDiagnostic(vscode, range, message, severity, code) {
+function createStyleDiagnostic(
+    vscode: VscodeApi,
+    range: vscodeTypes.Range,
+    message: string,
+    severity: vscodeTypes.DiagnosticSeverity,
+    code: string
+): vscodeTypes.Diagnostic {
     const diagnostic = new vscode.Diagnostic(range, message, severity);
     diagnostic.code = code;
     diagnostic.source = 'oak-wechat-mp-xml';
     return diagnostic;
 }
 
-function analyzeTemplateClasses(document, wxmlAnalysis, options: any = {}) {
+function analyzeTemplateClasses(
+    document: VscodeTextDocumentLike,
+    wxmlAnalysis: WxmlAnalysis,
+    options: TemplateAnalysisOptions
+): StyleAnalysis {
     const vscode = options.vscode;
     const references = wxmlAnalysis.classReferences || [];
     if (!vscode || !references.length || !document?.uri?.fsPath) {
@@ -145,13 +174,20 @@ function analyzeTemplateClasses(document, wxmlAnalysis, options: any = {}) {
     };
 }
 
-function createDocumentRange(vscode, document) {
+function createDocumentRange(
+    vscode: VscodeApi,
+    document: VscodeTextDocumentLike
+): vscodeTypes.Range {
     const lastLine = Math.max((document?.lineCount || 1) - 1, 0);
     const lastCharacter = document?.lineAt?.(lastLine)?.text?.length || 0;
     return new vscode.Range(0, 0, lastLine, lastCharacter);
 }
 
-function createParseDiagnostic(vscode, document, error) {
+function createParseDiagnostic(
+    vscode: VscodeApi,
+    document: VscodeTextDocumentLike,
+    error: unknown
+): vscodeTypes.Diagnostic {
     const diagnostic = new vscode.Diagnostic(
         createDocumentRange(vscode, document),
         t('diagnostic.syntaxError', {
@@ -163,7 +199,9 @@ function createParseDiagnostic(vscode, document, error) {
     return diagnostic;
 }
 
-function createFailedWxmlAnalysis(diagnostics) {
+function createFailedWxmlAnalysis(
+    diagnostics: vscodeTypes.Diagnostic[]
+): TemplateDocumentAnalysis {
     return {
         diagnostics,
         semanticTokens: [],
@@ -181,7 +219,11 @@ function createFailedWxmlAnalysis(diagnostics) {
     };
 }
 
-function createRangeFromLocation(vscode, location, text) {
+function createRangeFromLocation(
+    vscode: VscodeApi,
+    location: { lineNumber?: number; columnNumber?: number } | undefined,
+    text: string | undefined
+): vscodeTypes.Range {
     const line = Math.max((location?.lineNumber || 1) - 1, 0);
     const startCharacter = Math.max((location?.columnNumber || 1) - 1, 0);
     const length = Math.max(String(text || '').length, 1);
@@ -193,7 +235,11 @@ function createRangeFromLocation(vscode, location, text) {
     );
 }
 
-function createUnresolvedDiagnostic(vscode, entry, scriptFilePath) {
+function createUnresolvedDiagnostic(
+    vscode: VscodeApi,
+    entry: LinkingEntry,
+    scriptFilePath: string | undefined
+): vscodeTypes.Diagnostic {
     const range = entry.range || createRangeFromLocation(vscode, entry.location, entry.name);
     const isEvent = entry.context === 'event';
     const source = scriptFilePath ? ` (${scriptFilePath})` : '';
@@ -216,7 +262,11 @@ function createUnresolvedDiagnostic(vscode, entry, scriptFilePath) {
     return diagnostic;
 }
 
-function createUnresolvedDiagnostics(vscode, linking, scriptFilePath) {
+function createUnresolvedDiagnostics(
+    vscode: VscodeApi,
+    linking: TemplateLinking,
+    scriptFilePath: string | undefined
+): vscodeTypes.Diagnostic[] {
     if (!vscode) {
         return [];
     }
@@ -225,7 +275,11 @@ function createUnresolvedDiagnostics(vscode, linking, scriptFilePath) {
         .map((entry) => createUnresolvedDiagnostic(vscode, entry, scriptFilePath));
 }
 
-function createUndeclaredDataDiagnostics(vscode, linking, scriptFilePath) {
+function createUndeclaredDataDiagnostics(
+    vscode: VscodeApi,
+    linking: TemplateLinking,
+    scriptFilePath: string | undefined
+): vscodeTypes.Diagnostic[] {
     if (!vscode) {
         return [];
     }
@@ -244,12 +298,18 @@ function createUndeclaredDataDiagnostics(vscode, linking, scriptFilePath) {
     });
 }
 
-function findSiblingOakComponentSource(templatePath, fileSystem = fs) {
+function findSiblingOakComponentSource(
+    templatePath: string,
+    fileSystem: FileSystemLike = fs
+): string | undefined {
     return resolveSiblingOakComponentPath(templatePath)
         .find((candidate) => fileSystem.existsSync(candidate));
 }
 
-function analyzeTemplateDocument(document, options: any = {}) {
+function analyzeTemplateDocument(
+    document: VscodeTextDocumentLike,
+    options: TemplateAnalysisOptions
+): TemplateDocumentAnalysis {
     const vscode = options.vscode;
     const fileSystem = options.fileSystem || fs;
     const tagDiagnostics = analyzeWxmlTagPairs(document, { vscode });
@@ -277,11 +337,12 @@ function analyzeTemplateDocument(document, options: any = {}) {
         ? findSiblingOakComponentSource(document.uri.fsPath, fileSystem)
         : undefined;
     const templateSymbols = options.templateSymbols;
-    const useTemplateSymbols = Boolean(
-        templateSymbols && isTemplateMetadataFresh(templateSymbols, fileSystem)
-    );
-    const scriptFilePath = useTemplateSymbols
-        ? templateSymbols.scriptPath || discoveredScriptFilePath
+    const freshTemplateSymbols = templateSymbols &&
+        isTemplateMetadataFresh(templateSymbols, fileSystem)
+        ? templateSymbols
+        : undefined;
+    const scriptFilePath = freshTemplateSymbols
+        ? freshTemplateSymbols.scriptPath || discoveredScriptFilePath
         : discoveredScriptFilePath;
 
     if (!scriptFilePath) {
@@ -303,10 +364,10 @@ function analyzeTemplateDocument(document, options: any = {}) {
         };
     }
 
-    const componentAnalysis = useTemplateSymbols
-        ? createComponentAnalysisFromTemplateSymbols(templateSymbols)
+    const componentAnalysis = freshTemplateSymbols
+        ? createComponentAnalysisFromTemplateSymbols(freshTemplateSymbols)
         : analyzeOakComponentSource(
-            fileSystem.readFileSync(scriptFilePath, 'utf8'),
+            fileSystem.readFileSync?.(scriptFilePath, 'utf8') || '',
             {
                 filePath: scriptFilePath,
                 vscode,
@@ -338,7 +399,7 @@ function analyzeTemplateDocument(document, options: any = {}) {
     };
 }
 
-module.exports = {
+export {
     analyzeTemplateClasses,
     analyzeTemplateDocument,
     createComponentAnalysisFromTemplateSymbols,

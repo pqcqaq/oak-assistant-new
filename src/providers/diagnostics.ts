@@ -1,15 +1,20 @@
-'use strict';
+import { isMpTemplateDocument } from '../support/paths';
+import type * as vscodeTypes from 'vscode';
+import type { MetadataStore } from '../metadata/store';
+import type { VscodeTextDocumentLike } from '../types';
 
-const { isMpTemplateDocument } = require('../support/paths');
-
-function updateDiagnostics(metadataStore, diagnosticsCollection, document) {
+function updateDiagnostics(
+    metadataStore: MetadataStore,
+    diagnosticsCollection: vscodeTypes.DiagnosticCollection,
+    document: VscodeTextDocumentLike | undefined
+): void {
     if (!document || !isMpTemplateDocument(document)) {
         return;
     }
     const analysis = metadataStore.getAnalysis(document);
-    diagnosticsCollection.set(document.uri, analysis.diagnostics);
+    diagnosticsCollection.set(document.uri as vscodeTypes.Uri, analysis.diagnostics);
 }
 
-module.exports = {
+export {
     updateDiagnostics,
 };

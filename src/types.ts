@@ -1,0 +1,623 @@
+import type * as ts from 'typescript';
+import type * as vscode from 'vscode';
+import type { Element as XmlElement, Node as XmlNode } from '@xmldom/xmldom';
+
+export type VscodeApi = typeof import('vscode');
+export type TypeScriptApi = typeof import('typescript');
+
+export interface FileSystemLike {
+    existsSync(path: string): boolean;
+    readFileSync?(path: string, encoding: 'utf8'): string;
+    statSync?(path: string): { mtimeMs: number };
+    mkdirSync?(path: string, options: { recursive: true }): unknown;
+    writeFileSync?(path: string, data: string, encoding: 'utf8'): unknown;
+}
+export type JsonValue = string | number | boolean | null | JsonValue[] | {
+    [key: string]: JsonValue;
+};
+export type JsonObject = { [key: string]: JsonValue };
+export type MessageParams = Record<string, string | number | boolean | undefined>;
+
+export interface VscodeTextDocumentLike {
+    uri: {
+        fsPath: string;
+        scheme?: string;
+        toString?(): string;
+    };
+    fileName?: string;
+    languageId?: string;
+    version?: number;
+    lineCount?: number;
+    getText?(): string;
+    lineAt?(line: number): { text: string };
+    offsetAt?(position: PositionLike): number;
+    positionAt?(offset: number): PositionLike;
+}
+
+export interface PositionLike {
+    line: number;
+    character: number;
+}
+
+export interface OffsetRange {
+    start: number;
+    end: number;
+}
+
+export interface SourceSpan {
+    start: number;
+    length: number;
+}
+
+export interface RangeLocation {
+    lineNumber?: number;
+    columnNumber?: number;
+}
+
+export interface AttributeRecord extends RangeLocation {
+    name: string;
+    value: string;
+    hasValue: boolean;
+    nameStartOffset: number;
+    valueStartOffset?: number;
+    valueEndOffset?: number;
+    nameRange: vscode.Range;
+    valueRange?: vscode.Range;
+}
+
+export interface AttributeMetadata extends RangeLocation {
+    name?: string;
+    kind?: string;
+    attributeName?: string;
+    tagName?: string;
+    src?: string;
+    filePath?: string;
+    dynamic?: boolean;
+    implicit?: boolean;
+    range: vscode.Range;
+    valueRange?: RangeLocation;
+    [key: string]: unknown;
+}
+
+export interface ExpressionIdentifier {
+    name: string;
+    relativeStart: number;
+    length: number;
+    range?: vscode.Range;
+    lineNumber?: number;
+    columnNumber?: number;
+}
+
+export interface ScopeDeclaration {
+    name: string;
+    target?: AttributeMetadata;
+}
+
+export interface WxmlBinding extends RangeLocation {
+    expression: string;
+    source?: 'text' | string;
+    attributeName?: string;
+    tagName?: string;
+    range: vscode.Range;
+    expressionStartOffset: number;
+    identifiers: ExpressionIdentifier[];
+    scopeNames?: string[];
+    scopeDeclarations?: ScopeDeclaration[];
+}
+
+export interface ClassReference {
+    name: string;
+    range: vscode.Range;
+}
+
+export interface EventHandler extends RangeLocation {
+    name: string;
+    attributeName: string;
+    tagName?: string;
+    range: vscode.Range;
+}
+
+export interface SemanticTokenEntry {
+    range: vscode.Range;
+    tokenType: string;
+}
+
+export interface WxmlAnalysis {
+    diagnostics: vscode.Diagnostic[];
+    bindings: WxmlBinding[];
+    localReferences: LocalReference[];
+    classReferences: ClassReference[];
+    eventHandlers: EventHandler[];
+    imports: AttributeMetadata[];
+    includes: AttributeMetadata[];
+    wxsModules: AttributeMetadata[];
+    templateDefinitions: AttributeMetadata[];
+    templateUsages: AttributeMetadata[];
+    semanticTokens: SemanticTokenEntry[];
+}
+
+export interface LocalReference {
+    name: string;
+    range: vscode.Range;
+    target: AttributeMetadata;
+}
+
+export interface ComponentEntry extends RangeLocation {
+    name: string;
+    type?: string;
+    range?: vscode.Range | {
+        start: { line: number; character: number };
+        end: { line: number; character: number };
+    };
+    scopeNames?: string[];
+    [key: string]: unknown;
+}
+
+export interface ComponentAnalysis {
+    propertyNames: string[];
+    dataFieldNames: string[];
+    methodNames: string[];
+    formDataKeys: string[];
+    propertyEntries: ComponentEntry[];
+    dataEntries: ComponentEntry[];
+    methodEntries: ComponentEntry[];
+    formDataEntries: ComponentEntry[];
+    source?: string;
+}
+
+export interface LinkingEntry extends RangeLocation {
+    name: string;
+    kind?: string;
+    context?: string;
+    expression?: string;
+    originalExpression?: string;
+    attributeName?: string;
+    tagName?: string;
+    range?: vscode.Range;
+    location?: RangeLocation;
+    target?: ComponentEntry;
+}
+
+export interface TemplateLinking {
+    boundDataExpressions: LinkingEntry[];
+    eventHandlers: LinkingEntry[];
+    undeclaredData: LinkingEntry[];
+    unresolved: LinkingEntry[];
+}
+
+export interface StyleAnalysis {
+    diagnostics: vscode.Diagnostic[];
+    lessAnalysis?: LessAnalysis;
+}
+
+export interface TemplateDocumentAnalysis {
+    diagnostics: vscode.Diagnostic[];
+    semanticTokens: SemanticTokenEntry[];
+    wxmlAnalysis: WxmlAnalysis;
+    referenceAnalysis: ReferenceAnalysis;
+    resourceAnalysis: ResourceAnalysis;
+    componentAnalysis: ComponentAnalysis;
+    linking: TemplateLinking;
+    styleAnalysis?: StyleAnalysis;
+    scriptFilePath?: string;
+}
+
+export interface ResourceReference {
+    offset: number;
+    length: number;
+    path?: string;
+    filePath?: string;
+    exists?: boolean;
+    value?: string;
+    tagName?: string;
+    attributeName?: string;
+    range?: vscode.Range;
+    [key: string]: unknown;
+}
+
+export interface ResourceAnalysis {
+    diagnostics: vscode.Diagnostic[];
+    references: ResourceReference[];
+    watchFiles?: string[];
+}
+
+export interface ReferenceAnalysis {
+    diagnostics: vscode.Diagnostic[];
+    importedTemplates?: Map<string, AttributeMetadata>;
+    resolvedImports?: Array<AttributeMetadata & {
+        filePath: string;
+        analysis: WxmlAnalysis;
+    }>;
+}
+
+export interface TemplateSymbols {
+    templatePath?: string;
+    scriptPath?: string;
+    scriptMtimeMs?: number;
+    usingComponents?: string[];
+    properties?: ComponentEntry[];
+    data?: ComponentEntry[];
+    methods?: ComponentEntry[];
+    formData?: ComponentEntry[];
+}
+
+export interface ComponentProp {
+    name: string;
+    kebabName?: string;
+    type?: string;
+    source?: string;
+    detail?: string;
+    builtin?: boolean;
+    deprecated?: boolean;
+    documentation?: string;
+    snippet?: string;
+    values?: Array<string | {
+        name: string;
+        documentation?: string;
+        [key: string]: unknown;
+    }>;
+    [key: string]: unknown;
+}
+
+export type ComponentKind = 'native' | 'oak';
+
+export interface ComponentMetadata {
+    tagName: string;
+    originalTagName?: string;
+    componentKind?: ComponentKind;
+    props?: ComponentProp[];
+    sourcePath?: string;
+    componentPath?: string;
+    externalClasses?: string[];
+    [key: string]: unknown;
+}
+
+export interface MetadataDocument {
+    components: ComponentMetadata[];
+    templates: TemplateSymbols[];
+    version?: string | number;
+    templatesByPath?: Map<string, TemplateSymbols>;
+}
+
+export interface LessAnalysis {
+    classNames: Set<string>;
+    classDefinitions?: Map<string, LessClassDefinition[]>;
+    filePath?: string;
+    imports?: string[];
+    missing?: boolean;
+    error?: boolean;
+    errorMessage?: string;
+    [key: string]: unknown;
+}
+
+export interface LessClassDefinition {
+    filePath: string;
+    line: number;
+    character: number;
+    approximate?: boolean;
+}
+
+export interface LessStoreOptions {
+    fileSystem?: FileSystemLike;
+    sourceProvider?: (filePath: string) => string | undefined;
+}
+
+export interface WxmlDocumentOptions {
+    vscode: VscodeApi;
+}
+
+export interface TemplateAnalysisOptions {
+    vscode: VscodeApi;
+    fileSystem?: FileSystemLike;
+    lessClassStore?: {
+        get(filePath: string): LessAnalysis;
+        clear?(): void;
+    };
+    templateSymbols?: TemplateSymbols;
+}
+
+export interface DebugArtifactInput {
+    mapFilePath: string;
+    outputFilePath: string;
+    source: string;
+    templateFileName: string;
+    virtual: {
+        code: string;
+        fileName: string;
+        sourceMap: {
+            mappings: Array<{
+                generatedStart: number;
+                generatedLength: number;
+                sourceStart: number;
+                sourceLength: number;
+                kind?: string;
+            }>;
+        };
+    };
+}
+
+export interface VirtualTemplate {
+    code: string;
+    fileName: string;
+    fallbackContextTypeName?: string;
+    sourceContextTypeName?: string;
+    sourceMap: {
+        mappings: Array<{
+            generatedStart: number;
+            generatedLength: number;
+            sourceStart: number;
+            sourceLength: number;
+            kind?: string;
+        }>;
+        toGeneratedOffset(sourceOffset: number): number | undefined;
+        toSourceOffset?(generatedOffset: number): number | undefined;
+        toSourceRange(
+            generatedStart: number,
+            generatedLength: number,
+            preferredKind?: string
+        ): OffsetRange | undefined;
+    };
+    [key: string]: unknown;
+}
+
+export interface TypeScriptRequestBody {
+    diagnostics?: TypeScriptDiagnostic[];
+    virtualCode?: string;
+    [key: string]: unknown;
+}
+
+export interface TypeScriptDiagnostic {
+    start: number;
+    length: number;
+    code: number;
+    category: number;
+    message: string;
+    reportsDeprecated?: boolean;
+    reportsUnnecessary?: boolean;
+}
+
+export interface TypeScriptCompletionEntry {
+    name: string;
+    kind?: string;
+    sortText?: string;
+    insertText?: string;
+    replacementSpan?: SourceSpan;
+}
+
+export interface TypeScriptResponse {
+    body?: TypeScriptRequestBody | TypeScriptCompletionResponse | TypeScriptHoverResponse | TypeScriptDefinitionResponse | TypeScriptDiagnostic[];
+}
+
+export interface TypeScriptCompletionResponse {
+    entries?: TypeScriptCompletionEntry[];
+}
+
+export interface TypeScriptDisplayPart {
+    text: string;
+}
+
+export interface TypeScriptTag {
+    name: string;
+    text?: string | TypeScriptDisplayPart[];
+}
+
+export interface TypeScriptHoverResponse {
+    textSpan: SourceSpan;
+    displayParts?: TypeScriptDisplayPart[];
+    documentation?: TypeScriptDisplayPart[];
+    tags?: TypeScriptTag[];
+}
+
+export interface TypeScriptDefinition {
+    fileName: string;
+    textSpan: SourceSpan;
+}
+
+export interface TypeScriptDefinitionResponse {
+    definitions?: TypeScriptDefinition[];
+}
+
+export interface XmlOpenTag {
+    startOffset: number;
+    endOffset: number;
+    source: string;
+}
+
+export type XmlElementNode = XmlElement;
+export type XmlNodeLike = XmlNode;
+export type TypeScriptNode = ts.Node;
+
+export interface ScopeState {
+    names: Set<string>;
+    declarations: Map<string, AttributeMetadata | undefined>;
+}
+
+export interface NativeTagMetadata {
+    name: string;
+    attributes?: ComponentProp[];
+    [key: string]: unknown;
+}
+
+export interface RuntimeIssue {
+    code: string;
+    severity?: 'error' | 'warning' | 'info';
+    offset: number;
+    length: number;
+    attrName?: string;
+    tagName?: string;
+    value?: string;
+    name?: string;
+}
+
+export interface RuntimeResourceAnalysis {
+    diagnostics: RuntimeIssue[];
+    references: ResourceReference[];
+    watchFiles?: string[];
+}
+
+export interface NativeAttributeDefinition {
+    name: string;
+    type?: string;
+    documentation?: string;
+    documentationUrl?: string;
+    values?: Array<{
+        name: string;
+        documentation?: string;
+        [key: string]: unknown;
+    }>;
+}
+
+export interface NativeComponentDefinition {
+    name: string;
+    documentation?: string;
+    documentationUrl?: string;
+    attributes: NativeAttributeDefinition[];
+}
+
+export interface NativeComponentsModule {
+    COMMON_ATTRIBUTES: NativeAttributeDefinition[];
+    COMPONENTS: NativeComponentDefinition[];
+    [key: string]: unknown;
+}
+
+export interface TemplateChecksModule {
+    analyzeLoopScopeDeclarations(source: string): RuntimeIssue[];
+    analyzeNativeComponentAttributes(source: string): RuntimeIssue[];
+    analyzeRelativeResourcePaths(
+        filePath: string,
+        source: string,
+        options: { fileSystem: FileSystemLike }
+    ): RuntimeResourceAnalysis;
+}
+
+export interface WxmlTag {
+    name: string;
+    closing?: boolean;
+    selfClosing?: boolean;
+    startOffset: number;
+    nameEndOffset: number;
+    endOffset?: number;
+    tagEndOffset: number;
+    attributes: Array<{
+        name: string;
+        valueStartOffset?: number;
+        valueEndOffset?: number;
+        value?: string;
+        quote?: string;
+    }>;
+    [key: string]: unknown;
+}
+
+export interface FormattingTextToken {
+    type: 'text' | 'comment' | 'cdata' | 'processing' | 'declaration';
+    raw: string;
+    startOffset: number;
+    endOffset: number;
+}
+
+export interface FormattingTagToken {
+    type: 'tag';
+    startOffset: number;
+    endOffset: number;
+    tag: WxmlTag;
+}
+
+export type FormattingToken = FormattingTextToken | FormattingTagToken;
+
+export interface FormattingElement {
+    type: 'element' | 'root';
+    children: FormattingNode[];
+    startOffset: number;
+    endOffset: number;
+    open?: FormattingToken & { tag: WxmlTag };
+    close?: FormattingToken & { tag: WxmlTag };
+}
+
+export type FormattingNode = FormattingToken | FormattingElement;
+
+export interface FormattingContext {
+    eol: string;
+    indentUnit: string;
+    maxLineLength: number;
+    tabSize: number;
+}
+
+export interface WxmlTagIssue {
+    code: string;
+    tag: WxmlTag;
+    expectedTagName?: string;
+    beforeTagName?: string;
+    message?: string;
+}
+
+export interface WxmlTagsModule {
+    scanWxmlTags(source: string): {
+        tags: WxmlTag[];
+        incompleteTags: WxmlTag[];
+    };
+    collectTagIssues(source: string): WxmlTagIssue[];
+}
+
+export interface LessClassesModule {
+    LessClassStore: new (options?: LessStoreOptions) => {
+        get(filePath: string): LessAnalysis;
+        clear(): void;
+    };
+    analyzeLessFile(...args: unknown[]): LessAnalysis;
+    collectLessClassDefinitions(...args: unknown[]): LessClassDefinition[];
+    collectLessClassNames(...args: unknown[]): Set<string>;
+    createAliasLessPlugin(...args: unknown[]): unknown;
+    getNodeModulesSearchPaths(...args: unknown[]): string[];
+    parseLessSync(...args: unknown[]): unknown;
+    renderLessSync(...args: unknown[]): unknown;
+    resolveAliasPath(...args: unknown[]): string | undefined;
+}
+
+export interface OakTypeScriptRuntime {
+    source?: string;
+    OAK_WECHAT_MP_TS_REQUEST: string;
+    createOakVirtualTsx(options: Record<string, unknown>): VirtualTemplate;
+    OakSourceMap: new (...args: unknown[]) => {
+        toGeneratedOffset(sourceOffset: number): number | undefined;
+        toSourceOffset(generatedOffset: number): number | undefined;
+        toSourceRange(
+            generatedStart: number,
+            generatedLength: number,
+            preferredKind?: string
+        ): OffsetRange | undefined;
+    };
+    createOakComponentContext(...args: unknown[]): {
+        code: string;
+        mappings: Array<{
+            generatedStart: number;
+            generatedLength: number;
+            scriptStart: number;
+            scriptLength: number;
+        }>;
+    };
+    createOakTemplateTypeScriptDiagnostics(...args: unknown[]): {
+        diagnostics: TypeScriptDiagnostic[];
+    };
+}
+
+export interface VscodeCompatibilityApi {
+    workspace: {
+        getConfiguration(section: string): {
+            get<T>(name: string, defaultValue: T): T;
+        };
+    };
+    extensions: {
+        getExtension(id: string): {
+            activate(): PromiseLike<unknown>;
+            exports: unknown;
+        } | undefined;
+    };
+    window: {
+        showWarningMessage<T extends string>(message: string, ...items: T[]): PromiseLike<T | undefined>;
+    };
+    commands: {
+        executeCommand<T = unknown>(command: string, ...args: unknown[]): PromiseLike<T>;
+    };
+}
+
+export type LocaleMessages = Record<string, Record<string, string>>;

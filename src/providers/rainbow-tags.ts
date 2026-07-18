@@ -1,7 +1,27 @@
-'use strict';
+import { getDocumentText, positionAt } from '../support/document';
+import { scanWxmlTags } from '../analysis/wxml-tags';
+import type * as vscodeTypes from 'vscode';
+import type {
+    VscodeApi,
+    VscodeTextDocumentLike,
+    WxmlTag,
+} from '../types';
 
-const { scanWxmlTags } = require('../analysis/wxml-tags');
-const { getDocumentText, positionAt } = require('../support/document');
+interface OffsetSegment {
+    startOffset: number;
+    endOffset: number;
+}
+
+interface RainbowStackEntry {
+    depth: number;
+    name: string;
+}
+
+interface RainbowTagEntry extends RainbowStackEntry {
+    closing?: boolean;
+    selfClosing?: boolean;
+    segments: OffsetSegment[];
+}
 
 const RAINBOW_TAG_PALETTE = [
     { dark: '#8FA6C1', light: '#526D8C', highContrast: '#9CB5D4' },
@@ -14,14 +34,14 @@ const RAINBOW_TAG_PALETTE = [
     { dark: '#AAA18F', light: '#6E6658', highContrast: '#BFB5A1' },
 ];
 
-function isRainbowTagDocument(document) {
+function isRainbowTagDocument(document: VscodeTextDocumentLike | undefined): boolean {
     if (!document || document.uri?.scheme !== 'file') {
         return false;
     }
     return /\.(?:xml|wxml)$/iu.test(document.uri.fsPath || '');
 }
 
-function findOpeningTagIndex(stack, name) {
+function findOpeningTagIndex(stack: RainbowStackEntry[], name: string): number {
     for (let index = stack.length - 1; index >= 0; index -= 1) {
         if (stack[index].name === name) {
             return index;
@@ -30,7 +50,7 @@ function findOpeningTagIndex(stack, name) {
     return -1;
 }
 
-function getTagSuffixStartOffset(source, tag) {
+function getTagSuffixStartOffset(source: string, tag: WxmlTag): number {
     if (!tag.selfClosing) {
         return tag.tagEndOffset;
     }
@@ -41,7 +61,11 @@ function getTagSuffixStartOffset(source, tag) {
     return source[offset] === '/' ? offset : tag.tagEndOffset;
 }
 
-function createRainbowTagEntry(source, tag, depth) {
+function createRainbowTagEntry(
+    source: string,
+    tag: WxmlTag,
+    depth: number
+): RainbowTagEntry {
     const segments = [{
         startOffset: tag.startOffset,
         endOffset: tag.nameEndOffset,
@@ -61,10 +85,10 @@ function createRainbowTagEntry(source, tag, depth) {
     };
 }
 
-function collectRainbowTagEntries(source) {
+function collectRainbowTagEntries(source: string): RainbowTagEntry[] {
     const { incompleteTags, tags } = scanWxmlTags(source);
-    const entries = [];
-    const stack = [];
+    const entries: RainbowTagEntry[] = [];
+    const stack: RainbowStackEntry[] = [];
 
     tags.forEach((tag) => {
         if (!tag.closing) {
@@ -102,8 +126,15 @@ function collectRainbowTagEntries(source) {
     return entries;
 }
 
-function createRainbowTagRanges(document, vscode, colorCount) {
-    const rangesByColor = Array.from({ length: colorCount }, () => []);
+function createRainbowTagRanges(
+    document: VscodeTextDocumentLike,
+    vscode: VscodeApi,
+    colorCount: number
+): vscodeTypes.Range[][] {
+    const rangesByColor = Array.from(
+        { length: colorCount },
+        (): vscodeTypes.Range[] => []
+    );
     collectRainbowTagEntries(getDocumentText(document)).forEach((entry) => {
         const ranges = rangesByColor[entry.depth % colorCount];
         entry.segments.forEach((segment) => {
@@ -121,11 +152,16 @@ function createRainbowTagRanges(document, vscode, colorCount) {
 }
 
 class RainbowTagsController {
-    [key: string]: any;
+    readonly vscode: VscodeApi;
+    readonly refreshTimers = new Map<
+        vscodeTypes.TextEditor,
+        ReturnType<typeof setTimeout>
+    >();
+    readonly decorationTypes: vscodeTypes.TextEditorDecorationType[];
+    readonly disposables: vscodeTypes.Disposable[];
 
-    constructor(vscode) {
+    constructor(vscode: VscodeApi) {
         this.vscode = vscode;
-        this.refreshTimers = new Map();
         this.decorationTypes = RAINBOW_TAG_PALETTE.map((color) => (
             vscode.window.createTextEditorDecorationType({
                 color: color.highContrast,
@@ -157,19 +193,19 @@ class RainbowTagsController {
         this.refreshVisibleEditors();
     }
 
-    isEnabled(document) {
+    isEnabled(document: vscodeTypes.TextDocument): boolean {
         return this.vscode.workspace
             .getConfiguration('oak.wechatMpXml', document.uri)
-            .get('rainbowTags.enabled', true) !== false;
+            .get<boolean>('rainbowTags.enabled', true) !== false;
     }
 
-    clear(editor) {
+    clear(editor: vscodeTypes.TextEditor): void {
         this.decorationTypes.forEach((decorationType) => {
             editor.setDecorations(decorationType, []);
         });
     }
 
-    update(editor) {
+    update(editor: vscodeTypes.TextEditor): void {
         if (!isRainbowTagDocument(editor.document) || !this.isEnabled(editor.document)) {
             this.clear(editor);
             return;
@@ -184,7 +220,7 @@ class RainbowTagsController {
         });
     }
 
-    schedule(editor, delay = 50) {
+    schedule(editor: vscodeTypes.TextEditor, delay = 50): void {
         const previous = this.refreshTimers.get(editor);
         if (previous) {
             clearTimeout(previous);
@@ -198,13 +234,13 @@ class RainbowTagsController {
         this.refreshTimers.set(editor, timer);
     }
 
-    refreshVisibleEditors() {
+    refreshVisibleEditors(): void {
         this.vscode.window.visibleTextEditors.forEach((editor) => {
             this.schedule(editor, 0);
         });
     }
 
-    dispose() {
+    dispose(): void {
         this.refreshTimers.forEach((timer) => clearTimeout(timer));
         this.refreshTimers.clear();
         this.disposables.forEach((disposable) => disposable.dispose());
@@ -212,7 +248,7 @@ class RainbowTagsController {
     }
 }
 
-module.exports = {
+export {
     RAINBOW_TAG_PALETTE,
     RainbowTagsController,
     collectRainbowTagEntries,

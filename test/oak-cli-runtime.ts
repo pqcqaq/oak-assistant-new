@@ -1,3 +1,5 @@
-'use strict';
+import { requireOakCliExport } from '../oak-cli-resolver';
 
-module.exports = require('../oak-cli-resolver').requireOakCliExport('wechat-mp/runtime');
+const runtime = requireOakCliExport('wechat-mp/runtime');
+
+export default runtime;

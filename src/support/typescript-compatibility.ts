@@ -1,18 +1,49 @@
-'use strict';
-
-const { t } = require('../i18n');
+import { t } from '../i18n';
+import type { VscodeCompatibilityApi } from '../types';
 
 const TYPESCRIPT_EXTENSION_ID = 'vscode.typescript-language-features';
 
-function getConfigurationBoolean(vscode, section, name) {
+interface TypeScriptCompatibility {
+    enabled: boolean;
+    isTypeScript7: boolean;
+    source?: string;
+    version?: string;
+}
+
+interface TypeScriptVersionInfo {
+    versionString?: string;
+    version?: string;
+}
+
+interface TypeScriptExtensionExports {
+    getAPI?(version: number): {
+        getTypeScriptVersion?(): string | TypeScriptVersionInfo;
+    };
+}
+
+function getTypeScriptExtensionExports(value: unknown): TypeScriptExtensionExports | undefined {
+    if (!value || typeof value !== 'object') {
+        return undefined;
+    }
+    const candidate = value as { getAPI?: unknown };
+    return typeof candidate.getAPI === 'function'
+        ? value as TypeScriptExtensionExports
+        : undefined;
+}
+
+function getConfigurationBoolean(
+    vscode: VscodeCompatibilityApi,
+    section: string,
+    name: string
+): boolean {
     try {
-        return vscode.workspace.getConfiguration(section).get(name, false) === true;
+        return vscode.workspace.getConfiguration(section).get<boolean>(name, false) === true;
     } catch (_error) {
         return false;
     }
 }
 
-function isTypeScriptGoEnabled(vscode) {
+function isTypeScriptGoEnabled(vscode: VscodeCompatibilityApi): boolean {
     return getConfigurationBoolean(
         vscode,
         'js/ts',
@@ -24,19 +55,23 @@ function isTypeScriptGoEnabled(vscode) {
     );
 }
 
-function getTypeScriptVersionString(version) {
+function getTypeScriptVersionString(
+    version: string | TypeScriptVersionInfo | undefined
+): string | undefined {
     if (typeof version === 'string') {
         return version;
     }
     return version?.versionString || version?.version;
 }
 
-function getTypeScriptMajorVersion(version) {
+function getTypeScriptMajorVersion(version: string | undefined): number | undefined {
     const match = /^(\d+)/u.exec(String(version || '').trim());
     return match ? Number(match[1]) : undefined;
 }
 
-async function detectTypeScriptCompatibility(vscode) {
+async function detectTypeScriptCompatibility(
+    vscode: VscodeCompatibilityApi
+): Promise<TypeScriptCompatibility> {
     if (isTypeScriptGoEnabled(vscode)) {
         return {
             enabled: false,
@@ -58,7 +93,8 @@ async function detectTypeScriptCompatibility(vscode) {
 
     try {
         await extension.activate();
-        const api = extension.exports?.getAPI?.(0);
+        const extensionExports = getTypeScriptExtensionExports(extension.exports);
+        const api = extensionExports?.getAPI?.(0);
         const version = getTypeScriptVersionString(
             api?.getTypeScriptVersion?.()
         );
@@ -79,7 +115,10 @@ async function detectTypeScriptCompatibility(vscode) {
     }
 }
 
-function showTypeScriptCompatibilityWarning(vscode, compatibility) {
+function showTypeScriptCompatibilityWarning(
+    vscode: VscodeCompatibilityApi,
+    compatibility: TypeScriptCompatibility
+): PromiseLike<unknown> {
     if (!compatibility.isTypeScript7) {
         return Promise.resolve(undefined);
     }
@@ -107,8 +146,9 @@ function showTypeScriptCompatibilityWarning(vscode, compatibility) {
     });
 }
 
-module.exports = {
+export {
     TYPESCRIPT_EXTENSION_ID,
+    TypeScriptCompatibility,
     detectTypeScriptCompatibility,
     getTypeScriptMajorVersion,
     getTypeScriptVersionString,

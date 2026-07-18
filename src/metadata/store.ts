@@ -1,8 +1,7 @@
-'use strict';
-
-const fs = require('fs');
-const path = require('path');
-const {
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { t } from '../i18n';
+import {
     BUILTIN_TAGS,
     OAK_RUNTIME_PROPS,
     OUTPUT_CHANNEL_NAME,
@@ -10,37 +9,77 @@ const {
     WXML_COMMON_ATTRIBUTES,
     WXML_DIRECTIVE_ATTRIBUTES,
     WXML_EVENT_BINDINGS,
-} = require('../support/constants');
-const {
+} from '../support/constants';
+import {
     normalizePath,
     normalizePathKey,
-} = require('../support/paths');
-const {
+} from '../support/paths';
+import {
     findNearestDefaultMetadataPath,
     getConfiguredMetadataPaths,
     getWorkspaceFolder,
-} = require('../support/workspace');
-const { t } = require('../i18n');
+} from '../support/workspace';
+import type * as vscodeTypes from 'vscode';
+import type {
+    ComponentMetadata,
+    ComponentProp,
+    FileSystemLike,
+    MetadataDocument,
+    NativeTagMetadata,
+    TemplateDocumentAnalysis,
+    TemplateSymbols,
+    VscodeApi,
+    VscodeTextDocumentLike,
+} from '../types';
 
-const BUILTIN_TAGS_BY_NAME = new Map<string, any>(
+interface RawRange {
+    start: { line: number; character: number };
+    end: { line: number; character: number };
+}
+
+interface MetadataStoreOptions {
+    vscode: VscodeApi;
+    context: vscodeTypes.ExtensionContext;
+    analyzeDocument(document: VscodeTextDocumentLike): TemplateDocumentAnalysis;
+    analysisDependencies?: Array<{ clear?(): void }>;
+    onDidReload?: () => void;
+    useOakComponentMetadata?: boolean;
+    fileSystem?: FileSystemLike;
+}
+
+type NormalizedMetadataDocument = MetadataDocument & {
+    templatesByPath: Map<string, TemplateSymbols>;
+};
+
+const BUILTIN_TAGS_BY_NAME = new Map<string, NativeTagMetadata>(
     BUILTIN_TAGS.map((tag) => [tag.name, tag])
 );
 
-const TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG = new Map<string, any[]>();
+const TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG = new Map<string, ComponentProp[]>();
 TEMPLATE_AND_IMPORT_ATTRIBUTES.forEach((attribute) => {
     (attribute.tags || []).forEach((tagName) => {
         if (!TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG.has(tagName)) {
             TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG.set(tagName, []);
         }
-        TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG.get(tagName).push(attribute);
+        TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG.get(tagName)?.push(attribute);
     });
 });
 
-function loadMetadataFile(filePath, fileSystem = fs) {
+function isString(value: string | undefined): value is string {
+    return typeof value === 'string' && value.length > 0;
+}
+
+function loadMetadataFile(
+    filePath: string,
+    fileSystem: FileSystemLike = fs
+): ComponentMetadata[] {
     return loadMetadataDocument(filePath, fileSystem).components;
 }
 
-function loadMetadataDocument(filePath, fileSystem = fs) {
+function loadMetadataDocument(
+    filePath: string,
+    fileSystem: FileSystemLike = fs
+): MetadataDocument {
     if (!filePath || !fileSystem.existsSync(filePath)) {
         return {
             components: [],
@@ -49,15 +88,17 @@ function loadMetadataDocument(filePath, fileSystem = fs) {
     }
 
     try {
-        const json = JSON.parse(fileSystem.readFileSync(filePath, 'utf8'));
+        const json = JSON.parse(
+            fileSystem.readFileSync?.(filePath, 'utf8') || '{}'
+        ) as Partial<MetadataDocument>;
         return {
             components: Array.isArray(json?.components) ? json.components : [],
             templates: Array.isArray(json?.templates) ? json.templates : [],
             version: json?.version,
         };
-    } catch (err) {
+    } catch (error) {
         console.warn(`[oak-wechat-mp-xml] ${t('log.metadataReadFailed', {
-            error: err.message,
+            error: error instanceof Error ? error.message : String(error),
             file: filePath,
         })}`);
         return {
@@ -67,7 +108,10 @@ function loadMetadataDocument(filePath, fileSystem = fs) {
     }
 }
 
-function createMetadataRange(vscode, rawRange) {
+function createMetadataRange(
+    vscode: VscodeApi,
+    rawRange: RawRange | vscodeTypes.Range | undefined
+): vscodeTypes.Range | undefined {
     if (!rawRange?.start || !rawRange?.end) {
         return undefined;
     }
@@ -79,8 +123,11 @@ function createMetadataRange(vscode, rawRange) {
     );
 }
 
-function normalizeTemplateSymbolEntries(vscode, entries) {
-    return (Array.from(entries || []) as any[])
+function normalizeTemplateSymbolEntries(
+    vscode: VscodeApi,
+    entries: TemplateSymbols['data']
+) {
+    return Array.from(entries || [])
         .filter((entry) => entry?.name)
         .map((entry) => ({
             name: entry.name,
@@ -89,9 +136,12 @@ function normalizeTemplateSymbolEntries(vscode, entries) {
         }));
 }
 
-function normalizeTemplateMetadata(vscode, templates) {
-    const byTemplatePath = new Map();
-    (Array.from(templates || []) as any[]).forEach((template) => {
+function normalizeTemplateMetadata(
+    vscode: VscodeApi,
+    templates: TemplateSymbols[] | undefined
+): Map<string, TemplateSymbols> {
+    const byTemplatePath = new Map<string, TemplateSymbols>();
+    Array.from(templates || []).forEach((template) => {
         if (!template?.templatePath) {
             return;
         }
@@ -110,25 +160,25 @@ function normalizeTemplateMetadata(vscode, templates) {
     return byTemplatePath;
 }
 
-function createComponentAliases(component) {
+function createComponentAliases(component: ComponentMetadata): string[] {
     return Array.from(
         new Set([
             component.tagName,
             String(component.tagName || '').toLowerCase(),
-        ].filter(Boolean))
+        ].filter(isString))
     );
 }
 
-function createPropAliases(prop) {
+function createPropAliases(prop: ComponentProp): string[] {
     return Array.from(
         new Set([
             prop.name,
             prop.kebabName,
-        ].filter(Boolean))
+        ].filter(isString))
     );
 }
 
-function createPropCompletionNames(prop) {
+function createPropCompletionNames(prop: ComponentProp): string[] {
     return Array.from(
         new Set([
             prop.name,
@@ -136,7 +186,7 @@ function createPropCompletionNames(prop) {
     );
 }
 
-function createBuiltinAttributeProp(attribute) {
+function createBuiltinAttributeProp(attribute: ComponentProp): ComponentProp {
     return {
         name: attribute.name,
         type: attribute.type || 'attribute',
@@ -148,12 +198,12 @@ function createBuiltinAttributeProp(attribute) {
     };
 }
 
-function getBuiltinTag(tagName) {
+function getBuiltinTag(tagName: string): NativeTagMetadata | undefined {
     return BUILTIN_TAGS_BY_NAME.get(tagName);
 }
 
-function getBuiltinAttributesForTag(tagName) {
-    const attributes = [
+function getBuiltinAttributesForTag(tagName: string): ComponentProp[] {
+    const attributes: ComponentProp[] = [
         ...WXML_COMMON_ATTRIBUTES,
         ...WXML_DIRECTIVE_ATTRIBUTES,
         ...WXML_EVENT_BINDINGS,
@@ -169,9 +219,9 @@ function getBuiltinAttributesForTag(tagName) {
     return attributes.map(createBuiltinAttributeProp);
 }
 
-function getComponentPropsForEditor(component) {
-    const props = [];
-    const seen = new Set();
+function getComponentPropsForEditor(component: ComponentMetadata): ComponentProp[] {
+    const props: ComponentProp[] = [];
+    const seen = new Set<string>();
     const componentKind = component?.componentKind === 'native'
         ? 'native'
         : 'oak';
@@ -203,7 +253,10 @@ function getComponentPropsForEditor(component) {
     return props;
 }
 
-function getComponentPropsWithBuiltins(component, tagName) {
+function getComponentPropsWithBuiltins(
+    component: ComponentMetadata | undefined,
+    tagName: string
+): ComponentProp[] {
     const props = component ? getComponentPropsForEditor(component) : [];
     const seen = new Set(props.map((prop) => prop.name));
 
@@ -217,8 +270,10 @@ function getComponentPropsWithBuiltins(component, tagName) {
     return props;
 }
 
-function normalizeMetadataComponents(components) {
-    const byTagName = new Map();
+function normalizeMetadataComponents(
+    components: ComponentMetadata[]
+): Map<string, ComponentMetadata> {
+    const byTagName = new Map<string, ComponentMetadata>();
 
     components.forEach((component) => {
         if (!component?.tagName) {
@@ -242,17 +297,33 @@ function normalizeMetadataComponents(components) {
 }
 
 class MetadataStore {
-    [key: string]: any;
+    readonly vscode: VscodeApi;
+    readonly context: vscodeTypes.ExtensionContext;
+    readonly fileSystem: FileSystemLike;
+    readonly analyzeDocument: (document: VscodeTextDocumentLike) => TemplateDocumentAnalysis;
+    readonly analysisDependencies: Array<{ clear?(): void }>;
+    onDidReload?: () => void;
+    readonly useOakComponentMetadata: boolean;
+    readonly byWorkspace = new Map<string, Map<string, ComponentMetadata>>();
+    readonly byFile = new Map<string, Map<string, ComponentMetadata>>();
+    readonly fileMetadataPaths = new Map<string, string>();
+    readonly metadataDocuments = new Map<string, NormalizedMetadataDocument>();
+    watchers: vscodeTypes.FileSystemWatcher[] = [];
+    readonly analysisByFile = new Map<string, {
+        version?: number;
+        analysis: TemplateDocumentAnalysis;
+    }>();
+    readonly output: vscodeTypes.OutputChannel;
 
     constructor({
         vscode,
         context,
         analyzeDocument,
         analysisDependencies = [],
-        onDidReload,
+        onDidReload = undefined,
         useOakComponentMetadata = false,
         fileSystem = fs,
-    }) {
+    }: MetadataStoreOptions) {
         this.vscode = vscode;
         this.context = context;
         this.fileSystem = fileSystem;
@@ -260,22 +331,16 @@ class MetadataStore {
         this.analysisDependencies = analysisDependencies;
         this.onDidReload = onDidReload;
         this.useOakComponentMetadata = useOakComponentMetadata;
-        this.byWorkspace = new Map();
-        this.byFile = new Map();
-        this.fileMetadataPaths = new Map();
-        this.metadataDocuments = new Map();
-        this.watchers = [];
-        this.analysisByFile = new Map();
         this.output = vscode.window.createOutputChannel(OUTPUT_CHANNEL_NAME);
         this.context.subscriptions.push(this.output);
     }
 
-    dispose() {
+    dispose(): void {
         this.watchers.forEach((watcher) => watcher.dispose());
         this.watchers = [];
     }
 
-    reload() {
+    reload(): void {
         this.dispose();
         this.byWorkspace.clear();
         this.byFile.clear();
@@ -304,14 +369,14 @@ class MetadataStore {
         this.onDidReload?.();
     }
 
-    invalidateAnalysis() {
+    invalidateAnalysis(): void {
         this.analysisByFile.clear();
         this.analysisDependencies.forEach((dependency) => {
             dependency?.clear?.();
         });
     }
 
-    watchMetadataFiles(folder) {
+    watchMetadataFiles(folder: vscodeTypes.WorkspaceFolder): void {
         getConfiguredMetadataPaths(this.vscode, folder).forEach((filePath) => {
             const watcher = this.vscode.workspace.createFileSystemWatcher(
                 new this.vscode.RelativePattern(
@@ -327,31 +392,36 @@ class MetadataStore {
         });
     }
 
-    getComponent(document, tagName) {
+    getComponent(
+        document: VscodeTextDocumentLike,
+        tagName: string
+    ): ComponentMetadata | undefined {
         return this.getComponentsByTag(document).get(tagName);
     }
 
-    getComponentTagNames(document) {
+    getComponentTagNames(document: VscodeTextDocumentLike): string[] {
         const template = this.getTemplateSymbols(document);
         if (Array.isArray(template?.usingComponents)) {
             return Array.from(new Set(template.usingComponents.filter(Boolean)));
         }
-        return Array.from(new Set<any>(
+        return Array.from(new Set<ComponentMetadata>(
             this.getUnscopedComponentsByTag(document).values()
         )).map((component) => component.originalTagName || component.tagName);
     }
 
-    getComponents(document) {
+    getComponents(document: VscodeTextDocumentLike): ComponentMetadata[] {
         return Array.from(this.getComponentsByTag(document).values());
     }
 
-    getComponentsByTag(document) {
+    getComponentsByTag(
+        document: VscodeTextDocumentLike
+    ): Map<string, ComponentMetadata> {
         const components = this.getUnscopedComponentsByTag(document);
         const template = this.getTemplateSymbols(document);
         if (!Array.isArray(template?.usingComponents)) {
             return components;
         }
-        const scoped = new Map();
+        const scoped = new Map<string, ComponentMetadata>();
         template.usingComponents.forEach((tagName) => {
             const component = components.get(tagName);
             if (component) {
@@ -361,7 +431,9 @@ class MetadataStore {
         return scoped;
     }
 
-    getUnscopedComponentsByTag(document) {
+    getUnscopedComponentsByTag(
+        document: VscodeTextDocumentLike
+    ): Map<string, ComponentMetadata> {
         const folder = getWorkspaceFolder(this.vscode, document);
         const documentMetadata = this.getNearestDocumentMetadata(document, folder);
         if (documentMetadata) {
@@ -375,7 +447,10 @@ class MetadataStore {
         return this.byWorkspace.get(folder.uri.toString()) || new Map();
     }
 
-    getNearestDocumentMetadata(document, folder) {
+    getNearestDocumentMetadata(
+        document: VscodeTextDocumentLike,
+        folder: vscodeTypes.WorkspaceFolder | undefined
+    ): Map<string, ComponentMetadata> | undefined {
         if (!document?.uri?.fsPath) {
             return undefined;
         }
@@ -408,10 +483,11 @@ class MetadataStore {
         return normalizedComponents;
     }
 
-    getMetadataDocument(metadataPath) {
+    getMetadataDocument(metadataPath: string): NormalizedMetadataDocument {
         const key = normalizePath(metadataPath);
-        if (this.metadataDocuments.has(key)) {
-            return this.metadataDocuments.get(key);
+        const cached = this.metadataDocuments.get(key);
+        if (cached) {
+            return cached;
         }
         const raw = loadMetadataDocument(metadataPath, this.fileSystem);
         const metadata = {
@@ -422,7 +498,7 @@ class MetadataStore {
         return metadata;
     }
 
-    getTemplateSymbols(document) {
+    getTemplateSymbols(document: VscodeTextDocumentLike): TemplateSymbols | undefined {
         if (!document?.uri?.fsPath) {
             return undefined;
         }
@@ -444,22 +520,22 @@ class MetadataStore {
             .get(normalizePathKey(document.uri.fsPath));
     }
 
-    getStatus(document) {
+    getStatus(document?: VscodeTextDocumentLike): string {
         const folder = document
             ? getWorkspaceFolder(this.vscode, document)
             : this.vscode.workspace.workspaceFolders?.[0];
         const components = document
             ? this.getComponents(document)
-            : (Array.from(this.byWorkspace.values()) as any[])
-                .flatMap((componentsByTag) => Array.from(componentsByTag.values()) as any[]);
+            : Array.from(this.byWorkspace.values())
+                .flatMap((componentsByTag) => Array.from(componentsByTag.values()));
         const uniqueComponentCount = new Set(
             components.map((component) => component.sourcePath || component.componentPath || component.originalTagName || component.tagName)
         ).size;
         const cacheKey = document?.uri?.fsPath ? normalizePath(document.uri.fsPath) : undefined;
-        const metadataPaths = new Set([
+        const metadataPaths = new Set<string>([
             cacheKey ? this.fileMetadataPaths.get(cacheKey) : undefined,
             ...(folder ? getConfiguredMetadataPaths(this.vscode, folder) : []),
-        ].filter(Boolean));
+        ].filter(isString));
 
         return [
             t('status.components', { count: uniqueComponentCount }),
@@ -471,11 +547,42 @@ class MetadataStore {
         ].join('\n');
     }
 
-    getAnalysis(document) {
+    getAnalysis(document: VscodeTextDocumentLike): TemplateDocumentAnalysis {
         if (!document?.uri?.fsPath) {
             return {
                 diagnostics: [],
                 semanticTokens: [],
+                wxmlAnalysis: {
+                    diagnostics: [],
+                    bindings: [],
+                    localReferences: [],
+                    classReferences: [],
+                    eventHandlers: [],
+                    imports: [],
+                    includes: [],
+                    wxsModules: [],
+                    templateDefinitions: [],
+                    templateUsages: [],
+                    semanticTokens: [],
+                },
+                referenceAnalysis: { diagnostics: [] },
+                resourceAnalysis: { diagnostics: [], references: [] },
+                componentAnalysis: {
+                    propertyNames: [],
+                    dataFieldNames: [],
+                    methodNames: [],
+                    formDataKeys: [],
+                    propertyEntries: [],
+                    dataEntries: [],
+                    methodEntries: [],
+                    formDataEntries: [],
+                },
+                linking: {
+                    boundDataExpressions: [],
+                    eventHandlers: [],
+                    undeclaredData: [],
+                    unresolved: [],
+                },
             };
         }
 
@@ -495,7 +602,7 @@ class MetadataStore {
     }
 }
 
-module.exports = {
+export {
     MetadataStore,
     createBuiltinAttributeProp,
     createComponentAliases,

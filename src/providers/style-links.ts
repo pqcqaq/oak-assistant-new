@@ -1,16 +1,22 @@
-'use strict';
+import { isMpTemplateDocument } from '../support/paths';
+import { getClassDefinitions } from './style-navigation';
+import type * as vscodeTypes from 'vscode';
+import type { MetadataStore } from '../metadata/store';
+import type { VscodeApi, VscodeTextDocumentLike } from '../types';
 
-const { isMpTemplateDocument } = require('../support/paths');
-const { getClassDefinitions } = require('./style-navigation');
-
-function createStyleLinkRanges(metadataStore, document) {
+function createStyleLinkRanges(
+    metadataStore: MetadataStore,
+    document: VscodeTextDocumentLike
+): vscodeTypes.Range[] {
     const analysis = metadataStore.getAnalysis(document);
     return (analysis?.wxmlAnalysis?.classReferences || [])
         .filter((reference) => getClassDefinitions(analysis, reference.name).length > 0)
         .map((reference) => reference.range);
 }
 
-function createStyleLinkDecorationOptions(vscode) {
+function createStyleLinkDecorationOptions(
+    vscode: VscodeApi
+): vscodeTypes.DecorationRenderOptions {
     return {
         textDecoration: 'underline solid',
         rangeBehavior: vscode.DecorationRangeBehavior?.ClosedClosed,
@@ -18,12 +24,18 @@ function createStyleLinkDecorationOptions(vscode) {
 }
 
 class StyleLinksController {
-    [key: string]: any;
+    readonly vscode: VscodeApi;
+    readonly metadataStore: MetadataStore;
+    readonly refreshTimers = new Map<
+        vscodeTypes.TextEditor,
+        ReturnType<typeof setTimeout>
+    >();
+    readonly decorationType: vscodeTypes.TextEditorDecorationType;
+    readonly disposables: vscodeTypes.Disposable[];
 
-    constructor(vscode, metadataStore) {
+    constructor(vscode: VscodeApi, metadataStore: MetadataStore) {
         this.vscode = vscode;
         this.metadataStore = metadataStore;
-        this.refreshTimers = new Map();
         this.decorationType = vscode.window.createTextEditorDecorationType(
             createStyleLinkDecorationOptions(vscode)
         );
@@ -45,11 +57,11 @@ class StyleLinksController {
         this.refreshVisibleEditors();
     }
 
-    clear(editor) {
+    clear(editor: vscodeTypes.TextEditor): void {
         editor.setDecorations(this.decorationType, []);
     }
 
-    update(editor) {
+    update(editor: vscodeTypes.TextEditor): void {
         if (!isMpTemplateDocument(editor.document)) {
             this.clear(editor);
             return;
@@ -64,7 +76,7 @@ class StyleLinksController {
         }
     }
 
-    schedule(editor, delay = 50) {
+    schedule(editor: vscodeTypes.TextEditor, delay = 50): void {
         const previous = this.refreshTimers.get(editor);
         if (previous) {
             clearTimeout(previous);
@@ -78,13 +90,13 @@ class StyleLinksController {
         this.refreshTimers.set(editor, timer);
     }
 
-    refreshVisibleEditors() {
+    refreshVisibleEditors(): void {
         this.vscode.window.visibleTextEditors.forEach((editor) => {
             this.schedule(editor, 0);
         });
     }
 
-    dispose() {
+    dispose(): void {
         this.refreshTimers.forEach((timer) => clearTimeout(timer));
         this.refreshTimers.clear();
         this.disposables.forEach((disposable) => disposable.dispose());
@@ -92,7 +104,7 @@ class StyleLinksController {
     }
 }
 
-module.exports = {
+export {
     StyleLinksController,
     createStyleLinkDecorationOptions,
     createStyleLinkRanges,

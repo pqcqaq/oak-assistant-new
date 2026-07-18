@@ -1,6 +1,4 @@
-'use strict';
-
-const path = require('node:path');
+import * as path from 'node:path';
 
 class Position {
     line: number;
@@ -42,7 +40,7 @@ class Diagnostic {
     }
 }
 
-function createVscodeStub() {
+function createVscodeStub(): any {
     return {
         Position,
         Range,
@@ -195,7 +193,7 @@ function createDocument(text, options: any = {}) {
     };
 }
 
-module.exports = {
+export {
     Diagnostic,
     Position,
     Range,

@@ -1,15 +1,17 @@
-'use strict';
-
-const fs = require('node:fs');
-const path = require('node:path');
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const extensionManifest = require('../../package.json');
-const { createDocument, createVscodeStub } = require('./harness');
-const {
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import test from 'node:test';
+import {
     isMpTemplateDocument,
     resolveSiblingOakComponentPath,
-} = require('../src/support/paths');
+} from '../src/support/paths';
+import { createDocument, createVscodeStub } from './harness';
+
+const extensionManifest = JSON.parse(fs.readFileSync(
+    path.resolve(__dirname, '..', '..', 'package.json'),
+    'utf8'
+));
 
 test('recognizes Oak mini-program template documents', () => {
     const document = createDocument('<view />', {

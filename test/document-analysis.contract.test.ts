@@ -1,18 +1,10 @@
-'use strict';
-
-const path = require('node:path');
-const fs = require('node:fs');
-const os = require('node:os');
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const { createDocument, createVscodeStub } = require('./harness');
-
-let analyzeTemplateDocument;
-try {
-    ({ analyzeTemplateDocument } = require('../src/analysis/document-analysis'));
-} catch (_err) {
-    analyzeTemplateDocument = undefined;
-}
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import test from 'node:test';
+import { analyzeTemplateDocument } from '../src/analysis/document-analysis';
+import { createDocument, createVscodeStub } from './harness';
 
 test('document analyzer module exists', () => {
     assert.equal(typeof analyzeTemplateDocument, 'function');
@@ -177,7 +169,10 @@ test('document analyzer diagnoses classes missing from sibling LESS and imports'
         const start = document.offsetAt(styleDiagnostics[0].range.start);
         const end = document.offsetAt(styleDiagnostics[0].range.end);
         assert.equal(source.slice(start, end), 'missingClass');
-        assert.equal(analysis.styleAnalysis.lessAnalysis.classNames.has('knownClass'), true);
+        assert.equal(
+            (analysis as any).styleAnalysis.lessAnalysis.classNames.has('knownClass'),
+            true
+        );
     } finally {
         fs.rmSync(root, { force: true, recursive: true });
     }

@@ -1,16 +1,14 @@
-'use strict';
-
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const {
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
     initializeI18n,
-} = require('../src/i18n');
-const {
+} from '../src/i18n';
+import {
     detectTypeScriptCompatibility,
     getTypeScriptMajorVersion,
     isTypeScriptGoEnabled,
     showTypeScriptCompatibilityWarning,
-} = require('../src/support/typescript-compatibility');
+} from '../src/support/typescript-compatibility';
 
 function createVscode({
     legacyTsgo = false,

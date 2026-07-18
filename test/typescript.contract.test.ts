@@ -1,12 +1,10 @@
-'use strict';
-
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const test = require('node:test');
-const ts = require('typescript');
-const runtime = require('./oak-cli-runtime');
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import test from 'node:test';
+import * as ts from 'typescript';
+import runtime from './oak-cli-runtime';
 
 function createVirtual(source, options: any = {}) {
     const templateFileName = path.join(
@@ -101,7 +99,12 @@ test('virtual TSX emits valid string expressions for multiple Mustaches in one a
         true,
         ts.ScriptKind.TSX
     );
-    assert.deepEqual(sourceFile.parseDiagnostics, []);
+    assert.deepEqual(
+        (sourceFile as ts.SourceFile & {
+            parseDiagnostics?: readonly ts.Diagnostic[];
+        }).parseDiagnostics || [],
+        []
+    );
     for (const name of ['currencySymbol', 'priceStr']) {
         const sourceOffset = source.indexOf(name);
         const generatedOffset = virtual.sourceMap.toGeneratedOffset(sourceOffset);

@@ -1,15 +1,41 @@
-'use strict';
-
-const vscode = require('vscode');
-const {
+import * as vscode from 'vscode';
+import {
     getDocumentText,
     offsetAt,
     positionAt,
-} = require('../support/document');
+} from '../support/document';
+import type { VscodeTextDocumentLike } from '../types';
+
+interface ParsedTag {
+    closing: boolean;
+    end: number;
+    name: string;
+    selfClosing: boolean;
+}
+
+interface MarkupContext {
+    kind: 'comment' | 'declaration' | 'attributeValue' | 'tag' | 'wxs';
+    tagStart: number;
+}
+
+interface OpenTagContext {
+    tagName: string;
+    tagNameRange: vscode.Range;
+    openTagRange: vscode.Range;
+    openTagText: string;
+    offset: number;
+    tagNameStart: number;
+    tagNameEnd: number;
+}
+
+interface AttributeNameInfo {
+    name: string;
+    range: vscode.Range;
+}
 
 const TAG_NAME_CHAR = /[A-Za-z0-9_:-]/u;
 
-function scanTagEnd(source, tagStart) {
+function scanTagEnd(source: string, tagStart: number): number {
     let quote = '';
     for (let index = tagStart + 1; index < source.length; index += 1) {
         const char = source[index];
@@ -26,7 +52,7 @@ function scanTagEnd(source, tagStart) {
     return -1;
 }
 
-function parseTagAt(source, tagStart) {
+function parseTagAt(source: string, tagStart: number): ParsedTag | undefined {
     let cursor = tagStart + 1;
     const closing = source[cursor] === '/';
     if (closing) {
@@ -51,7 +77,10 @@ function parseTagAt(source, tagStart) {
     };
 }
 
-function findInlineWxsClose(source, offset) {
+function findInlineWxsClose(
+    source: string,
+    offset: number
+): { start: number; end: number } | undefined {
     const pattern = /<\/wxs\s*>/giu;
     pattern.lastIndex = offset;
     const match = pattern.exec(source);
@@ -63,7 +92,7 @@ function findInlineWxsClose(source, offset) {
         : undefined;
 }
 
-function getMarkupContextAt(source, offset) {
+function getMarkupContextAt(source: string, offset: number): MarkupContext | undefined {
     let index = 0;
     while (index < offset) {
         const start = source.indexOf('<', index);
@@ -130,11 +159,14 @@ function getMarkupContextAt(source, offset) {
     return undefined;
 }
 
-function documentPositionAt(document, offset) {
+function documentPositionAt(
+    document: VscodeTextDocumentLike,
+    offset: number
+): vscode.Position {
     return positionAt(document, offset, vscode);
 }
 
-function isInsideQuotedValue(openTagText) {
+function isInsideQuotedValue(openTagText: string): boolean {
     let quote = '';
 
     for (let index = 0; index < openTagText.length; index += 1) {
@@ -151,7 +183,11 @@ function isInsideQuotedValue(openTagText) {
     return Boolean(quote);
 }
 
-function getOpenTagRangeAt(document, position, options: any = {}) {
+function getOpenTagRangeAt(
+    document: VscodeTextDocumentLike,
+    position: vscode.Position,
+    options: { allowClosingTag?: boolean } = {}
+): OpenTagContext | undefined {
     const text = getDocumentText(document);
     const offset = offsetAt(document, position);
     const tagStart = text.lastIndexOf('<', offset);
@@ -216,7 +252,10 @@ function getOpenTagRangeAt(document, position, options: any = {}) {
     };
 }
 
-function getTagNameCompletionContext(document, position) {
+function getTagNameCompletionContext(
+    document: VscodeTextDocumentLike,
+    position: vscode.Position
+): OpenTagContext | undefined {
     const text = getDocumentText(document);
     const offset = offsetAt(document, position);
     const tagStart = text.lastIndexOf('<', offset);
@@ -266,8 +305,8 @@ function getTagNameCompletionContext(document, position) {
     };
 }
 
-function getAttributeNames(openTagText) {
-    const names = new Set();
+function getAttributeNames(openTagText: string): Set<string> {
+    const names = new Set<string>();
     const source = openTagText.replace(/^<\s*[A-Za-z0-9_:-]+/, '');
     let index = 0;
 
@@ -323,7 +362,10 @@ function getAttributeNames(openTagText) {
     return names;
 }
 
-function getCurrentAttributeNameInfo(document, tag) {
+function getCurrentAttributeNameInfo(
+    document: VscodeTextDocumentLike,
+    tag: OpenTagContext
+): AttributeNameInfo {
     const cursorPosition = documentPositionAt(document, tag.offset);
     const emptyRange = new vscode.Range(
         cursorPosition.line,
@@ -361,7 +403,11 @@ function getCurrentAttributeNameInfo(document, tag) {
     };
 }
 
-function getAttributeAtPosition(document, tag, position) {
+function getAttributeAtPosition(
+    document: VscodeTextDocumentLike,
+    tag: OpenTagContext,
+    position: vscode.Position
+): AttributeNameInfo | undefined {
     const cursorOffset = offsetAt(document, position);
     const text = getDocumentText(document);
     let quote = '';
@@ -407,7 +453,9 @@ function getAttributeAtPosition(document, tag, position) {
     return undefined;
 }
 
-module.exports = {
+export {
+    AttributeNameInfo,
+    OpenTagContext,
     getAttributeAtPosition,
     getAttributeNames,
     getCurrentAttributeNameInfo,

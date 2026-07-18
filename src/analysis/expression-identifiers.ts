@@ -1,6 +1,15 @@
-'use strict';
+import * as ts from 'typescript';
+import type { ExpressionIdentifier } from '../types';
 
-const ts = require('typescript');
+interface ExpressionSourceCandidate {
+    source: string;
+    expressionOffset: number;
+}
+
+interface ParsedExpressionSource extends ExpressionSourceCandidate {
+    sourceFile: ts.SourceFile;
+    initializer: ts.Expression;
+}
 
 const EXPRESSION_GLOBALS = new Set([
     'Array',
@@ -17,7 +26,7 @@ const EXPRESSION_GLOBALS = new Set([
     'undefined',
 ]);
 
-function createExpressionSourceCandidates(expression) {
+function createExpressionSourceCandidates(expression: string): ExpressionSourceCandidate[] {
     const source = String(expression || '').trim();
     if (!source) {
         return [];
@@ -35,10 +44,10 @@ function createExpressionSourceCandidates(expression) {
     ];
 }
 
-function getExpressionInitializer(sourceFile) {
-    let initializer;
+function getExpressionInitializer(sourceFile: ts.SourceFile): ts.Expression | undefined {
+    let initializer: ts.Expression | undefined;
 
-    function visit(node) {
+    function visit(node: ts.Node): void {
         if (initializer) {
             return;
         }
@@ -53,11 +62,11 @@ function getExpressionInitializer(sourceFile) {
     return initializer;
 }
 
-function isPropertyAccessName(node) {
+function isPropertyAccessName(node: ts.Identifier): boolean {
     return ts.isPropertyAccessExpression(node.parent) && node.parent.name === node;
 }
 
-function isObjectLiteralPropertyName(node) {
+function isObjectLiteralPropertyName(node: ts.Identifier): boolean {
     return (
         (
             ts.isPropertyAssignment(node.parent) ||
@@ -67,7 +76,7 @@ function isObjectLiteralPropertyName(node) {
     );
 }
 
-function parseExpressionSource(expression) {
+function parseExpressionSource(expression: string): ParsedExpressionSource | undefined {
     return createExpressionSourceCandidates(expression)
         .map((candidate) => {
             const sourceFile = ts.createSourceFile(
@@ -83,16 +92,18 @@ function parseExpressionSource(expression) {
                 initializer: getExpressionInitializer(sourceFile),
             };
         })
-        .find((candidate) => (
-            candidate.sourceFile.parseDiagnostics.length === 0 &&
-            candidate.initializer
+        .find((candidate): candidate is ParsedExpressionSource => (
+            ((candidate.sourceFile as ts.SourceFile & {
+                parseDiagnostics?: readonly ts.Diagnostic[];
+            }).parseDiagnostics || []).length === 0 &&
+            Boolean(candidate.initializer)
         ));
 }
 
-function shouldCollectIdentifier(node, sourceFile) {
+function shouldCollectIdentifier(node: ts.Identifier, sourceFile: ts.SourceFile): boolean {
     const name = node.text;
     return (
-        name &&
+        Boolean(name) &&
         !EXPRESSION_GLOBALS.has(name) &&
         !isPropertyAccessName(node) &&
         !isObjectLiteralPropertyName(node) &&
@@ -100,18 +111,20 @@ function shouldCollectIdentifier(node, sourceFile) {
     );
 }
 
-function collectExpressionIdentifiers(expression) {
+function collectExpressionIdentifiers(expression: string): ExpressionIdentifier[] {
     const parsed = parseExpressionSource(expression);
     if (!parsed) {
         return [];
     }
 
-    const expressionLength = String(expression || '').trim().length;
-    const identifiers = [];
+    const { expressionOffset, initializer, sourceFile } = parsed;
 
-    function visit(node) {
-        if (ts.isIdentifier(node) && shouldCollectIdentifier(node, parsed.sourceFile)) {
-            const relativeStart = node.getStart(parsed.sourceFile) - parsed.expressionOffset;
+    const expressionLength = String(expression || '').trim().length;
+    const identifiers: ExpressionIdentifier[] = [];
+
+    function visit(node: ts.Node): void {
+        if (ts.isIdentifier(node) && shouldCollectIdentifier(node, sourceFile)) {
+            const relativeStart = node.getStart(sourceFile) - expressionOffset;
             if (relativeStart >= 0 && relativeStart < expressionLength) {
                 identifiers.push({
                     name: node.text,
@@ -123,17 +136,17 @@ function collectExpressionIdentifiers(expression) {
         ts.forEachChild(node, visit);
     }
 
-    visit(parsed.initializer);
+    visit(initializer);
     return identifiers;
 }
 
-function collectExpressionNames(expression) {
+function collectExpressionNames(expression: string): string[] {
     return Array.from(new Set(
         collectExpressionIdentifiers(expression).map((identifier) => identifier.name)
     ));
 }
 
-module.exports = {
+export {
     collectExpressionIdentifiers,
     collectExpressionNames,
     createExpressionSourceCandidates,

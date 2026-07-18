@@ -1,13 +1,10 @@
-'use strict';
-
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const path = require('node:path');
-
-const {
+import assert from 'node:assert/strict';
+import * as path from 'node:path';
+import test from 'node:test';
+import {
     formatXmlDocument,
     isXmlFormattingDocument,
-} = require('../src/providers/formatting');
+} from '../src/providers/formatting';
 
 test('formats nested WXML and wraps long attribute lists', () => {
     const source = '<view class="base"><view wx:for="{{item.rooms}}" wx:for-item="room" wx:for-index="roomIndex" wx:key="id" class="card"><image wx:if="{{room.imageUrl}}" src="{{room.imageUrl}}" /></view></view>';

@@ -1,15 +1,26 @@
-'use strict';
+import { t } from '../i18n';
+import { normalizePath } from '../support/paths';
+import type * as vscodeTypes from 'vscode';
+import type {
+    ClassReference,
+    LessClassDefinition,
+    TemplateDocumentAnalysis,
+    VscodeApi,
+} from '../types';
 
-const { normalizePath } = require('../support/paths');
-const { t } = require('../i18n');
-
-function findClassReferenceAtPosition(analysis, position) {
+function findClassReferenceAtPosition(
+    analysis: TemplateDocumentAnalysis,
+    position: vscodeTypes.Position
+): ClassReference | undefined {
     return (analysis?.wxmlAnalysis?.classReferences || []).find((reference) => (
         reference.range?.contains(position)
     ));
 }
 
-function getClassDefinitions(analysis, className) {
+function getClassDefinitions(
+    analysis: TemplateDocumentAnalysis,
+    className: string
+): LessClassDefinition[] {
     const lessAnalysis = analysis?.styleAnalysis?.lessAnalysis;
     if (!lessAnalysis?.classNames?.has(className)) {
         return [];
@@ -28,7 +39,11 @@ function getClassDefinitions(analysis, className) {
         : [];
 }
 
-function provideStyleDefinition(vscode, analysis, position) {
+function provideStyleDefinition(
+    vscode: VscodeApi,
+    analysis: TemplateDocumentAnalysis,
+    position: vscodeTypes.Position
+): vscodeTypes.Location | vscodeTypes.Location[] | undefined {
     const reference = findClassReferenceAtPosition(analysis, position);
     if (!reference) {
         return undefined;
@@ -45,7 +60,11 @@ function provideStyleDefinition(vscode, analysis, position) {
     return locations.length === 1 ? locations[0] : locations;
 }
 
-function formatStyleHover(vscode, analysis, reference) {
+function formatStyleHover(
+    vscode: VscodeApi,
+    analysis: TemplateDocumentAnalysis,
+    reference: ClassReference
+): vscodeTypes.MarkdownString {
     const markdown = new vscode.MarkdownString();
     markdown.appendMarkdown(`**\`.${reference.name}\`**\n\n`);
     const lessAnalysis = analysis?.styleAnalysis?.lessAnalysis;
@@ -74,7 +93,11 @@ function formatStyleHover(vscode, analysis, reference) {
     return markdown;
 }
 
-function provideStyleHover(vscode, analysis, position) {
+function provideStyleHover(
+    vscode: VscodeApi,
+    analysis: TemplateDocumentAnalysis,
+    position: vscodeTypes.Position
+): vscodeTypes.Hover | undefined {
     const reference = findClassReferenceAtPosition(analysis, position);
     if (!reference) {
         return undefined;
@@ -85,7 +108,7 @@ function provideStyleHover(vscode, analysis, position) {
     );
 }
 
-module.exports = {
+export {
     findClassReferenceAtPosition,
     formatStyleHover,
     getClassDefinitions,

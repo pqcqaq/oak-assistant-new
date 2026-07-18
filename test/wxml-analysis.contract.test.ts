@@ -1,15 +1,7 @@
-'use strict';
-
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const { createDocument, createVscodeStub } = require('./harness');
-
-let analyzeWxmlDocument;
-try {
-    ({ analyzeWxmlDocument } = require('../src/analysis/wxml-document'));
-} catch (_err) {
-    analyzeWxmlDocument = undefined;
-}
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { analyzeWxmlDocument } from '../src/analysis/wxml-document';
+import { createDocument, createVscodeStub } from './harness';
 
 test('wxml analyzer module exists', () => {
     assert.equal(typeof analyzeWxmlDocument, 'function');

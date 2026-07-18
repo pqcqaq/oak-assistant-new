@@ -1,31 +1,62 @@
-'use strict';
-
-const path = require('path');
-const { t } = require('../i18n');
-const {
+import * as path from 'node:path';
+import { t } from '../i18n';
+import {
     findOakCliRoot,
     requireOakCliExport,
-} = require('../../oak-cli-resolver');
+} from '../../oak-cli-resolver';
+import type { FindOakCliRootOptions } from '../../oak-cli-resolver';
+import type {
+    LessClassesModule,
+    NativeComponentsModule,
+    TemplateChecksModule,
+    WxmlTagsModule,
+} from '../types';
 
-function findSharedWechatMpRoot(options = {}) {
+function hasErrorCode(error: unknown, codes: readonly string[]): boolean {
+    return error instanceof Error &&
+        'code' in error &&
+        typeof error.code === 'string' &&
+        codes.includes(error.code);
+}
+
+function findSharedWechatMpRoot(options: FindOakCliRootOptions = {}): string | undefined {
     const root = findOakCliRoot(options);
     return root
         ? path.join(root, 'tooling', 'shared', 'wechat-mp')
         : undefined;
 }
 
-function requireWechatMpShared(moduleName, options = {}) {
+function requireWechatMpShared(
+    moduleName: 'less-classes',
+    options?: FindOakCliRootOptions
+): LessClassesModule;
+function requireWechatMpShared(
+    moduleName: 'native-components',
+    options?: FindOakCliRootOptions
+): NativeComponentsModule;
+function requireWechatMpShared(
+    moduleName: 'template-checks',
+    options?: FindOakCliRootOptions
+): TemplateChecksModule;
+function requireWechatMpShared(
+    moduleName: 'wxml-tags',
+    options?: FindOakCliRootOptions
+): WxmlTagsModule;
+function requireWechatMpShared(
+    moduleName: string,
+    options: FindOakCliRootOptions = {}
+): unknown {
     try {
         return requireOakCliExport(`wechat-mp/shared/${moduleName}`, options);
     } catch (error) {
-        if (error?.code === 'MODULE_NOT_FOUND' || error?.code === 'ERR_PACKAGE_PATH_NOT_EXPORTED') {
+        if (hasErrorCode(error, ['MODULE_NOT_FOUND', 'ERR_PACKAGE_PATH_NOT_EXPORTED'])) {
             throw new Error(t('error.sharedModulesMissing'), { cause: error });
         }
         throw error;
     }
 }
 
-module.exports = {
+export {
     findSharedWechatMpRoot,
     requireWechatMpShared,
 };

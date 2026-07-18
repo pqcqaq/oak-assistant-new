@@ -1,26 +1,13 @@
-'use strict';
-
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const { createDocument, createVscodeStub } = require('./harness');
-
-let analyzeWxmlDocument;
-let analyzeOakComponentSource;
-let buildOakTemplateLinking;
-let collectExpressionIdentifiers;
-let collectExpressionNames;
-
-try {
-    ({ analyzeWxmlDocument } = require('../src/analysis/wxml-document'));
-    ({ analyzeOakComponentSource } = require('../src/oak/component-source'));
-    ({ buildOakTemplateLinking, collectExpressionIdentifiers, collectExpressionNames } = require('../src/analysis/oak-linking'));
-} catch (_err) {
-    analyzeWxmlDocument = undefined;
-    analyzeOakComponentSource = undefined;
-    buildOakTemplateLinking = undefined;
-    collectExpressionIdentifiers = undefined;
-    collectExpressionNames = undefined;
-}
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+    buildOakTemplateLinking,
+    collectExpressionIdentifiers,
+    collectExpressionNames,
+} from '../src/analysis/oak-linking';
+import { analyzeWxmlDocument } from '../src/analysis/wxml-document';
+import { analyzeOakComponentSource } from '../src/oak/component-source';
+import { createDocument, createVscodeStub } from './harness';
 
 test('oak template linking module exists', () => {
     assert.equal(typeof buildOakTemplateLinking, 'function');

@@ -1,30 +1,79 @@
-'use strict';
-
-const fs = require('fs');
-const vscode = require('vscode');
-const { requireOakCliExport } = require('../../oak-cli-resolver');
-const {
+import * as fs from 'node:fs';
+import * as vscode from 'vscode';
+import { requireOakCliExport } from '../../oak-cli-resolver';
+import {
     isMpTemplateDocument,
     resolveSiblingOakComponentPath,
-} = require('../support/paths');
-const {
+} from '../support/paths';
+import {
     TYPESCRIPT_EXTENSION_ID,
-} = require('../support/typescript-compatibility');
-const { writeDebugArtifacts } = require('../support/debug-artifacts');
-const { getOpenTagRangeAt } = require('./template-context');
+} from '../support/typescript-compatibility';
+import { writeDebugArtifacts } from '../support/debug-artifacts';
+import type { DebugArtifactPaths } from '../support/debug-artifacts';
+import { getOpenTagRangeAt } from './template-context';
+import type { MetadataStore } from '../metadata/store';
+import type {
+    ComponentMetadata,
+    OffsetRange,
+    TypeScriptCompletionEntry,
+    TypeScriptDefinition,
+    TypeScriptDiagnostic,
+    TypeScriptDisplayPart,
+    TypeScriptHoverResponse,
+    TypeScriptResponse,
+    OakTypeScriptRuntime,
+    VirtualTemplate,
+} from '../types';
 
-function loadOakTypeScriptRuntime() {
-    return requireOakCliExport('wechat-mp/runtime');
+type RequestKind = 'completion' | 'hover' | 'definition' | 'diagnostics';
+
+interface TemplateResponseBody {
+    entries?: TypeScriptCompletionEntry[];
+    definitions?: TypeScriptDefinition[];
+    textSpan?: { start: number; length: number };
+    displayParts?: TypeScriptDisplayPart[];
+    documentation?: TypeScriptDisplayPart[];
+    tags?: Array<{ name: string; text?: string | TypeScriptDisplayPart[] }>;
+    diagnostics?: TypeScriptDiagnostic[];
+    virtualCode?: string;
 }
 
-function normalizeFileName(fileName) {
+interface TemplateRequestResult {
+    body?: TemplateResponseBody | TypeScriptDiagnostic[];
+    virtual: VirtualTemplate;
+}
+
+interface CachedVirtual {
+    debugWritten: boolean;
+    scriptFileName: string;
+    version?: number;
+    virtual: VirtualTemplate;
+}
+
+interface TypeScriptServiceOptions {
+    metadataStore: MetadataStore;
+    diagnosticsCollection: vscode.DiagnosticCollection;
+    enabled?: boolean;
+    onDebugArtifacts?: (artifacts: DebugArtifactPaths, document: vscode.TextDocument) => void;
+    onDebugError?: (error: unknown, document: vscode.TextDocument) => void;
+    onError?: (error: unknown, document: vscode.TextDocument) => void;
+}
+
+function loadOakTypeScriptRuntime(): OakTypeScriptRuntime {
+    return requireOakCliExport<OakTypeScriptRuntime>('wechat-mp/runtime');
+}
+
+function normalizeFileName(fileName: string | undefined): string {
     const normalized = String(fileName || '').replace(/\\/gu, '/');
     return /^[A-Za-z]:\//u.test(normalized)
         ? normalized.toLowerCase()
         : normalized;
 }
 
-function getScriptFileName(metadataStore, document) {
+function getScriptFileName(
+    metadataStore: MetadataStore,
+    document: vscode.TextDocument
+): string | undefined {
     const metadata = metadataStore.getTemplateSymbols(document);
     if (metadata?.scriptPath && fs.existsSync(metadata.scriptPath)) {
         return metadata.scriptPath;
@@ -33,8 +82,11 @@ function getScriptFileName(metadataStore, document) {
         .find((candidate) => fs.existsSync(candidate));
 }
 
-function getComponentDescriptors(metadataStore, document) {
-    const byTag = new Map();
+function getComponentDescriptors(
+    metadataStore: MetadataStore,
+    document: vscode.TextDocument
+): ComponentMetadata[] {
+    const byTag = new Map<string, ComponentMetadata>();
     metadataStore.getComponents(document).forEach((component) => {
         const tagName = component.originalTagName || component.tagName;
         if (!tagName || byTag.has(tagName)) {
@@ -55,14 +107,17 @@ function getComponentDescriptors(metadataStore, document) {
     return Array.from(byTag.values());
 }
 
-function getMappedKind(virtual, sourceOffset) {
+function getMappedKind(
+    virtual: VirtualTemplate,
+    sourceOffset: number
+): string | undefined {
     return virtual.sourceMap.mappings.find((mapping) => {
         const sourceEnd = mapping.sourceStart + mapping.sourceLength;
         return sourceOffset >= mapping.sourceStart && sourceOffset <= sourceEnd;
     })?.kind;
 }
 
-function completionKind(kind) {
+function completionKind(kind: string | undefined): vscode.CompletionItemKind {
     const kinds = vscode.CompletionItemKind;
     switch (kind) {
         case 'class': return kinds.Class;
@@ -85,19 +140,29 @@ function completionKind(kind) {
     }
 }
 
-function displayPartsToString(parts: any) {
-    return (Array.from(parts || []) as any[])
+function displayPartsToString(
+    parts: TypeScriptDisplayPart[] | string | undefined
+): string {
+    if (typeof parts === 'string') {
+        return parts;
+    }
+    return (Array.from(parts || []))
         .map((part) => part.text || '')
         .join('');
 }
 
-function responseBody(response) {
+function responseBody(
+    response: TypeScriptResponse | undefined
+): TemplateResponseBody | TypeScriptDiagnostic[] | undefined {
     return response && Object.prototype.hasOwnProperty.call(response, 'body')
         ? response.body
         : undefined;
 }
 
-function refineAssignmentRange(document, range) {
+function refineAssignmentRange(
+    document: vscode.TextDocument,
+    range: OffsetRange
+): OffsetRange {
     const source = document.getText();
     const tail = source.slice(range.start, Math.min(source.length, range.start + 512));
     const attribute = /^[A-Za-z0-9_:@.-]+\s*=\s*(["'])([\s\S]*?)\1/u.exec(tail);
@@ -122,7 +187,7 @@ function refineAssignmentRange(document, range) {
     };
 }
 
-function isInsideMustache(source, offset) {
+function isInsideMustache(source: string, offset: number): boolean {
     const open = source.lastIndexOf('{{', offset);
     if (open < 0) {
         return false;
@@ -131,7 +196,17 @@ function isInsideMustache(source, offset) {
 }
 
 class OakTypeScriptTemplateService {
-    [key: string]: any;
+    readonly metadataStore: MetadataStore;
+    readonly diagnosticsCollection: vscode.DiagnosticCollection;
+    readonly enabled: boolean;
+    readonly onDebugArtifacts?: TypeScriptServiceOptions['onDebugArtifacts'];
+    readonly onDebugError?: TypeScriptServiceOptions['onDebugError'];
+    readonly onError?: TypeScriptServiceOptions['onError'];
+    readonly runtime: OakTypeScriptRuntime;
+    readonly virtualByDocument = new Map<string, CachedVirtual>();
+    readonly diagnosticTimers = new Map<string, ReturnType<typeof setTimeout>>();
+    activationPromise?: Promise<boolean>;
+    disposed = false;
 
     constructor({
         metadataStore,
@@ -140,21 +215,17 @@ class OakTypeScriptTemplateService {
         onDebugArtifacts,
         onDebugError,
         onError,
-    }) {
+    }: TypeScriptServiceOptions) {
         this.metadataStore = metadataStore;
         this.diagnosticsCollection = diagnosticsCollection;
-        this.enabled = enabled;
+        this.enabled = Boolean(enabled);
         this.onDebugArtifacts = onDebugArtifacts;
         this.onDebugError = onDebugError;
         this.onError = onError;
         this.runtime = loadOakTypeScriptRuntime();
-        this.virtualByDocument = new Map();
-        this.diagnosticTimers = new Map();
-        this.activationPromise = undefined;
-        this.disposed = false;
     }
 
-    dispose() {
+    dispose(): void {
         this.disposed = true;
         this.diagnosticTimers.forEach((timer) => clearTimeout(timer));
         this.diagnosticTimers.clear();
@@ -162,15 +233,15 @@ class OakTypeScriptTemplateService {
         this.diagnosticsCollection.dispose();
     }
 
-    clear() {
+    clear(): void {
         this.virtualByDocument.clear();
     }
 
-    isEnabled() {
+    isEnabled(): boolean {
         return this.enabled;
     }
 
-    async ensureTypeScript() {
+    async ensureTypeScript(): Promise<boolean> {
         if (!this.enabled) {
             return false;
         }
@@ -187,7 +258,7 @@ class OakTypeScriptTemplateService {
         return this.activationPromise;
     }
 
-    getVirtual(document) {
+    getVirtual(document: vscode.TextDocument): VirtualTemplate | undefined {
         const key = normalizeFileName(document.uri.fsPath);
         const cached = this.virtualByDocument.get(key);
         if (cached?.version === document.version) {
@@ -205,7 +276,7 @@ class OakTypeScriptTemplateService {
             templateFileName: document.uri.fsPath,
             templateSymbols: this.metadataStore.getTemplateSymbols(document),
         });
-        const value = {
+        const value: CachedVirtual = {
             debugWritten: false,
             scriptFileName,
             version: document.version,
@@ -215,14 +286,18 @@ class OakTypeScriptTemplateService {
         return virtual;
     }
 
-    isDebugEnabled(document) {
+    isDebugEnabled(document: vscode.TextDocument): boolean {
         return vscode.workspace.getConfiguration(
             'oak.wechatMpXml',
             document.uri
-        ).get('debug.enabled', false) === true;
+        ).get<boolean>('debug.enabled', false) === true;
     }
 
-    writeDebugArtifacts(document, virtual, virtualCode) {
+    writeDebugArtifacts(
+        document: vscode.TextDocument,
+        virtual: VirtualTemplate,
+        virtualCode: string | undefined
+    ): void {
         const key = normalizeFileName(document.uri.fsPath);
         const cached = this.virtualByDocument.get(key);
         if (
@@ -241,6 +316,7 @@ class OakTypeScriptTemplateService {
                 .getWorkspaceFolder(document.uri)
                 ?.uri.fsPath;
             const artifacts = writeDebugArtifacts({
+                projectRootPath: workspaceRootPath,
                 source: document.getText(),
                 templateFileName: document.uri.fsPath,
                 virtual: {
@@ -256,7 +332,11 @@ class OakTypeScriptTemplateService {
         }
     }
 
-    async request(document, kind, position?: any): Promise<any> {
+    async request(
+        document: vscode.TextDocument,
+        kind: RequestKind,
+        position?: vscode.Position
+    ): Promise<TemplateRequestResult | undefined> {
         if (!this.enabled || !isMpTemplateDocument(document)) {
             return undefined;
         }
@@ -281,7 +361,7 @@ class OakTypeScriptTemplateService {
         const isOakComponentTag = mappedKind === 'tag' &&
             tagComponent?.componentKind !== 'native' &&
             Boolean(tagComponent?.sourcePath || tagComponent?.componentPath);
-        const mappedTemplatePosition = [
+        const mappedTemplatePosition = mappedKind !== undefined && [
             'attribute',
             'attributeAnchor',
             'expression',
@@ -325,7 +405,7 @@ class OakTypeScriptTemplateService {
                 return undefined;
             }
             const folder = vscode.workspace.getWorkspaceFolder(document.uri);
-            const response = await vscode.commands.executeCommand(
+            const response = await vscode.commands.executeCommand<TypeScriptResponse>(
                 'typescript.tsserverRequest',
                 this.runtime.OAK_WECHAT_MP_TS_REQUEST,
                 {
@@ -369,12 +449,19 @@ class OakTypeScriptTemplateService {
         }
     }
 
-    async provideCompletionItems(document, position) {
+    async provideCompletionItems(
+        document: vscode.TextDocument,
+        position: vscode.Position
+    ): Promise<vscode.CompletionList | undefined> {
         const result = await this.request(document, 'completion', position);
-        if (!result?.body?.entries?.length) {
+        if (!result || Array.isArray(result.body)) {
             return undefined;
         }
-        const items = result.body.entries.map((entry) => {
+        const body = result.body;
+        if (!body?.entries?.length) {
+            return undefined;
+        }
+        const items = body.entries.map((entry: TypeScriptCompletionEntry) => {
             const item = new vscode.CompletionItem(
                 entry.name,
                 completionKind(entry.kind)
@@ -400,28 +487,35 @@ class OakTypeScriptTemplateService {
         return new vscode.CompletionList(items, false);
     }
 
-    async provideHover(document, position) {
+    async provideHover(
+        document: vscode.TextDocument,
+        position: vscode.Position
+    ): Promise<vscode.Hover | undefined> {
         const result = await this.request(document, 'hover', position);
-        if (!result?.body) {
+        if (!result || Array.isArray(result.body)) {
+            return undefined;
+        }
+        const body = result.body;
+        if (!body?.textSpan) {
             return undefined;
         }
         const sourceRange = result.virtual.sourceMap.toSourceRange(
-            result.body.textSpan.start,
-            result.body.textSpan.length
+            body.textSpan.start,
+            body.textSpan.length
         );
         if (!sourceRange) {
             return undefined;
         }
         const markdown = new vscode.MarkdownString();
-        const display = displayPartsToString(result.body.displayParts);
+        const display = displayPartsToString(body.displayParts);
         if (display) {
             markdown.appendCodeblock(display, 'typescript');
         }
-        const documentation = displayPartsToString(result.body.documentation);
+        const documentation = displayPartsToString(body.documentation);
         if (documentation) {
             markdown.appendMarkdown(`\n${documentation}`);
         }
-        (Array.from(result.body.tags || []) as any[]).forEach((tag) => {
+        (body.tags || []).forEach((tag) => {
             const text = typeof tag.text === 'string'
                 ? tag.text
                 : displayPartsToString(tag.text);
@@ -436,13 +530,20 @@ class OakTypeScriptTemplateService {
         );
     }
 
-    async provideDefinition(document, position) {
+    async provideDefinition(
+        document: vscode.TextDocument,
+        position: vscode.Position
+    ): Promise<vscode.Location[] | undefined> {
         const result = await this.request(document, 'definition', position);
-        if (!result?.body?.definitions?.length) {
+        if (!result || Array.isArray(result.body)) {
             return undefined;
         }
-        const locations = [];
-        for (const definition of result.body.definitions) {
+        const body = result.body;
+        if (!body?.definitions?.length) {
+            return undefined;
+        }
+        const locations: vscode.Location[] = [];
+        for (const definition of body.definitions) {
             if (
                 normalizeFileName(definition.fileName) ===
                 normalizeFileName(result.virtual.fileName)
@@ -481,7 +582,10 @@ class OakTypeScriptTemplateService {
         return locations.length ? locations : undefined;
     }
 
-    scheduleDiagnostics(document, delay = 220) {
+    scheduleDiagnostics(
+        document: vscode.TextDocument,
+        delay = 220
+    ): void {
         if (
             !this.enabled ||
             !document?.uri ||
@@ -502,7 +606,7 @@ class OakTypeScriptTemplateService {
         this.diagnosticTimers.set(key, timer);
     }
 
-    deleteDiagnostics(document) {
+    deleteDiagnostics(document: vscode.TextDocument): void {
         const key = normalizeFileName(document.uri.fsPath);
         const timer = this.diagnosticTimers.get(key);
         if (timer) {
@@ -513,13 +617,14 @@ class OakTypeScriptTemplateService {
         this.diagnosticsCollection.delete(document.uri);
     }
 
-    async updateDiagnostics(document) {
+    async updateDiagnostics(document: vscode.TextDocument): Promise<void> {
         const version = document.version;
         const result = await this.request(document, 'diagnostics');
         if (!result || document.version !== version || this.disposed) {
             return;
         }
-        const diagnostics = (Array.from(result.body || []) as any[])
+        const body = Array.isArray(result.body) ? result.body : [];
+        const diagnostics = body
             .flatMap((diagnostic) => {
             let sourceRange = result.virtual.sourceMap.toSourceRange(
                 diagnostic.start,
@@ -563,7 +668,7 @@ class OakTypeScriptTemplateService {
     }
 }
 
-module.exports = {
+export {
     OakTypeScriptTemplateService,
     displayPartsToString,
     getComponentDescriptors,

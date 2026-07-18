@@ -1,8 +1,12 @@
-'use strict';
+import type * as vscode from 'vscode';
+import type { PositionLike, VscodeTextDocumentLike, VscodeApi } from '../types';
 
-function offsetAt(document, position) {
+function offsetAt(document: VscodeTextDocumentLike, position: PositionLike): number {
     if (typeof document.offsetAt === 'function') {
         return document.offsetAt(position);
+    }
+    if (!document.lineAt) {
+        return position.character;
     }
 
     let offset = 0;
@@ -12,9 +16,17 @@ function offsetAt(document, position) {
     return offset + position.character;
 }
 
-function positionAt(document, offset, vscode) {
+function positionAt(
+    document: VscodeTextDocumentLike,
+    offset: number,
+    vscode: VscodeApi
+): vscode.Position {
     if (typeof document.positionAt === 'function') {
-        return document.positionAt(offset);
+    const position = document.positionAt(offset);
+    return new vscode.Position(position.line, position.character);
+    }
+    if (!document.lineAt) {
+        return new vscode.Position(0, offset);
     }
 
     let remaining = offset;
@@ -27,19 +39,21 @@ function positionAt(document, offset, vscode) {
     }
 }
 
-function getDocumentText(document) {
-    if (typeof document.getText === 'function') {
+function getDocumentText(document: VscodeTextDocumentLike): string {
+    if (document.getText) {
         return document.getText();
     }
-
-    const lines = [];
+    if (!document.lineAt || document.lineCount === undefined) {
+        return '';
+    }
+    const lines: string[] = [];
     for (let lineIndex = 0; lineIndex < document.lineCount; lineIndex += 1) {
         lines.push(document.lineAt(lineIndex).text);
     }
     return lines.join('\n');
 }
 
-module.exports = {
+export {
     getDocumentText,
     offsetAt,
     positionAt,

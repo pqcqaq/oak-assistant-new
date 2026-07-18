@@ -1,12 +1,10 @@
-'use strict';
-
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const { createDocument, createVscodeStub } = require('./harness');
-const {
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
     analyzeWxmlTagPairs,
     collectTagIssues,
-} = require('../src/analysis/wxml-tags');
+} from '../src/analysis/wxml-tags';
+import { createDocument, createVscodeStub } from './harness';
 
 test('tag analyzer accepts nested self-closing tags and ignored tag-like text', () => {
     const source = [

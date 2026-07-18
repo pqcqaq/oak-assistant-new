@@ -1,11 +1,9 @@
-'use strict';
-
-const assert = require('node:assert/strict');
-const test = require('node:test');
-const { analyzeTemplateDocument } = require('../src/analysis/document-analysis');
-const { normalizeTemplateMetadata } = require('../src/metadata/store');
-const { normalizePathKey } = require('../src/support/paths');
-const { createDocument, createVscodeStub } = require('./harness');
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { analyzeTemplateDocument } from '../src/analysis/document-analysis';
+import { normalizeTemplateMetadata } from '../src/metadata/store';
+import { normalizePathKey } from '../src/support/paths';
+import { createDocument, createVscodeStub } from './harness';
 
 function createRawTemplateMetadata(overrides = {}) {
     return {
@@ -80,7 +78,10 @@ test('document analysis links cached template symbols without reading index.ts',
     });
 
     assert.equal(scriptRead, false);
-    assert.equal(analysis.componentAnalysis.source, 'metadata');
+    assert.equal(
+        (analysis.componentAnalysis as { source?: string }).source,
+        'metadata'
+    );
     assert.ok(analysis.linking.boundDataExpressions.some((entry) => (
         entry.expression === 'visible' && entry.kind === 'data'
     )));
@@ -127,7 +128,10 @@ test('document analysis falls back to source when template metadata is stale', (
 
     assert.equal(scriptRead, true);
     assert.ok(analysis.componentAnalysis.dataFieldNames.includes('freshValue'));
-    assert.equal(analysis.componentAnalysis.source, undefined);
+    assert.equal(
+        (analysis.componentAnalysis as { source?: string }).source,
+        undefined
+    );
 });
 
 test('template metadata keys ignore Windows drive path casing', () => {

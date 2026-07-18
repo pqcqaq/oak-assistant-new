@@ -1,15 +1,23 @@
-'use strict';
-
-const { getDocumentText, positionAt } = require('../support/document');
-const { requireWechatMpShared } = require('../support/shared');
-const { t } = require('../i18n');
+import { t } from '../i18n';
+import { getDocumentText, positionAt } from '../support/document';
+import { requireWechatMpShared } from '../support/shared';
+import type * as vscodeTypes from 'vscode';
+import type {
+    VscodeApi,
+    VscodeTextDocumentLike,
+    WxmlTag,
+} from '../types';
 
 const {
     collectTagIssues,
     scanWxmlTags,
 } = requireWechatMpShared('wxml-tags');
 
-function createTagRange(vscode, document, tag) {
+function createTagRange(
+    vscode: VscodeApi,
+    document: VscodeTextDocumentLike,
+    tag: WxmlTag
+): vscodeTypes.Range {
     const start = positionAt(document, tag.startOffset, vscode);
     const end = positionAt(document, tag.nameEndOffset, vscode);
     return new vscode.Range(
@@ -20,7 +28,10 @@ function createTagRange(vscode, document, tag) {
     );
 }
 
-function analyzeWxmlTagPairs(document, options: any = {}) {
+function analyzeWxmlTagPairs(
+    document: VscodeTextDocumentLike,
+    options: { vscode: VscodeApi }
+): vscodeTypes.Diagnostic[] {
     const vscode = options.vscode;
     return collectTagIssues(getDocumentText(document)).map((issue) => {
         let message = t('diagnostic.tagIssue', { code: issue.code });
@@ -60,7 +71,7 @@ function analyzeWxmlTagPairs(document, options: any = {}) {
     });
 }
 
-module.exports = {
+export {
     analyzeWxmlTagPairs,
     collectTagIssues,
     scanWxmlTags,

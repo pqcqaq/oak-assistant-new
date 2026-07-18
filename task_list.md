@@ -3,7 +3,7 @@
 这份清单用于区分已经交付的能力、需要持续维护的契约和下一阶段的工程任务。完成项必须有对应测试或可复现的验证命令；不要只根据 UI 现象勾选。
 
 最后核验：2026-07-18
-基线：157 个契约/单元测试、正常 Extension Host、TypeScript 7 fallback Extension Host 和已安装 VSIX 宿主均已按新的 peer dependency 模型通过。
+基线：159 个契约/单元测试、正常 Extension Host、TypeScript 7 fallback Extension Host 和已安装 VSIX 宿主均已按新的 peer dependency 模型通过。
 
 ## P0：已交付能力
 
@@ -54,6 +54,8 @@
 - [x] 独立 VSIX staging 打包。
 - [x] 生产代码和 VSIX staging 脚本使用 TypeScript，打包前由 `tsc` 编译并只加载 `dist` JavaScript。
 - [x] 契约测试和 Extension Host harness 使用 TypeScript，测试命令执行 `dist` 编译结果。
+- [x] TypeScript 源码使用 ES Module `import`/`export`；动态加载和 tsserver callable module 边界显式隔离。
+- [x] 生产 `tsconfig.json` 开启 `strict` 与 `noImplicitAny`，函数参数、回调参数和公共动态边界均使用可验证接口；测试 mock 使用独立 `tsconfig.test.json`。
 - [x] 源码契约测试。
 - [x] VS Code Extension Host 测试。
 - [x] 已安装 VSIX 目录测试。

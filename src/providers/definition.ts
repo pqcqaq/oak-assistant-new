@@ -1,19 +1,27 @@
-'use strict';
+import * as fs from 'node:fs';
+import * as vscode from 'vscode';
+import { analyzeTemplateDocument } from '../analysis/document-analysis';
+import { isMpTemplateDocument } from '../support/paths';
+import { provideResourceDefinition } from './resource-navigation';
+import { provideLinkedDefinition } from './linked-definition';
+import { provideStyleDefinition } from './style-navigation';
+import { getOpenTagRangeAt } from './template-context';
+import type * as vscodeTypes from 'vscode';
+import type { MetadataStore } from '../metadata/store';
+import type {
+    TemplateDocumentAnalysis,
+    VscodeTextDocumentLike,
+} from '../types';
 
-const fs = require('fs');
-const vscode = require('vscode');
-const { provideLinkedDefinition } = require('./linked-definition');
-const { analyzeTemplateDocument } = require('../analysis/document-analysis');
-const { isMpTemplateDocument } = require('../support/paths');
-const { getOpenTagRangeAt } = require('./template-context');
-const { provideStyleDefinition } = require('./style-navigation');
-const { provideResourceDefinition } = require('./resource-navigation');
-
-function analyzeDocument(document) {
+function analyzeDocument(document: VscodeTextDocumentLike): TemplateDocumentAnalysis {
     return analyzeTemplateDocument(document, { vscode });
 }
 
-function provideDefinition(metadataStore, document, position) {
+function provideDefinition(
+    metadataStore: MetadataStore,
+    document: VscodeTextDocumentLike,
+    position: vscodeTypes.Position
+): vscodeTypes.Location | vscodeTypes.Location[] | undefined {
     if (!isMpTemplateDocument(document)) {
         return undefined;
     }
@@ -69,7 +77,7 @@ function provideDefinition(metadataStore, document, position) {
     );
 }
 
-module.exports = {
+export {
     analyzeDocument,
     provideDefinition,
 };

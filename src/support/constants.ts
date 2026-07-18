@@ -1,14 +1,14 @@
-'use strict';
+import {
+    localizeExternalText,
+    t,
+} from '../i18n';
+import { requireWechatMpShared } from './shared';
+import type { ComponentProp, NativeAttributeDefinition } from '../types';
 
-const { requireWechatMpShared } = require('./shared');
 const {
     COMMON_ATTRIBUTES: WECHAT_COMMON_ATTRIBUTES,
     COMPONENTS: WECHAT_NATIVE_COMPONENTS,
 } = requireWechatMpShared('native-components');
-const {
-    localizeExternalText,
-    t,
-} = require('../i18n');
 
 const DEFAULT_METADATA_PATH =
     'node_modules/.cache/oak-cli-wechat-mp-props/wechat-mp-component-props.json';
@@ -81,7 +81,10 @@ const OAK_TEMPLATE_METHODS = [
     'clean',
 ];
 
-function appendDocumentationUrl(documentation, documentationUrl) {
+function appendDocumentationUrl(
+    documentation: string | undefined,
+    documentationUrl: string | undefined
+): string {
     return [
         documentation,
         documentationUrl
@@ -90,7 +93,10 @@ function appendDocumentationUrl(documentation, documentationUrl) {
     ].filter(Boolean).join('\n\n');
 }
 
-function createNativeAttribute(attribute, tagName) {
+function createNativeAttribute(
+    attribute: NativeAttributeDefinition,
+    tagName: string
+): ComponentProp {
     return {
         name: attribute.name,
         type: attribute.type,
@@ -324,7 +330,7 @@ const WXML_EVENT_BINDINGS = WXML_EVENT_PREFIXES.flatMap((definition) => (
 
 const WXML_SEMANTIC_TOKEN_TYPES = ['keyword', 'function', 'type'];
 
-module.exports = {
+export {
     BUILTIN_TAGS,
     DEFAULT_METADATA_PATH,
     OAK_RUNTIME_PROPS,

@@ -1,24 +1,52 @@
-'use strict';
-
-const { DOMParser } = require('@xmldom/xmldom');
-const { collectExpressionIdentifiers } = require('./expression-identifiers');
-const { collectClassReferences } = require('./class-references');
-const { t } = require('../i18n');
-const { maskRawExpressionLessThan } = require('./wxml-source');
-const {
+import { DOMParser } from '@xmldom/xmldom';
+import { t } from '../i18n';
+import { collectClassReferences } from './class-references';
+import { collectExpressionIdentifiers } from './expression-identifiers';
+import { maskRawExpressionLessThan } from './wxml-source';
+import {
     BUILTIN_TAGS,
     TEMPLATE_AND_IMPORT_ATTRIBUTES,
     WXML_EVENT_BINDINGS,
-} = require('../support/constants');
-const {
+} from '../support/constants';
+import {
     getDocumentText,
     offsetAt,
     positionAt,
-} = require('../support/document');
+} from '../support/document';
+import type * as vscodeTypes from 'vscode';
+import type { Element as XmlElement, Node as XmlNode } from '@xmldom/xmldom';
+import type {
+    AttributeMetadata,
+    AttributeRecord,
+    ClassReference,
+    EventHandler,
+    LocalReference,
+    ScopeState,
+    SemanticTokenEntry,
+    VscodeApi,
+    VscodeTextDocumentLike,
+    WxmlAnalysis,
+    WxmlBinding,
+} from '../types';
+
+interface ScannedAttribute {
+    name: string;
+    value: string;
+    hasValue: boolean;
+    nameStartOffset: number;
+    valueStartOffset?: number;
+    valueEndOffset?: number;
+}
+
+interface OpenTag {
+    startOffset: number;
+    endOffset: number;
+    source: string;
+}
 
 const BUILTIN_TAG_SET = new Set(BUILTIN_TAGS.map((tag) => tag.name));
 const EVENT_BINDING_SET = new Set(WXML_EVENT_BINDINGS.map((attribute) => attribute.name));
-const TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG = new Map();
+const TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG = new Map<string, Set<string>>();
 const WXML_SCOPE_IDENTIFIER = /^[A-Za-z_$][\w$]*$/u;
 const WXML_KEY_PROPERTY_NAME = /^[A-Za-z_$][\w$]*$/u;
 const CUSTOM_EVENT_ATTRIBUTE = /^(?:bind|catch|mut-bind|capture-bind|capture-catch):[A-Za-z_$][\w$-]*$/u;
@@ -45,18 +73,23 @@ TEMPLATE_AND_IMPORT_ATTRIBUTES.forEach((attribute) => {
         if (!TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG.has(tagName)) {
             TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG.set(tagName, new Set());
         }
-        TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG.get(tagName).add(attribute.name);
+        TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG.get(tagName)?.add(attribute.name);
     });
 });
 
-function createDomParser() {
+function createDomParser(): DOMParser {
     return new DOMParser({
         locator: true,
         onError() {},
     });
 }
 
-function createRangeFromOffset(vscode, document, startOffset, length = 1) {
+function createRangeFromOffset(
+    vscode: VscodeApi,
+    document: VscodeTextDocumentLike,
+    startOffset: number,
+    length = 1
+): vscodeTypes.Range {
     const start = positionAt(document, startOffset, vscode);
     const end = positionAt(document, startOffset + Math.max(length, 1), vscode);
     return new vscode.Range(
@@ -67,13 +100,18 @@ function createRangeFromOffset(vscode, document, startOffset, length = 1) {
     );
 }
 
-function createDiagnostic(vscode, range, message, severity) {
+function createDiagnostic(
+    vscode: VscodeApi,
+    range: vscodeTypes.Range,
+    message: string,
+    severity: vscodeTypes.DiagnosticSeverity
+): vscodeTypes.Diagnostic {
     const diagnostic = new vscode.Diagnostic(range, message, severity);
     diagnostic.source = 'oak-wechat-mp-xml';
     return diagnostic;
 }
 
-function unwrapMustache(expression) {
+function unwrapMustache(expression: string | undefined): string {
     const trimmed = String(expression || '').trim();
     const match = /^\{\{([\s\S]*)\}\}$/.exec(trimmed);
     if (match) {
@@ -82,7 +120,10 @@ function unwrapMustache(expression) {
     return trimmed;
 }
 
-function getUnwrappedMustacheValueLocation(value) {
+function getUnwrappedMustacheValueLocation(value: string | undefined): {
+    value: string;
+    relativeStart: number;
+} {
     const source = String(value || '');
     const leading = source.length - source.trimStart().length;
     const trimmed = source.trim();
@@ -102,16 +143,24 @@ function getUnwrappedMustacheValueLocation(value) {
     };
 }
 
-function getRangeLocation(range) {
+function getRangeLocation(range: vscodeTypes.Range): {
+    lineNumber: number;
+    columnNumber: number;
+} {
     return {
         lineNumber: range.start.line + 1,
         columnNumber: range.start.character + 1,
     };
 }
 
-function collectMustacheBindings(value, valueStartOffset, document, vscode) {
+function collectMustacheBindings(
+    value: string | undefined,
+    valueStartOffset: number,
+    document: VscodeTextDocumentLike,
+    vscode: VscodeApi
+): WxmlBinding[] {
     const source = String(value || '');
-    const bindings = [];
+    const bindings: WxmlBinding[] = [];
     const pattern = /\{\{([\s\S]*?)\}\}/g;
     let match;
     while ((match = pattern.exec(source))) {
@@ -153,56 +202,73 @@ function collectMustacheBindings(value, valueStartOffset, document, vscode) {
     return bindings;
 }
 
-function getElementChildren(node) {
-    const children = [];
-    const childNodes = node?.childNodes || [];
+function getElementChildren(node: XmlNode | undefined): XmlElement[] {
+    const children: XmlElement[] = [];
+    if (!node) {
+        return children;
+    }
+    const childNodes = node.childNodes;
     for (let index = 0; index < childNodes.length; index += 1) {
         const child = childNodes.item(index);
         if (child?.nodeType === 1) {
-            children.push(child);
+            children.push(child as XmlElement);
         }
     }
     return children;
 }
 
-function getPreviousElementSibling(node) {
+function getPreviousElementSibling(node: XmlNode | undefined): XmlElement | undefined {
     let current = node?.previousSibling;
     while (current) {
         if (current.nodeType === 1) {
-            return current;
+            return current as XmlElement;
         }
         current = current.previousSibling;
     }
     return undefined;
 }
 
-function createScopeState(names = new Set(), declarations = new Map()) {
+function createScopeState(
+    names: Set<string> = new Set<string>(),
+    declarations: Map<string, AttributeMetadata | undefined> = new Map()
+): ScopeState {
     return {
         names,
         declarations,
     };
 }
 
-function walkElementTree(node, visit, scope = createScopeState()) {
+function walkElementTree(
+    node: XmlNode | undefined,
+    visit: (element: XmlElement, scope: ScopeState) => ScopeState | undefined,
+    scope: ScopeState = createScopeState()
+): void {
     if (!node || node.nodeType !== 1) {
         return;
     }
-    const childScope = visit(node, scope) || scope;
-    getElementChildren(node).forEach((child) => walkElementTree(child, visit, childScope));
+    const element = node as XmlElement;
+    const childScope = visit(element, scope) || scope;
+    getElementChildren(element).forEach((child) => walkElementTree(child, visit, childScope));
 }
 
-function createSyntheticRoot(document) {
+function createSyntheticRoot(document: VscodeTextDocumentLike): {
+    restoreMaskedSource(value: string): string;
+    root: XmlElement;
+} {
     const parser = createDomParser();
     const masked = maskRawExpressionLessThan(getDocumentText(document));
     const wrapped = `<root ${SYNTHETIC_ROOT_ATTRIBUTES}>\n${masked.source}\n</root>`;
     const parsed = parser.parseFromString(wrapped, 'text/xml');
+    if (!parsed.documentElement) {
+        throw new Error('Failed to create the synthetic WXML root.');
+    }
     return {
         restoreMaskedSource: masked.restore,
         root: parsed.documentElement,
     };
 }
 
-function findOpenTagEnd(text, startOffset) {
+function findOpenTagEnd(text: string, startOffset: number): number {
     let quote = '';
 
     for (let index = startOffset; index < text.length; index += 1) {
@@ -227,13 +293,22 @@ function findOpenTagEnd(text, startOffset) {
     return text.length;
 }
 
-function getDomNodeOffset(vscode, document, node) {
+function getDomNodeOffset(
+    vscode: VscodeApi,
+    document: VscodeTextDocumentLike,
+    node: XmlNode
+): number {
     const line = Math.max((node?.lineNumber || 2) - 2, 0);
     const character = Math.max((node?.columnNumber || 1) - 1, 0);
     return offsetAt(document, new vscode.Position(line, character));
 }
 
-function getElementOpenTag(vscode, document, element, text) {
+function getElementOpenTag(
+    vscode: VscodeApi,
+    document: VscodeTextDocumentLike,
+    element: XmlElement,
+    text: string
+): OpenTag {
     const startOffset = getDomNodeOffset(vscode, document, element);
     const endOffset = findOpenTagEnd(text, startOffset);
     return {
@@ -246,8 +321,8 @@ function getElementOpenTag(vscode, document, element, text) {
 // `xmldom` owns the WXML/XML tree. This scanner only maps already-parsed
 // attributes back to precise VS Code ranges because xmldom does not expose
 // attribute offsets.
-function scanOpenTagAttributes(openTag) {
-    const attributes = [];
+function scanOpenTagAttributes(openTag: OpenTag): ScannedAttribute[] {
+    const attributes: ScannedAttribute[] = [];
     const tagNameMatch = /^<\s*\/?\s*[A-Za-z0-9_:@.-]+/.exec(openTag.source);
     let index = tagNameMatch ? tagNameMatch[0].length : 0;
 
@@ -280,8 +355,8 @@ function scanOpenTagAttributes(openTag) {
         }
 
         let value = '';
-        let valueStart;
-        let valueEnd;
+        let valueStart: number | undefined;
+        let valueEnd: number | undefined;
         let hasValue = false;
 
         if (openTag.source[index] === '=') {
@@ -330,7 +405,12 @@ function scanOpenTagAttributes(openTag) {
     return attributes;
 }
 
-function getAttributeSymbolRange(vscode, document, attribute, symbol) {
+function getAttributeSymbolRange(
+    vscode: VscodeApi,
+    document: VscodeTextDocumentLike,
+    attribute: AttributeRecord,
+    symbol: string
+): vscodeTypes.Range {
     const value = String(attribute.value || '');
     const text = String(symbol || '');
     const index = value.indexOf(text);
@@ -350,7 +430,11 @@ function getAttributeSymbolRange(vscode, document, attribute, symbol) {
     );
 }
 
-function getAttributeUnwrappedValueRange(vscode, document, attribute) {
+function getAttributeUnwrappedValueRange(
+    vscode: VscodeApi,
+    document: VscodeTextDocumentLike,
+    attribute: AttributeRecord
+): { value: string; range: vscodeTypes.Range } {
     const location = getUnwrappedMustacheValueLocation(attribute.value);
     if (attribute.valueStartOffset === undefined || !location.value) {
         return {
@@ -375,15 +459,24 @@ function getAttributeUnwrappedValueRange(vscode, document, attribute) {
     };
 }
 
-function collectAttributeRecords(vscode, document, element, text) {
+function collectAttributeRecords(
+    vscode: VscodeApi,
+    document: VscodeTextDocumentLike,
+    element: XmlElement,
+    text: string
+): AttributeRecord[] {
     const openTag = getElementOpenTag(vscode, document, element, text);
     const scannedAttributes = scanOpenTagAttributes(openTag);
     const scannedByName = new Map(scannedAttributes.map((attribute) => [attribute.name, attribute]));
 
-    return Array.from({ length: element.attributes?.length || 0 }, (_, index) => {
+    const attributes: AttributeRecord[] = [];
+    for (let index = 0; index < (element.attributes?.length || 0); index += 1) {
         const attribute = element.attributes.item(index);
-        const scanned = scannedByName.get(attribute.name) || {};
-        const nameStartOffset = scanned.nameStartOffset ?? getDomNodeOffset(
+        if (!attribute) {
+            continue;
+        }
+        const scanned = scannedByName.get(attribute.name);
+        const nameStartOffset = scanned?.nameStartOffset ?? getDomNodeOffset(
             vscode,
             document,
             element
@@ -394,37 +487,39 @@ function collectAttributeRecords(vscode, document, element, text) {
             nameStartOffset,
             attribute.name.length
         );
-        return {
+        attributes.push({
             name: attribute.name,
-            value: scanned.value ?? attribute.value,
-            hasValue: scanned.hasValue ?? attribute.value !== '',
+            value: scanned?.value ?? attribute.value,
+            hasValue: scanned?.hasValue ?? attribute.value !== '',
             nameStartOffset,
-            valueStartOffset: scanned.valueStartOffset,
-            valueEndOffset: scanned.valueEndOffset,
+            valueStartOffset: scanned?.valueStartOffset,
+            valueEndOffset: scanned?.valueEndOffset,
             nameRange,
             ...getRangeLocation(nameRange),
-        };
-    });
+        });
+    }
+    return attributes;
 }
 
 function collectTextBindings(
-    vscode,
-    document,
-    element,
-    scope,
-    restoreMaskedSource
-) {
-    const bindings = [];
-    const childNodes = element?.childNodes || [];
+    vscode: VscodeApi,
+    document: VscodeTextDocumentLike,
+    element: XmlElement,
+    scope: ScopeState,
+    restoreMaskedSource: (value: string) => string
+): WxmlBinding[] {
+    const bindings: WxmlBinding[] = [];
+    const childNodes = element.childNodes;
 
     for (let index = 0; index < childNodes.length; index += 1) {
         const child = childNodes.item(index);
-        if (child?.nodeType !== 3 || !child.data) {
+        const textNode = child as XmlNode & { data?: string };
+        if (textNode.nodeType !== 3 || !textNode.data) {
             continue;
         }
 
-        const textStartOffset = getDomNodeOffset(vscode, document, child);
-        const source = restoreMaskedSource(child.data);
+        const textStartOffset = getDomNodeOffset(vscode, document, textNode);
+        const source = restoreMaskedSource(textNode.data);
         collectMustacheBindings(source, textStartOffset, document, vscode).forEach((binding) => {
             bindings.push({
                 ...binding,
@@ -440,20 +535,30 @@ function collectTextBindings(
     return bindings;
 }
 
-function getAttributeValue(attributeMap, name) {
+function getAttributeValue(
+    attributeMap: Map<string, AttributeRecord>,
+    name: string
+): string {
     return String(attributeMap.get(name)?.value || '').trim();
 }
 
-function getWxmlScopeIdentifier(value, fallback?: string) {
-    const name = String(value || '').trim() || fallback;
+function getWxmlScopeIdentifier(
+    value: string | undefined,
+    fallback?: string
+): string | undefined {
+    const name = String(value || '').trim() || fallback || '';
     return WXML_SCOPE_IDENTIFIER.test(name) ? name : undefined;
 }
 
-function isDynamicValue(value) {
+function isDynamicValue(value: string | undefined): boolean {
     return /\{\{[\s\S]*?\}\}/u.test(String(value || ''));
 }
 
-function getAttributeValueRange(vscode, document, attribute) {
+function getAttributeValueRange(
+    vscode: VscodeApi,
+    document: VscodeTextDocumentLike,
+    attribute: AttributeRecord
+): vscodeTypes.Range {
     if (attribute.valueStartOffset === undefined || attribute.valueEndOffset === undefined) {
         return attribute.nameRange;
     }
@@ -465,7 +570,10 @@ function getAttributeValueRange(vscode, document, attribute) {
     );
 }
 
-function createAttributeMetadata(attribute, extra: any = {}) {
+function createAttributeMetadata(
+    attribute: AttributeRecord,
+    extra: Partial<AttributeMetadata> = {}
+): AttributeMetadata {
     const { range, ...rest } = extra;
     return {
         ...rest,
@@ -481,25 +589,28 @@ function createAttributeMetadata(attribute, extra: any = {}) {
     };
 }
 
-function isValidWxKey(value) {
+function isValidWxKey(value: string | undefined): boolean {
     const key = String(value || '').trim();
     return key === '*this' || WXML_KEY_PROPERTY_NAME.test(key);
 }
 
-function isWxmlEventAttributeName(name) {
+function isWxmlEventAttributeName(name: string): boolean {
     return EVENT_BINDING_SET.has(name) || CUSTOM_EVENT_ATTRIBUTE.test(name);
 }
 
 function createLoopScopeDeclaration(
-    vscode,
-    document,
-    attribute,
-    loopAttribute,
-    name,
-    kind
-) {
-    const explicitName = getWxmlScopeIdentifier(attribute?.value);
-    const declarationAttribute = explicitName ? attribute : loopAttribute;
+    vscode: VscodeApi,
+    document: VscodeTextDocumentLike,
+    attribute: AttributeRecord | undefined,
+    loopAttribute: AttributeRecord | undefined,
+    name: string,
+    kind: 'item' | 'index'
+): AttributeMetadata | undefined {
+    const explicitAttribute = attribute && getWxmlScopeIdentifier(attribute.value)
+        ? attribute
+        : undefined;
+    const explicitName = getWxmlScopeIdentifier(explicitAttribute?.value);
+    const declarationAttribute = explicitAttribute || loopAttribute;
     if (!declarationAttribute) {
         return undefined;
     }
@@ -508,13 +619,18 @@ function createLoopScopeDeclaration(
         kind,
         name,
         implicit: !explicitName,
-        range: explicitName
-            ? getAttributeSymbolRange(vscode, document, attribute, name)
+        range: explicitName && explicitAttribute
+            ? getAttributeSymbolRange(vscode, document, explicitAttribute, name)
             : declarationAttribute.nameRange,
     });
 }
 
-function createElementScope(scope, attributeMap, vscode, document) {
+function createElementScope(
+    scope: ScopeState,
+    attributeMap: Map<string, AttributeRecord>,
+    vscode: VscodeApi,
+    document: VscodeTextDocumentLike
+): ScopeState {
     if (!attributeMap.has('wx:for')) {
         return scope;
     }
@@ -564,10 +680,10 @@ function createElementScope(scope, attributeMap, vscode, document) {
     return nextScope;
 }
 
-function collectLocalReferences(bindings) {
-    const references = [];
+function collectLocalReferences(bindings: WxmlBinding[]): LocalReference[] {
+    const references: LocalReference[] = [];
     bindings.forEach((binding) => {
-        const declarations = new Map<string, any>(
+        const declarations = new Map<string, AttributeMetadata | undefined>(
             (binding.scopeDeclarations || []).map((entry) => [
                 entry.name,
                 entry.target,
@@ -591,8 +707,13 @@ function collectLocalReferences(bindings) {
     return references;
 }
 
-function collectWxsModuleNames(root, vscode, document, text) {
-    const names = new Set();
+function collectWxsModuleNames(
+    root: XmlElement,
+    vscode: VscodeApi,
+    document: VscodeTextDocumentLike,
+    text: string
+): Set<string> {
+    const names = new Set<string>();
 
     walkElementTree(root, (element) => {
         if (element.tagName !== 'wxs') {
@@ -610,21 +731,24 @@ function collectWxsModuleNames(root, vscode, document, text) {
     return names;
 }
 
-function analyzeWxmlDocument(document, options: any) {
+function analyzeWxmlDocument(
+    document: VscodeTextDocumentLike,
+    options: { vscode: VscodeApi }
+): WxmlAnalysis {
     const { vscode } = options;
     const text = getDocumentText(document);
-    const diagnostics = [];
-    const bindings = [];
-    const classReferences = [];
-    const eventHandlers = [];
-    const semanticTokens = [];
-    const imports = [];
-    const includes = [];
-    const wxsModules = [];
-    const templateDefinitions = [];
-    const templateUsages = [];
-    const templateNames = new Map();
-    const wxsModuleNames = new Map();
+    const diagnostics: vscodeTypes.Diagnostic[] = [];
+    const bindings: WxmlBinding[] = [];
+    const classReferences: ClassReference[] = [];
+    const eventHandlers: EventHandler[] = [];
+    const semanticTokens: SemanticTokenEntry[] = [];
+    const imports: AttributeMetadata[] = [];
+    const includes: AttributeMetadata[] = [];
+    const wxsModules: AttributeMetadata[] = [];
+    const templateDefinitions: AttributeMetadata[] = [];
+    const templateUsages: AttributeMetadata[] = [];
+    const templateNames = new Map<string, AttributeMetadata>();
+    const wxsModuleNames = new Map<string, AttributeMetadata>();
     const {
         restoreMaskedSource,
         root,
@@ -633,7 +757,10 @@ function analyzeWxmlDocument(document, options: any) {
 
     const globalScope = createScopeState(
         globalScopeNames,
-        new Map(Array.from(globalScopeNames, (name) => [name, undefined]))
+        new Map(Array.from(
+            globalScopeNames,
+            (name): [string, undefined] => [name, undefined]
+        ))
     );
 
     walkElementTree(root, (element, scope) => {
@@ -663,9 +790,10 @@ function analyzeWxmlDocument(document, options: any) {
             document
         );
 
-        if (element.tagName !== 'block' && attributeMap.has('class')) {
+        const classAttribute = attributeMap.get('class');
+        if (element.tagName !== 'block' && classAttribute) {
             classReferences.push(...collectClassReferences(
-                attributeMap.get('class'),
+                classAttribute,
                 document,
                 vscode
             ));
@@ -764,18 +892,18 @@ function analyzeWxmlDocument(document, options: any) {
             });
         });
 
-        if (attributeMap.has('wx:elif')) {
+        const wxElifAttribute = attributeMap.get('wx:elif');
+        if (wxElifAttribute) {
             const previousSibling = getPreviousElementSibling(element);
             const previousAttributes = previousSibling
                 ? new Map(collectAttributeRecords(vscode, document, previousSibling, text)
                     .map((attribute) => [attribute.name, attribute]))
                 : undefined;
             if (!previousAttributes?.has('wx:if') && !previousAttributes?.has('wx:elif')) {
-                const attribute = attributeMap.get('wx:elif');
                 diagnostics.push(
                     createDiagnostic(
                         vscode,
-                        attribute.nameRange,
+                        wxElifAttribute.nameRange,
                         t('diagnostic.wxElifPrevious'),
                         vscode.DiagnosticSeverity.Warning
                     )
@@ -783,8 +911,8 @@ function analyzeWxmlDocument(document, options: any) {
             }
         }
 
-        if (attributeMap.has('wx:else')) {
-            const attribute = attributeMap.get('wx:else');
+        const wxElseAttribute = attributeMap.get('wx:else');
+        if (wxElseAttribute) {
             const previousSibling = getPreviousElementSibling(element);
             const previousAttributes = previousSibling
                 ? new Map(collectAttributeRecords(vscode, document, previousSibling, text)
@@ -795,18 +923,18 @@ function analyzeWxmlDocument(document, options: any) {
                 diagnostics.push(
                     createDiagnostic(
                         vscode,
-                        attribute.nameRange,
+                        wxElseAttribute.nameRange,
                         t('diagnostic.wxElsePrevious'),
                         vscode.DiagnosticSeverity.Warning
                     )
                 );
             }
 
-            if (attribute.hasValue) {
+            if (wxElseAttribute.hasValue) {
                 diagnostics.push(
                     createDiagnostic(
                         vscode,
-                        attribute.nameRange,
+                        wxElseAttribute.nameRange,
                         t('diagnostic.wxElseNoValue'),
                         vscode.DiagnosticSeverity.Information
                     )
@@ -814,12 +942,12 @@ function analyzeWxmlDocument(document, options: any) {
             }
         }
 
-        if (attributeMap.has('wx:for') && !attributeMap.has('wx:key')) {
-            const attribute = attributeMap.get('wx:for');
+        const wxForAttribute = attributeMap.get('wx:for');
+        if (wxForAttribute && !attributeMap.has('wx:key')) {
             diagnostics.push(
                 createDiagnostic(
                     vscode,
-                    attribute.nameRange,
+                    wxForAttribute.nameRange,
                     t('diagnostic.wxForMissingKey'),
                     vscode.DiagnosticSeverity.Information
                 )
@@ -844,13 +972,13 @@ function analyzeWxmlDocument(document, options: any) {
             }
         });
 
-        if (attributeMap.has('wx:for') && attributeMap.has('wx:key')) {
-            const attribute = attributeMap.get('wx:key');
-            if (!isValidWxKey(attribute.value)) {
+        const wxKeyAttribute = attributeMap.get('wx:key');
+        if (wxForAttribute && wxKeyAttribute) {
+            if (!isValidWxKey(wxKeyAttribute.value)) {
                 diagnostics.push(
                     createDiagnostic(
                         vscode,
-                        getAttributeValueRange(vscode, document, attribute),
+                        getAttributeValueRange(vscode, document, wxKeyAttribute),
                         t('diagnostic.wxKeyFormat'),
                         vscode.DiagnosticSeverity.Warning
                     )
@@ -859,8 +987,8 @@ function analyzeWxmlDocument(document, options: any) {
         }
 
         ['wx:for-item', 'wx:for-index', 'wx:key'].forEach((attributeName) => {
-            if (attributeMap.has(attributeName) && !attributeMap.has('wx:for')) {
-                const attribute = attributeMap.get(attributeName);
+            const attribute = attributeMap.get(attributeName);
+            if (attribute && !wxForAttribute) {
                 diagnostics.push(
                     createDiagnostic(
                         vscode,
@@ -884,8 +1012,9 @@ function analyzeWxmlDocument(document, options: any) {
             );
         }
 
-        if (element.tagName === 'template' && attributeMap.has('name')) {
-            const attribute = attributeMap.get('name');
+        const templateNameAttribute = attributeMap.get('name');
+        if (element.tagName === 'template' && templateNameAttribute) {
+            const attribute = templateNameAttribute;
             const name = String(attribute.value || '').trim();
             if (name) {
                 const entry = createAttributeMetadata(attribute, {
@@ -908,8 +1037,9 @@ function analyzeWxmlDocument(document, options: any) {
             }
         }
 
-        if (element.tagName === 'template' && attributeMap.has('is')) {
-            const attribute = attributeMap.get('is');
+        const templateIsAttribute = attributeMap.get('is');
+        if (element.tagName === 'template' && templateIsAttribute) {
+            const attribute = templateIsAttribute;
             const name = unwrapMustache(attribute.value);
             const dynamic = isDynamicValue(attribute.value);
             if (name) {
@@ -933,8 +1063,9 @@ function analyzeWxmlDocument(document, options: any) {
             );
         }
 
-        if ((element.tagName === 'import' || element.tagName === 'include') && attributeMap.has('src')) {
-            const attribute = attributeMap.get('src');
+        const sourceAttribute = attributeMap.get('src');
+        if ((element.tagName === 'import' || element.tagName === 'include') && sourceAttribute) {
+            const attribute = sourceAttribute;
             const src = String(attribute.value || '').trim();
             if (src) {
                 const collection = element.tagName === 'import'
@@ -959,8 +1090,9 @@ function analyzeWxmlDocument(document, options: any) {
             );
         }
 
-        if (element.tagName === 'wxs' && attributeMap.has('module')) {
-            const attribute = attributeMap.get('module');
+        const wxsModuleAttribute = attributeMap.get('module');
+        if (element.tagName === 'wxs' && wxsModuleAttribute) {
+            const attribute = wxsModuleAttribute;
             const name = String(attribute.value || '').trim();
             if (name && !getWxmlScopeIdentifier(name)) {
                 diagnostics.push(
@@ -1020,7 +1152,7 @@ function analyzeWxmlDocument(document, options: any) {
     };
 }
 
-module.exports = {
+export {
     analyzeWxmlDocument,
     collectLocalReferences,
 };

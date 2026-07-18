@@ -1,26 +1,26 @@
-'use strict';
-
-const path = require('path');
-const {
+import * as path from 'node:path';
+import {
     DEFAULT_METADATA_PATH,
     TEMPLATE_LANGUAGES,
-} = require('./constants');
+} from './constants';
+import type { VscodeTextDocumentLike } from '../types';
 
-function normalizePath(filePath) {
+function normalizePath(filePath: string | undefined): string {
     return String(filePath || '').replace(/\\/g, '/');
 }
 
-function normalizePathKey(filePath) {
+function normalizePathKey(filePath: string | undefined): string {
     const normalizedPath = normalizePath(filePath);
     return /^[A-Za-z]:\//u.test(normalizedPath)
         ? normalizedPath.toLowerCase()
         : normalizedPath;
 }
 
-function isMpTemplateDocument(document) {
+function isMpTemplateDocument(document: VscodeTextDocumentLike | undefined): boolean {
     if (
         !document ||
         document.uri?.scheme !== 'file' ||
+        !document.languageId ||
         !TEMPLATE_LANGUAGES.includes(document.languageId)
     ) {
         return false;
@@ -31,11 +31,11 @@ function isMpTemplateDocument(document) {
         /\/src\/.+\.wxml$/.test(normalizedPath);
 }
 
-function getDefaultMetadataPathFromDirectory(directoryPath) {
+function getDefaultMetadataPathFromDirectory(directoryPath: string): string {
     return path.join(directoryPath, DEFAULT_METADATA_PATH);
 }
 
-function resolveSiblingOakComponentPath(templatePath) {
+function resolveSiblingOakComponentPath(templatePath: string): string[] {
     const parsed = path.parse(templatePath);
     const directory = parsed.dir;
     const candidates = [
@@ -47,7 +47,7 @@ function resolveSiblingOakComponentPath(templatePath) {
     return candidates;
 }
 
-module.exports = {
+export {
     getDefaultMetadataPathFromDirectory,
     isMpTemplateDocument,
     normalizePath,

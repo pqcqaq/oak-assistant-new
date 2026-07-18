@@ -1,9 +1,7 @@
-'use strict';
-
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const { runTests } = require('@vscode/test-electron');
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { runTests } from '@vscode/test-electron';
 
 function createTestWorkspace(options: any = {}) {
     const workspacePath = fs.mkdtempSync(
