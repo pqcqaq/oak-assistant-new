@@ -1,17 +1,23 @@
 {
-    "name": "oak-wechat-mp-xml",
-    "displayName": "Oak WeChat MP XML",
-    "description": "%extension.description%",
-    "version": "0.0.35",
-    "private": true,
+    "name": "oak-assistant",
+    "displayName": "oak-assistant",
+    "description": "OAK框架辅助开发插件",
+    "version": "2.0.4",
     "publisher": "oak-team",
     "license": "GPL-3.0-or-later",
+    "icon": "assets/oak_tree.png",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/pqcqaq/oak-assistant"
+    },
+    "publishConfig": {
+        "registry": "https://registry.npmjs.org/"
+    },
     "engines": {
-        "vscode": "^1.80.0"
+        "vscode": "^1.94.0"
     },
     "categories": [
-        "Programming Languages",
-        "Formatters"
+        "Other"
     ],
     "devDependencies": {
         "@types/node": "^26.1.1",
@@ -41,6 +47,7 @@
         "onLanguage:html",
         "onLanguage:wxml",
         "onStartupFinished",
+        "workspaceContains:oak.config.json",
         "workspaceContains:node_modules/.cache/oak-cli-wechat-mp-props/wechat-mp-component-props.json"
     ],
     "main": "./dist/extension.js",
@@ -50,7 +57,10 @@
         "test:contracts": "npm run build && node --test dist/extension.test.js dist/test/*.contract.test.js",
         "test:vscode": "npm run build && node -e \"process.env.OAK_VSCODE_TEST_VERSION='1.129.0'; require('./dist/test/run-vscode-tests.js')\"",
         "test": "npm run test:contracts && npm run test:vscode",
-        "package:vsix": "npm run build && node dist/scripts/package-vsix.js"
+        "package:vsix": "npm run build && node dist/scripts/package-vsix.js",
+        "vscode:prepublish": "npm run build",
+        "publish:marketplace": "npm run build && node dist/scripts/package-vsix.js --publish",
+        "publish": "npm run publish:marketplace"
     },
     "contributes": {
         "languages": [
@@ -88,62 +98,62 @@
         ],
         "commands": [
             {
-                "command": "oak.wechatMpXml.reloadMetadata",
+                "command": "oak-assistant.reloadMetadata",
                 "title": "%command.reloadMetadata%"
             },
             {
-                "command": "oak.wechatMpXml.showStatus",
+                "command": "oak-assistant.showStatus",
                 "title": "%command.showStatus%"
             },
             {
-                "command": "oak.wechatMpXml.showCurrentProps",
+                "command": "oak-assistant.showCurrentProps",
                 "title": "%command.showCurrentProps%"
             },
             {
-                "command": "oak.wechatMpXml.pickCurrentProp",
+                "command": "oak-assistant.pickCurrentProp",
                 "title": "%command.pickCurrentProp%"
             },
             {
-                "command": "oak.wechatMpXml.toggleComponentTagHover",
+                "command": "oak-assistant.toggleComponentTagHover",
                 "title": "%command.toggleComponentTagHover%"
             }
         ],
         "keybindings": [
             {
-                "command": "oak.wechatMpXml.pickCurrentProp",
+                "command": "oak-assistant.pickCurrentProp",
                 "key": "ctrl+space",
                 "when": "editorTextFocus && resourceFilename == index.xml"
             },
             {
-                "command": "oak.wechatMpXml.pickCurrentProp",
+                "command": "oak-assistant.pickCurrentProp",
                 "key": "ctrl+space",
                 "when": "editorTextFocus && resourceFilename == index.wxml"
             },
             {
-                "command": "oak.wechatMpXml.pickCurrentProp",
+                "command": "oak-assistant.pickCurrentProp",
                 "key": "alt+enter",
                 "when": "editorTextFocus && resourceFilename == index.xml"
             },
             {
-                "command": "oak.wechatMpXml.pickCurrentProp",
+                "command": "oak-assistant.pickCurrentProp",
                 "key": "alt+enter",
                 "when": "editorTextFocus && resourceFilename == index.wxml"
             },
             {
-                "command": "oak.wechatMpXml.pickCurrentProp",
+                "command": "oak-assistant.pickCurrentProp",
                 "key": "ctrl+alt+space",
                 "when": "editorTextFocus && resourceFilename == index.xml"
             },
             {
-                "command": "oak.wechatMpXml.pickCurrentProp",
+                "command": "oak-assistant.pickCurrentProp",
                 "key": "ctrl+alt+space",
                 "when": "editorTextFocus && resourceFilename == index.wxml"
             }
         ],
         "configuration": {
-            "title": "Oak WeChat MP XML",
+            "title": "oak-assistant",
             "properties": {
-                "oak.wechatMpXml.metadataPath": {
+                "oak-assistant.metadataPath": {
                     "type": [
                         "string",
                         "array"
@@ -151,23 +161,23 @@
                     "default": "node_modules/.cache/oak-cli-wechat-mp-props/wechat-mp-component-props.json",
                     "description": "%configuration.metadataPath%"
                 },
-                "oak.wechatMpXml.hoverComponentTags": {
+                "oak-assistant.hoverComponentTags": {
                     "type": "boolean",
                     "default": true,
                     "description": "%configuration.hoverComponentTags%"
                 },
-                "oak.wechatMpXml.rainbowTags.enabled": {
+                "oak-assistant.rainbowTags.enabled": {
                     "type": "boolean",
                     "default": true,
                     "description": "%configuration.rainbowTags.enabled%"
                 },
-                "oak.wechatMpXml.format.maxLineLength": {
+                "oak-assistant.format.maxLineLength": {
                     "type": "integer",
                     "minimum": 40,
                     "default": 120,
                     "description": "%configuration.format.maxLineLength%"
                 },
-                "oak.wechatMpXml.debug.enabled": {
+                "oak-assistant.debug.enabled": {
                     "type": "boolean",
                     "default": false,
                     "description": "%configuration.debug.enabled%"

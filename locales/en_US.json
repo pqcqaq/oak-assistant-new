@@ -41,8 +41,8 @@
         "propFrom": "{kind} prop from `{path}`.",
         "builtinAttribute": "Built-in WXML attribute on `<{tag}>`.",
         "placeholderProps": "{tag} props",
-        "noDeclaredProps": "Oak WeChat MP XML {tag}: no declared props.",
-        "noActiveEditor": "Oak WeChat MP XML: no active editor."
+        "noDeclaredProps": "oak-assistant {tag}: no declared props.",
+        "noActiveEditor": "oak-assistant: no active editor."
     },
     "completionDebug": {
         "unsupportedDocument": "unsupported document language={language} path={path}",
@@ -167,18 +167,18 @@
         "customDocumentation": "Custom event `{event}` emitted by this component; bind a handler with this attribute."
     },
     "command": {
-        "metadataReloaded": "Oak WeChat MP XML metadata reloaded.",
-        "componentHoverToggled": "Oak WeChat MP XML component tag hover {state}."
+        "metadataReloaded": "oak-assistant metadata reloaded.",
+        "componentHoverToggled": "oak-assistant component tag hover {state}."
     },
     "warning": {
-        "typescript7Unsupported": "Oak WeChat MP XML detected TypeScript {version}. TypeScript 7 does not load tsserver plugins. Use TypeScript 6 or earlier and restart VS Code to get the full Oak mini-program language features. Metadata-based completion, hover, navigation, and static diagnostics will remain available until then.",
+        "typescript7Unsupported": "oak-assistant detected TypeScript {version}. TypeScript 7 does not load tsserver plugins. Use TypeScript 6 or earlier and restart VS Code to get the full Oak mini-program language features. Metadata-based completion, hover, navigation, and static diagnostics will remain available until then.",
         "selectCompatibleTypeScript": "Select TypeScript Version",
         "openTypeScriptSettings": "Open TypeScript Settings"
     },
     "status": {
         "components": "components={count}",
-        "message": "Oak WeChat MP XML: {status}",
-        "currentProps": "Oak WeChat MP XML {tag}: {props}"
+        "message": "oak-assistant: {status}",
+        "currentProps": "oak-assistant {tag}: {props}"
     },
     "log": {
         "error": "error",
@@ -188,7 +188,7 @@
         "completion": "completion",
         "debug": "debug",
         "pickProp": "pick prop",
-        "activated": "Oak WeChat MP XML activated (locale={locale}).",
+        "activated": "oak-assistant activated (locale={locale}).",
         "typescriptFull": "Compatible TypeScript detected; virtual TSX language features enabled.",
         "typescriptFallback": "TypeScript {version} does not support the Oak tsserver plugin; metadata fallback enabled.",
         "typescriptDebugArtifacts": "virtual TSX={virtual}, source map={map}",

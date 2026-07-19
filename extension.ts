@@ -180,7 +180,7 @@ function safeUpdateDiagnostics(
                 vscode.DiagnosticSeverity.Error
             );
             diagnostic.code = 'oak-wxml-analysis-failed';
-            diagnostic.source = 'oak-wechat-mp-xml';
+            diagnostic.source = 'oak-assistant';
             diagnosticsCollection.set(document.uri, [diagnostic]);
         } catch (publishError) {
             logExtensionError(
@@ -199,14 +199,14 @@ function registerCommands(
     diagnosticsCollection: vscode.DiagnosticCollection
 ): void {
     context.subscriptions.push(
-        vscode.commands.registerCommand('oak.wechatMpXml.reloadMetadata', () => {
+        vscode.commands.registerCommand('oak-assistant.reloadMetadata', () => {
             safeReloadMetadata(metadataStore);
             vscode.workspace.textDocuments.forEach((document) => {
                 safeUpdateDiagnostics(metadataStore, diagnosticsCollection, document);
             });
             vscode.window.showInformationMessage(t('command.metadataReloaded'));
         }),
-        vscode.commands.registerCommand('oak.wechatMpXml.showStatus', () => {
+        vscode.commands.registerCommand('oak-assistant.showStatus', () => {
             const editor = vscode.window.activeTextEditor;
             const document = editor?.document;
             const status = metadataStore.getStatus(document);
@@ -219,7 +219,7 @@ function registerCommands(
                 status: status.split('\n')[0],
             }));
         }),
-        vscode.commands.registerCommand('oak.wechatMpXml.showCurrentProps', async () => {
+        vscode.commands.registerCommand('oak-assistant.showCurrentProps', async () => {
             const info = getActiveCompletionDebugInfo(metadataStore);
             metadataStore.output.show(true);
             metadataStore.output.appendLine(`[${t('log.currentProps')}]\n${formatCompletionDebugInfo(info)}`);
@@ -240,10 +240,10 @@ function registerCommands(
                 tag: info.tagName,
             }));
         }),
-        vscode.commands.registerCommand('oak.wechatMpXml.pickCurrentProp', () => (
+        vscode.commands.registerCommand('oak-assistant.pickCurrentProp', () => (
             pickCurrentProp(metadataStore)
         )),
-        vscode.commands.registerCommand('oak.wechatMpXml.toggleComponentTagHover', () => (
+        vscode.commands.registerCommand('oak-assistant.toggleComponentTagHover', () => (
             toggleComponentTagHover()
         ))
     );
@@ -289,7 +289,7 @@ function registerLanguageProviders(
                     }
                     const source = document.getText();
                     const formatConfig = vscode.workspace.getConfiguration(
-                        'oak.wechatMpXml.format',
+                        'oak-assistant.format',
                         document.uri
                     );
                     const formatted = formatXmlDocument(source, {
@@ -387,7 +387,7 @@ function registerLanguageProviders(
             typeScriptService.scheduleDiagnostics(event.document);
         }),
         vscode.workspace.onDidChangeConfiguration((event) => {
-            if (!event.affectsConfiguration('oak.wechatMpXml.debug.enabled')) {
+            if (!event.affectsConfiguration('oak-assistant.debug.enabled')) {
                 return;
             }
             typeScriptService.clear();
@@ -430,7 +430,7 @@ async function activate(context: ExtensionContext): Promise<void> {
     });
     const rainbowTagsController = new RainbowTagsController(vscode);
     const styleLinksController = new StyleLinksController(vscode, metadataStore);
-    const diagnosticsCollection = vscode.languages.createDiagnosticCollection('oak-wechat-mp-xml');
+    const diagnosticsCollection = vscode.languages.createDiagnosticCollection('oak-assistant');
     const typeScriptDiagnosticsCollection = vscode.languages.createDiagnosticCollection(
         'oak-wechat-mp-typescript'
     );

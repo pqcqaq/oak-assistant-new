@@ -185,7 +185,7 @@ class RainbowTagsController {
                     .forEach((editor) => this.schedule(editor));
             }),
             vscode.workspace.onDidChangeConfiguration((event) => {
-                if (event.affectsConfiguration('oak.wechatMpXml.rainbowTags.enabled')) {
+                if (event.affectsConfiguration('oak-assistant.rainbowTags.enabled')) {
                     this.refreshVisibleEditors();
                 }
             }),
@@ -195,7 +195,7 @@ class RainbowTagsController {
 
     isEnabled(document: vscodeTypes.TextDocument): boolean {
         return this.vscode.workspace
-            .getConfiguration('oak.wechatMpXml', document.uri)
+            .getConfiguration('oak-assistant', document.uri)
             .get<boolean>('rainbowTags.enabled', true) !== false;
     }
 

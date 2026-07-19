@@ -1,8 +1,8 @@
-# Oak WeChat MP XML 能力说明
+# oak-assistant 能力说明
 
 本文档是 `oak-assistant-new` 的完整能力和维护上下文。后续会话在修改插件、Oak CLI 的 WXML 共享层或 TypeScript 协议前，应先阅读本文档，再查看对应源码和契约测试。
 
-文档对应的当前版本：`oak-wechat-mp-xml 0.0.33`。当前 Oak CLI 工作区版本：`@xuchangzju/oak-cli 5.0.3`。
+文档对应的当前版本：`oak-team.oak-assistant 2.0.4`。当前 Oak CLI 工作区版本：`@xuchangzju/oak-cli 5.0.3`。
 
 ## 1. 插件解决什么问题
 
@@ -102,7 +102,7 @@ Rainbow Tags 对 XML/WXML 的开始标签和结束标签按 XML 嵌套深度使�
 - 开始/结束标签深度一致时保持同色，便于快速配对。
 - 自闭合标签、注释、声明、Mustache 和 inline WXS 不会产生错误装饰。
 - 支持 XML 和 WXML 文件。
-- 可通过 `oak.wechatMpXml.rainbowTags.enabled` 关闭。
+- 可通过 `oak-assistant.rainbowTags.enabled` 关闭。
 - 颜色使用 VS Code 主题 token/装饰，不会把属性值重新染色。
 
 ### 4.3 标签名称补全和自动闭合
@@ -192,7 +192,7 @@ Rainbow Tags 对 XML/WXML 的开始标签和结束标签按 XML 嵌套深度使�
 - `OakComponent`：来源是 TypeScript 组件文件，显示真实 props 类型。
 - `微信 Component`：来源是 JS/metadata，显示原生属性和自定义事件，不追加 Oak runtime props。
 
-`oak.wechatMpXml.hoverComponentTags` 或 `Toggle Component Tag Hover` 可以控制组件标签是否显示完整详情。
+`oak-assistant.hoverComponentTags` 或 `Toggle Component Tag Hover` 可以控制组件标签是否显示完整详情。
 
 ### 4.8 定义跳转
 
@@ -215,7 +215,7 @@ Rainbow Tags 对 XML/WXML 的开始标签和结束标签按 XML 嵌套深度使�
 格式化 provider 支持所有文件型 `.xml` 和 `.wxml`：
 
 - 按标签层级缩进。
-- 长属性列表按 `oak.wechatMpXml.format.maxLineLength` 换行。
+- 长属性列表按 `oak-assistant.format.maxLineLength` 换行。
 - 支持空格缩进和 tab 缩进。
 - 保留 CRLF 行尾。
 - 保留 inline WXS、CDATA、混合文本和有意义的行内空白。
@@ -223,7 +223,7 @@ Rainbow Tags 对 XML/WXML 的开始标签和结束标签按 XML 嵌套深度使�
 
 ## 5. 诊断能力
 
-所有编辑器诊断使用 source `oak-wechat-mp-xml`；分析异常会发布可见的 `oak-wxml-analysis-failed` fallback diagnostic，而不是只写 Output Channel。
+所有编辑器诊断使用 source `oak-assistant`；分析异常会发布可见的 `oak-wxml-analysis-failed` fallback diagnostic，而不是只写 Output Channel。
 
 常用 diagnostic code：
 
@@ -498,19 +498,19 @@ Oak CLI 相关源码和生成产物：
 
 | 配置 | 默认值 | 作用 |
 | --- | --- | --- |
-| `oak.wechatMpXml.metadataPath` | `node_modules/.cache/oak-cli-wechat-mp-props/wechat-mp-component-props.json` | metadata 相对/绝对路径，也支持路径数组 |
-| `oak.wechatMpXml.hoverComponentTags` | `true` | 是否在组件标签上显示完整属性详情 |
-| `oak.wechatMpXml.rainbowTags.enabled` | `true` | 是否启用 Rainbow Tags |
-| `oak.wechatMpXml.format.maxLineLength` | `120` | 格式化时属性列表换行阈值，最小 40 |
-| `oak.wechatMpXml.debug.enabled` | `false` | 是否写出虚拟 TSX 和 source map |
+| `oak-assistant.metadataPath` | `node_modules/.cache/oak-cli-wechat-mp-props/wechat-mp-component-props.json` | metadata 相对/绝对路径，也支持路径数组 |
+| `oak-assistant.hoverComponentTags` | `true` | 是否在组件标签上显示完整属性详情 |
+| `oak-assistant.rainbowTags.enabled` | `true` | 是否启用 Rainbow Tags |
+| `oak-assistant.format.maxLineLength` | `120` | 格式化时属性列表换行阈值，最小 40 |
+| `oak-assistant.debug.enabled` | `false` | 是否写出虚拟 TSX 和 source map |
 
 ### 9.2 命令
 
-- `Oak WeChat MP XML: Reload Metadata`：清理并重新读取 metadata，刷新打开文档诊断。
-- `Oak WeChat MP XML: Show Status`：显示当前文档是否受支持、项目根目录、metadata 路径、组件数量和当前补全上下文。
-- `Oak WeChat MP XML: Show Current Props`：显示光标所在标签的属性来源和属性名。
-- `Oak WeChat MP XML: Pick Current Prop`：通过 Quick Pick 选择当前标签属性。
-- `Oak WeChat MP XML: Toggle Component Tag Hover`：切换标签悬浮详情。
+- `oak-assistant: Reload Metadata`：清理并重新读取 metadata，刷新打开文档诊断。
+- `oak-assistant: Show Status`：显示当前文档是否受支持、项目根目录、metadata 路径、组件数量和当前补全上下文。
+- `oak-assistant: Show Current Props`：显示光标所在标签的属性来源和属性名。
+- `oak-assistant: Pick Current Prop`：通过 Quick Pick 选择当前标签属性。
+- `oak-assistant: Toggle Component Tag Hover`：切换标签悬浮详情。
 
 属性选择快捷键由 manifest 提供，包含 `Ctrl+Space`、`Alt+Enter` 和 `Ctrl+Alt+Space` 的 XML/WXML 组合绑定；如果与用户 keybinding 冲突，可以直接使用命令面板。
 
@@ -527,7 +527,7 @@ Oak CLI 相关源码和生成产物：
 
 ```jsonc
 {
-  "oak.wechatMpXml.debug.enabled": true
+  "oak-assistant.debug.enabled": true
 }
 ```
 

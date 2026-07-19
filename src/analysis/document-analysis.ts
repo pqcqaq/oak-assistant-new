@@ -112,7 +112,7 @@ function createStyleDiagnostic(
 ): vscodeTypes.Diagnostic {
     const diagnostic = new vscode.Diagnostic(range, message, severity);
     diagnostic.code = code;
-    diagnostic.source = 'oak-wechat-mp-xml';
+    diagnostic.source = 'oak-assistant';
     return diagnostic;
 }
 
@@ -195,7 +195,7 @@ function createParseDiagnostic(
         }),
         vscode.DiagnosticSeverity.Error
     );
-    diagnostic.source = 'oak-wechat-mp-xml';
+    diagnostic.source = 'oak-assistant';
     return diagnostic;
 }
 
@@ -255,7 +255,7 @@ function createUnresolvedDiagnostic(
             ? vscode.DiagnosticSeverity.Warning
             : vscode.DiagnosticSeverity.Hint
     );
-    diagnostic.source = 'oak-wechat-mp-xml';
+    diagnostic.source = 'oak-assistant';
     diagnostic.code = isEvent
         ? 'oak-wxml-undeclared-method'
         : 'oak-wxml-undeclared-data';
@@ -293,7 +293,7 @@ function createUndeclaredDataDiagnostics(
             vscode.DiagnosticSeverity.Warning
         );
         diagnostic.code = 'oak-wxml-formdata-not-declared-in-data';
-        diagnostic.source = 'oak-wechat-mp-xml';
+        diagnostic.source = 'oak-assistant';
         return diagnostic;
     });
 }

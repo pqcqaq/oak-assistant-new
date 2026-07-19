@@ -30,6 +30,8 @@ const stagingRoot = fs.mkdtempSync(
 
 const projectEntries = [
     '.vscodeignore',
+    'assets',
+    'CHANGELOG.md',
     'README.md',
     'LICENSE',
     'dist',
@@ -162,8 +164,14 @@ try {
     stageTypeScriptServerPlugin();
     const oakCliManifest = stageOakCliRuntime();
 
+    const stagingScripts = {
+        ...(packageJson.scripts as Record<string, string> | undefined),
+    };
+    // The staging tree contains compiled output only; the source tree already ran this hook.
+    delete stagingScripts['vscode:prepublish'];
     const stagingManifest = {
         ...packageJson,
+        scripts: stagingScripts,
         dependencies: {
             ...packageJson.dependencies,
             // The compiled local plugin is staged as an ordinary dependency so
@@ -201,6 +209,23 @@ try {
     }
     fs.copyFileSync(stagingOutput, outputPath);
     console.log(`Created ${outputPath}`);
+    if (process.argv.includes('--publish')) {
+        const publishResult = spawnSync(
+            process.execPath,
+            [vsceCli, 'publish', '--packagePath', outputPath],
+            {
+                cwd: projectRoot,
+                encoding: 'utf8',
+                stdio: 'inherit',
+            }
+        );
+        if (publishResult.error) {
+            throw publishResult.error;
+        }
+        if (publishResult.status !== 0) {
+            throw new Error(`vsce publish exited with code ${publishResult.status}`);
+        }
+    }
 } finally {
     fs.rmSync(stagingRoot, { recursive: true, force: true });
 }

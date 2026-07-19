@@ -18,7 +18,7 @@ function createDiagnostic(
     severity: vscodeTypes.DiagnosticSeverity
 ): vscodeTypes.Diagnostic {
     const diagnostic = new vscode.Diagnostic(range, message, severity);
-    diagnostic.source = 'oak-wechat-mp-xml';
+    diagnostic.source = 'oak-assistant';
     return diagnostic;
 }
 

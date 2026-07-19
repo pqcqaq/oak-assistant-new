@@ -29,7 +29,7 @@ function getConfiguredMetadataPaths(
         return [];
     }
 
-    const config = vscode.workspace.getConfiguration('oak.wechatMpXml', folder?.uri);
+    const config = vscode.workspace.getConfiguration('oak-assistant', folder?.uri);
     const value = config.get('metadataPath', DEFAULT_METADATA_PATH);
     const values = Array.isArray(value) ? value : [value];
     return values

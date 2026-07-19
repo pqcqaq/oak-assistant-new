@@ -1,8 +1,23 @@
-# Oak WeChat MP XML 进度记录
+# oak-assistant 进度记录
 
 最后更新：2026-07-19
-当前扩展版本：`0.0.35`
+当前扩展版本：`2.0.4`
 当前仓库基线提交：`caebc20 feat: initialize Oak WeChat MP XML extension`；后续迭代以本文件和 Git 历史追踪。
+
+## 2026-07-19 oak-assistant 发布身份迁移
+
+- 用户要求目录继续保留 `oak-assistant-new`，扩展公开名称改为 `oak-assistant`，发布信息以 `../oak-assistant` 老项目为准，为后续官方 VS Code Marketplace 发布做准备。
+- 已确认旧项目最后版本是 `QCQCQC.oak-assistant@2.0.3`，含 `assets/oak_tree.png` 和 GitHub repository；迁移前新项目仍是 `oak-team.oak-wechat-mp-xml@0.0.35`。用户随后明确指定最终 publisher 为 `oak-team`。
+- 已完成 `oak-team.oak-assistant@2.0.4` 身份迁移：manifest、lockfile、公开命令/配置、诊断 source、输出通道、语言包、测试常量、README/能力文档和 VSIX 文件名均已统一；磁盘目录仍为 `oak-assistant-new`，内部 Oak CLI/runtime/缓存标识未改。
+- 新增 Marketplace 契约并通过 177/177 测试；VS Code 1.129 正常 TypeScript Host 与 TypeScript 7 fallback Host 均以新 ID 激活并通过。
+- 首次 VSIX 打包真实暴露 staging 重复执行 `vscode:prepublish`、缺少 `tsconfig.json` 的问题；修复后 `npm run package:vsix` 通过并生成 `oak-assistant-2.0.4.vsix`。
+- 解包确认 VSIX 的发布身份为 `oak-team.oak-assistant@2.0.4`，包含 `assets/oak_tree.png`、CHANGELOG 和编译运行时，不包含源码、测试、构建脚本、tsconfig 或 package lock。未执行 Marketplace 发布。
+- 使用解包后的 `extension/` 作为 `OAK_MP_XML_EXTENSION_PATH` 再次启动真实 VS Code 1.129；正常 TypeScript Host 与 TypeScript 7 fallback Host 均通过，确认发布物可直接加载。
+- 改名前真实 VS Code 1.129 normal/TS7 fallback Host 均通过，确认现有能力基线正常。
+- 测试先改为查找 `oak-team.oak-assistant` 后，真实 Host 按预期失败并报告该扩展未加载，红灯证明当前 manifest 仍使用旧 ID。
+- 用户进一步指定最终 ID 为 `oak-team.oak-assistant`；publisher 和全部身份契约已按最新要求调整。
+- 生产 manifest 已迁移为 `oak-assistant@2.0.4`，并加入老项目图标、repository、marketplace 分类/engine、`oak.config.json` 激活和 staging 后发布脚本。
+- 首次发布契约按预期暴露 lockfile 旧包名；同时发现脚本契约对实现方式约束过度，已改为验证同一 staging 脚本的 `--publish` 路径。
 
 ## 2026-07-19 Render Props 编译入口收口
 
@@ -33,7 +48,7 @@
 ## 2026-07-19 Render 虚拟 TSX debug 输出
 
 - 用户要求非小程序 render 类型注入像 WXML 虚拟 TSX 一样支持 `.cache` 调试产物，便于直接检查最终送入 tsserver 的代码。
-- 复用 `oak.wechatMpXml.debug.enabled`，不新增重复开关；计划输出到最近 package 根下的 `node_modules/.cache/oak-render-debug`，保留项目相对目录。
+- 复用 `oak-assistant.debug.enabled`，不新增重复开关；计划输出到最近 package 根下的 `node_modules/.cache/oak-render-debug`，保留项目相对目录。
 - 每个 render 同时输出虚拟 render TSX、平台合同 TS 和各自的标准 Source Map，否则单独打开 TSX 时无法继续查看其引用的 `OakRenderProps` 实体。
 - 当前阶段只新增真实 VS Code 1.129 Extension Host 红灯；确认现有生产插件不会写这些文件后才修改实现。
 - 红灯已真实运行：正常 TS Host 的 render hover/注入继续通过，但等待 `oak-render-debug/src/components/renderProbe/web.__oak_render.tsx` 10 秒后超时，Extension Host 退出码 1；缺失能力已由生产插件链路确认。

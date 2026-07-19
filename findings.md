@@ -1,5 +1,16 @@
 # 虚拟 TSX 类型重构发现
 
+## oak-assistant 发布身份基线
+
+- 旧项目 `../oak-assistant/package.json` 的身份为 `publisher=QCQCQC`、`name=oak-assistant`、`displayName=oak-assistant`、`version=2.0.3`，图标为 `assets/oak_tree.png`，仓库为 `https://github.com/pqcqaq/oak-assistant`。用户随后明确覆盖 publisher，新项目最终使用 `oak-team.oak-assistant`。
+- 迁移前新项目身份为 `oak-team.oak-wechat-mp-xml@0.0.35`；真实 Extension Host 基线也通过该旧 ID 获取扩展。用户最终指定新市场 ID 为 `oak-team.oak-assistant`。
+- 市场扩展 ID 由 `publisher.name` 决定，因此迁移必须同时更新 package manifest 和 Host 测试中的 `EXTENSION_ID`，只改 displayName 不会替换旧市场条目。
+- 新项目的 `oak-assistant.*` 命令/配置属于公开外部命名空间。作为旧 `oak-assistant` 的后继版本，应统一使用该命名空间；内部 TypeScript server package `oak-wechat-mp-typescript-plugin`、Oak CLI exports 和 `node_modules/.cache/oak-*` 不属于市场身份，不应为改名而破坏协议或缓存兼容。
+- VSIX 打包脚本已按 `packageJson.name-version` 生成输出名；主 manifest 改名后应自然生成 `oak-assistant-<version>.vsix`，但必须用解包/安装测试验证 staging manifest、图标和扩展 ID。
+- 真实 Host 红灯已锁定 marketplace ID：只把测试期望改为 `oak-team.oak-assistant` 时，VS Code 正确拒绝并报告扩展未加载；因此后续绿色结果可以证明 manifest 身份迁移真实生效，而非只改显示文案。
+- `vsce package` 会读取 staging manifest 并自动执行 `vscode:prepublish`。本项目 staging 只携带编译后的 `dist`，所以必须在源码树完成 build 后从 staging manifest 移除该 hook；否则会因临时目录没有 `tsconfig.json` 而失败。
+- 最终 VSIX manifest 为 `oak-team.oak-assistant@2.0.4`，包含旧项目图标和 CHANGELOG，不包含 `src`、`test`、`scripts`、`tsconfig` 或 package lock；内部 TypeScript server/Oak CLI 标识保持兼容。
+
 ## Render Props 编译入口重复装配
 
 - Oak CLI `tooling/scripts/build.js` 已默认调用 `createOakRenderTscPlugin(...)` 并传给 `oak-domain/lib/compiler/tscBuilder.build(...)`；默认注入的正确所有者已经存在。
@@ -23,7 +34,7 @@
 
 ## Render debug 输出
 
-- WXML debug 由扩展进程读取 `oak.wechatMpXml.debug.enabled`，写入最近 package 根的 `node_modules/.cache/oak-mp-debug`；render 虚拟代码则在 Oak CLI tsserver plugin 内生成，当前没有文件输出，也没有接收扩展设置的通道。
+- WXML debug 由扩展进程读取 `oak-assistant.debug.enabled`，写入最近 package 根的 `node_modules/.cache/oak-mp-debug`；render 虚拟代码则在 Oak CLI tsserver plugin 内生成，当前没有文件输出，也没有接收扩展设置的通道。
 - VS Code 的 TypeScript 扩展 API 提供 `configurePlugin`；外层 `oak-wechat-mp-typescript-plugin` 需要把 `onConfigurationChanged` 转发给 Oak CLI 的 WXML/render 子插件，render 子插件再按项目版本写一次 debug 产物。
 - Oak CLI 的 render TSX 依赖平台合同虚拟文件，例如 `index.__oak_render_web_types.ts`。可检查的 debug 输出必须同时包含二者，Source Map 分别指向 render 源文件和同级 `index.ts`。
 - TypeScript 可为每个 configured project 重新实例化插件 factory。仅保存某个实例收到的 `onConfigurationChanged` 会让“先开启 debug、后首次打开子项目”的新实例丢失设置；wrapper 创建 WXML/render 子插件时还必须读取并转发 `PluginCreateInfo.config`。

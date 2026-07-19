@@ -62,7 +62,7 @@ function createDiagnostic(
         severity
     );
     diagnostic.code = String(issue.code || '').toLowerCase().replaceAll('_', '-');
-    diagnostic.source = 'oak-wechat-mp-xml';
+    diagnostic.source = 'oak-assistant';
     return diagnostic;
 }
 

@@ -99,7 +99,7 @@ function analyzeWxmlTagPairs(
         diagnostic.code = issue.code === 'wxml-duplicate-attribute'
             ? 'oak-wxml-duplicate-attribute'
             : issue.code;
-        diagnostic.source = 'oak-wechat-mp-xml';
+        diagnostic.source = 'oak-assistant';
         return diagnostic;
         });
 }

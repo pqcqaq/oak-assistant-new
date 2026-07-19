@@ -1,4 +1,4 @@
-# Oak WeChat MP XML 迭代历史
+# oak-assistant 迭代历史
 
 ## 文档范围
 
@@ -148,7 +148,7 @@ WXML 解析入口
 
 - XML/WXML 文档格式化 provider。
 - 最大行宽配置和长属性列表换行。
-- `oak.wechatMpXml.debug.enabled` 配置。
+- `oak-assistant.debug.enabled` 配置。
 - 在 `node_modules/.cache/oak-mp-debug` 输出保持原始目录结构的虚拟 TSX 和 source map。
 - source map 包含标准 mappings、原始 source content 和 `x_oakMappings` 可读映射。
 - 增加格式化、debug artifact、TypeScript 映射和 Extension Host 回归测试。

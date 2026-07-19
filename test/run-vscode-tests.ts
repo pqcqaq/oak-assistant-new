@@ -353,7 +353,7 @@ function createTestWorkspace(options: any = {}) {
         fs.writeFileSync(
             path.join(vscodePath, 'settings.json'),
             JSON.stringify({
-                'oak.wechatMpXml.debug.enabled': true,
+                'oak-assistant.debug.enabled': true,
                 'js/ts.experimental.useTsgo': true,
             }, null, 2),
             'utf8'

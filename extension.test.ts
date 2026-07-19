@@ -1048,7 +1048,7 @@ test('diagnostics failures publish a visible fallback without escaping activatio
     assert.equal(published[0].diagnostics.length, 1);
     assert.equal(published[0].diagnostics[0].severity, vscodeStub.DiagnosticSeverity.Error);
     assert.equal(published[0].diagnostics[0].code, 'oak-wxml-analysis-failed');
-    assert.equal(published[0].diagnostics[0].source, 'oak-wechat-mp-xml');
+    assert.equal(published[0].diagnostics[0].source, 'oak-assistant');
     assert.match(
         published[0].diagnostics[0].message,
         /Oak WXML analysis failed: diagnostic boom/u

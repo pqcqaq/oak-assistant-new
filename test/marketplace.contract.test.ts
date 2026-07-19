@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import test from 'node:test';
+
+const projectRoot = path.resolve(__dirname, '..', '..');
+const readJson = (relativePath: string) => JSON.parse(
+    fs.readFileSync(path.join(projectRoot, relativePath), 'utf8')
+);
+
+test('uses the official oak-assistant marketplace identity', () => {
+    const manifest = readJson('package.json');
+    const lock = readJson('package-lock.json');
+
+    assert.equal(manifest.name, 'oak-assistant');
+    assert.equal(manifest.displayName, 'oak-assistant');
+    assert.equal(manifest.description, 'OAK框架辅助开发插件');
+    assert.equal(manifest.version, '2.0.4');
+    assert.equal(manifest.publisher, 'oak-team');
+    assert.equal(manifest.icon, 'assets/oak_tree.png');
+    assert.deepEqual(manifest.repository, {
+        type: 'git',
+        url: 'https://github.com/pqcqaq/oak-assistant',
+    });
+    assert.deepEqual(manifest.categories, ['Other']);
+    assert.equal(manifest.engines.vscode, '^1.94.0');
+    assert.ok(manifest.activationEvents.includes('workspaceContains:oak.config.json'));
+    assert.equal(manifest.publishConfig.registry, 'https://registry.npmjs.org/');
+    assert.equal(lock.name, manifest.name);
+    assert.equal(lock.version, manifest.version);
+    assert.equal(lock.packages[''].name, manifest.name);
+    assert.equal(lock.packages[''].version, manifest.version);
+    assert.equal(
+        fs.existsSync(path.join(projectRoot, manifest.icon)),
+        true,
+        'The marketplace icon must be packaged from the legacy oak-assistant project.'
+    );
+});
+
+test('publishes commands and settings under the oak-assistant namespace', () => {
+    const manifest = readJson('package.json');
+    const commandIds = manifest.contributes.commands.map(
+        (command: { command: string }) => command.command
+    );
+    const configurationKeys = Object.keys(manifest.contributes.configuration.properties);
+
+    assert.ok(commandIds.length > 0);
+    assert.ok(commandIds.every((command: string) => command.startsWith('oak-assistant.')));
+    assert.ok(configurationKeys.length > 0);
+    assert.ok(configurationKeys.every((key) => key.startsWith('oak-assistant.')));
+    assert.equal(manifest.contributes.configuration.title, 'oak-assistant');
+    assert.equal(manifest.scripts['vscode:prepublish'], 'npm run build');
+    assert.equal(manifest.scripts.publish, 'npm run publish:marketplace');
+    assert.match(
+        manifest.scripts['publish:marketplace'],
+        /package-vsix\.js --publish/u
+    );
+});
+
+test('keeps internal Oak TypeScript runtime identifiers stable', () => {
+    const manifest = readJson('package.json');
+
+    assert.equal(
+        manifest.contributes.typescriptServerPlugins[0].name,
+        'oak-wechat-mp-typescript-plugin'
+    );
+    assert.equal(
+        manifest.dependencies['oak-wechat-mp-typescript-plugin'],
+        'file:./typescript-plugin'
+    );
+});
+
+test('does not rerun the source prepublish build inside the compiled VSIX staging tree', () => {
+    const packageScript = fs.readFileSync(
+        path.join(projectRoot, 'scripts', 'package-vsix.ts'),
+        'utf8'
+    );
+
+    assert.match(packageScript, /delete stagingScripts\['vscode:prepublish'\]/u);
+    assert.match(packageScript, /scripts: stagingScripts/u);
+});

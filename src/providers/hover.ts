@@ -154,7 +154,7 @@ function findKnownProp(
 
 function isComponentTagHoverEnabled(document: VscodeTextDocumentLike): boolean {
     const config = vscode.workspace?.getConfiguration?.(
-        'oak.wechatMpXml',
+        'oak-assistant',
         document?.uri as vscode.Uri
     );
     return config?.get?.<boolean>('hoverComponentTags', true) !== false;
@@ -241,7 +241,7 @@ function provideHover(
 
 async function toggleComponentTagHover(): Promise<void> {
     const editor = vscode.window.activeTextEditor;
-    const config = vscode.workspace.getConfiguration('oak.wechatMpXml', editor?.document?.uri);
+    const config = vscode.workspace.getConfiguration('oak-assistant', editor?.document?.uri);
     const current = config.get<boolean>('hoverComponentTags', true) !== false;
     await config.update(
         'hoverComponentTags',

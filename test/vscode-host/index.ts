@@ -7,8 +7,8 @@ import * as vscodeApi from 'vscode';
 const runtimeRequire = createRequire(__filename);
 const vscode: any = vscodeApi;
 
-const EXTENSION_ID = 'oak-team.oak-wechat-mp-xml';
-const DIAGNOSTIC_SOURCE = 'oak-wechat-mp-xml';
+const EXTENSION_ID = 'oak-team.oak-assistant';
+const DIAGNOSTIC_SOURCE = 'oak-assistant';
 const DIAGNOSTIC_TIMEOUT = 10000;
 
 function getOakDiagnostics(uri) {
@@ -142,7 +142,7 @@ async function getFormattedDocumentText(document, options: any = {}) {
 
 function assertAnalysisFailureDiagnostic(document, extensionApi) {
     const diagnosticsCollection = vscode.languages.createDiagnosticCollection(
-        'oak-wechat-mp-xml-failure-probe'
+        'oak-assistant-failure-probe'
     );
     try {
         extensionApi.safeUpdateDiagnostics(
@@ -236,7 +236,7 @@ async function run() {
 
     if (process.env.OAK_MP_XML_TEST_MULTI_PROJECT === '1') {
         const nestedDebugConfiguration = vscode.workspace.getConfiguration(
-            'oak.wechatMpXml'
+            'oak-assistant'
         );
         await nestedDebugConfiguration.update(
             'debug.enabled',
@@ -686,7 +686,7 @@ async function run() {
             'Compiler injected i18n `t(...)` must not be reported as undeclared.'
         );
         const diagnosticProbe = vscode.languages.createDiagnosticCollection(
-            'oak-wechat-mp-xml-probe'
+            'oak-assistant-probe'
         );
         try {
             analysis.diagnostics.forEach((diagnostic, index) => {
@@ -1067,7 +1067,7 @@ async function run() {
     assert.ok(functionTokenTexts.includes('onHotelChange'));
     console.log('PASS event names and handler values use function semantic tokens');
     const debugConfiguration = vscode.workspace.getConfiguration(
-        'oak.wechatMpXml',
+        'oak-assistant',
         document.uri
     );
     assert.equal(debugConfiguration.get('debug.enabled', false), false);
@@ -1078,7 +1078,7 @@ async function run() {
     );
     assert.equal(
         vscode.workspace.getConfiguration(
-            'oak.wechatMpXml',
+            'oak-assistant',
             document.uri
         ).get('debug.enabled', false),
         true
@@ -1233,7 +1233,7 @@ async function run() {
             'utf8'
         );
         await vscode.workspace.getConfiguration(
-            'oak.wechatMpXml',
+            'oak-assistant',
             document.uri
         ).update(
             'debug.enabled',
@@ -1242,7 +1242,7 @@ async function run() {
         );
         assert.equal(
             vscode.workspace.getConfiguration(
-                'oak.wechatMpXml',
+                'oak-assistant',
                 document.uri
             ).get('debug.enabled', true),
             false

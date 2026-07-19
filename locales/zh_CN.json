@@ -41,8 +41,8 @@
         "propFrom": "{kind} 属性，来源：`{path}`。",
         "builtinAttribute": "`<{tag}>` 的 WXML 内置属性。",
         "placeholderProps": "{tag} 属性",
-        "noDeclaredProps": "Oak WeChat MP XML {tag}：没有已声明的属性。",
-        "noActiveEditor": "Oak WeChat MP XML：当前没有活动编辑器。"
+        "noDeclaredProps": "oak-assistant {tag}：没有已声明的属性。",
+        "noActiveEditor": "oak-assistant：当前没有活动编辑器。"
     },
     "completionDebug": {
         "unsupportedDocument": "不支持的文档，语言={language}，路径={path}",
@@ -167,18 +167,18 @@
         "customDocumentation": "该组件触发自定义事件 `{event}`，可使用此属性绑定处理器。"
     },
     "command": {
-        "metadataReloaded": "Oak WeChat MP XML 组件元数据已重新加载。",
-        "componentHoverToggled": "Oak WeChat MP XML 组件标签悬浮提示{state}。"
+        "metadataReloaded": "oak-assistant 组件元数据已重新加载。",
+        "componentHoverToggled": "oak-assistant 组件标签悬浮提示{state}。"
     },
     "warning": {
-        "typescript7Unsupported": "Oak WeChat MP XML 检测到 TypeScript {version}。TypeScript 7 不会加载 tsserver 插件。请切换到 TypeScript 6 或更低版本，并重启 VS Code，以获得完整的 Oak 小程序语言能力。在此之前仍会保留基于元数据的补全、悬浮、跳转和静态诊断能力。",
+        "typescript7Unsupported": "oak-assistant 检测到 TypeScript {version}。TypeScript 7 不会加载 tsserver 插件。请切换到 TypeScript 6 或更低版本，并重启 VS Code，以获得完整的 Oak 小程序语言能力。在此之前仍会保留基于元数据的补全、悬浮、跳转和静态诊断能力。",
         "selectCompatibleTypeScript": "选择 TypeScript 版本",
         "openTypeScriptSettings": "打开 TypeScript 设置"
     },
     "status": {
         "components": "组件数={count}",
-        "message": "Oak WeChat MP XML：{status}",
-        "currentProps": "Oak WeChat MP XML {tag}：{props}"
+        "message": "oak-assistant：{status}",
+        "currentProps": "oak-assistant {tag}：{props}"
     },
     "log": {
         "error": "错误",
@@ -188,7 +188,7 @@
         "completion": "补全",
         "debug": "调试",
         "pickProp": "选择属性",
-        "activated": "Oak WeChat MP XML 已激活（语言={locale}）。",
+        "activated": "oak-assistant 已激活（语言={locale}）。",
         "typescriptFull": "检测到兼容的 TypeScript，已启用虚拟 TSX 语言能力。",
         "typescriptFallback": "TypeScript {version} 不支持 Oak tsserver 插件，已启用元数据回退能力。",
         "typescriptDebugArtifacts": "虚拟 TSX={virtual} | source map={map}",

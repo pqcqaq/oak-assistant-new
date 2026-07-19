@@ -101,7 +101,7 @@ function loadMetadataDocument(
             version: json?.version,
         };
     } catch (error) {
-        console.warn(`[oak-wechat-mp-xml] ${t('log.metadataReadFailed', {
+        console.warn(`[oak-assistant] ${t('log.metadataReadFailed', {
             error: error instanceof Error ? error.message : String(error),
             file: filePath,
         })}`);

@@ -12,7 +12,7 @@ const {
 
 const DEFAULT_METADATA_PATH =
     'node_modules/.cache/oak-cli-wechat-mp-props/wechat-mp-component-props.json';
-const OUTPUT_CHANNEL_NAME = 'Oak WeChat MP XML';
+const OUTPUT_CHANNEL_NAME = 'oak-assistant';
 const TEMPLATE_LANGUAGES = ['xml', 'html', 'wxml'];
 const TEMPLATE_FILE_PATTERNS = [
     '**/src/pages/**/index.xml',

@@ -1,8 +1,8 @@
-# Oak WeChat MP XML
+# oak-assistant
 
-Oak WeChat MP XML 是面向 Oak 小程序项目的 VS Code 编辑器扩展。它为 `index.xml`、`index.wxml` 以及 Oak 页面/组件目录中的 WXML 模板提供语法高亮、诊断、补全、悬浮、跳转、格式化和 TypeScript 级别的模板智能提示。
+oak-assistant 是面向 Oak 小程序项目的 VS Code 编辑器扩展。它为 `index.xml`、`index.wxml` 以及 Oak 页面/组件目录中的 WXML 模板提供语法高亮、诊断、补全、悬浮、跳转、格式化和 TypeScript 级别的模板智能提示。
 
-当前项目是从 `oak-cli/tooling/vscode/oak-wechat-mp-xml` 拆出的独立插件项目，当前扩展版本为 `0.0.35`。编辑器能力独立演进，但仍复用 Oak CLI 生成的 metadata、共享 WXML 分析器和虚拟 TSX runtime。
+当前项目是从 `oak-cli/tooling/vscode/oak-wechat-mp-xml` 拆出的独立插件项目，仓库目录保持为 `oak-assistant-new`，扩展市场 ID 为 `oak-team.oak-assistant`，当前版本为 `2.0.4`。编辑器能力独立演进，但仍复用 Oak CLI 生成的 metadata、共享 WXML 分析器和虚拟 TSX runtime。
 
 ## 能力边界
 
@@ -11,7 +11,7 @@ Oak WeChat MP XML 是面向 Oak 小程序项目的 VS Code 编辑器扩展。它
 | 层 | 负责内容 | 运行位置 |
 | --- | --- | --- |
 | Oak CLI | 小程序编译期 WXML/XML 检查、原生组件属性数据、模板符号 metadata、虚拟 TSX、TypeScript build diagnostics、共享 LESS/WXML 分析器 | `oak-cli` 构建流程 |
-| Oak WeChat MP XML | VS Code 语言服务、编辑器诊断、补全、悬浮、跳转、格式化、语义着色、Rainbow Tags、tsserver plugin 接入 | VS Code Extension Host |
+| oak-assistant | VS Code 语言服务、编辑器诊断、补全、悬浮、跳转、格式化、语义着色、Rainbow Tags、tsserver plugin 接入 | VS Code Extension Host |
 
 扩展把 `@xuchangzju/oak-cli` 声明为 peer dependency，开发时优先从当前 Oak 项目的 `node_modules/@xuchangzju/oak-cli` 读取公开的 `wechat-mp/runtime` 与 `wechat-mp/shared/*` 导出；找不到项目依赖时，VSIX 自身会提供同名的精简公共 runtime 快照。快照只包含编辑器所需的虚拟 TSX、WXML/LESS 分析器和原生组件数据，不包含完整 CLI 命令行实现。本地联调时也可以使用同级 `../oak-cli`，非常规目录通过 `OAK_CLI_ROOT` 指定。
 
@@ -79,19 +79,19 @@ Oak CLI 在构建小程序时会复用同一套模型：
 ```jsonc
 {
   // 可以是相对工作区路径、绝对路径或路径数组
-  "oak.wechatMpXml.metadataPath": "node_modules/.cache/oak-cli-wechat-mp-props/wechat-mp-component-props.json",
+  "oak-assistant.metadataPath": "node_modules/.cache/oak-cli-wechat-mp-props/wechat-mp-component-props.json",
 
   // 是否在组件标签名上显示完整属性悬浮
-  "oak.wechatMpXml.hoverComponentTags": true,
+  "oak-assistant.hoverComponentTags": true,
 
   // 是否启用 Rainbow Tags
-  "oak.wechatMpXml.rainbowTags.enabled": true,
+  "oak-assistant.rainbowTags.enabled": true,
 
   // XML/WXML 格式化的最大行宽
-  "oak.wechatMpXml.format.maxLineLength": 120,
+  "oak-assistant.format.maxLineLength": 120,
 
   // 输出 WXML/render 虚拟代码和 source map 到 node_modules/.cache
-  "oak.wechatMpXml.debug.enabled": false
+  "oak-assistant.debug.enabled": false
 }
 ```
 
@@ -99,11 +99,11 @@ Oak CLI 在构建小程序时会复用同一套模型：
 
 可用命令：
 
-- `Oak WeChat MP XML: Reload Metadata`：重新读取 metadata 并刷新所有诊断。
-- `Oak WeChat MP XML: Show Status`：查看当前工作区、组件数量和 metadata 路径。
-- `Oak WeChat MP XML: Show Current Props`：查看光标所在组件的属性来源。
-- `Oak WeChat MP XML: Pick Current Prop`：打开当前标签的属性补全。
-- `Oak WeChat MP XML: Toggle Component Tag Hover`：切换组件标签悬浮详情。
+- `oak-assistant: Reload Metadata`：重新读取 metadata 并刷新所有诊断。
+- `oak-assistant: Show Status`：查看当前工作区、组件数量和 metadata 路径。
+- `oak-assistant: Show Current Props`：查看光标所在组件的属性来源。
+- `oak-assistant: Pick Current Prop`：打开当前标签的属性补全。
+- `oak-assistant: Toggle Component Tag Hover`：切换组件标签悬浮详情。
 
 ## 本地开发
 
@@ -149,7 +149,7 @@ npm run package:vsix
 Extension Host 测试默认使用 VS Code `1.129.0`。可以通过 `OAK_VSCODE_EXECUTABLE` 指定本机 Code.exe；如果已经安装了打包后的扩展，可以通过 `OAK_MP_XML_EXTENSION_PATH` 让测试直接加载安装目录：
 
 ```powershell
-$env:OAK_MP_XML_EXTENSION_PATH = "$env:USERPROFILE\.vscode\extensions\oak-team.oak-wechat-mp-xml-0.0.33"
+$env:OAK_MP_XML_EXTENSION_PATH = "$env:USERPROFILE\.vscode\extensions\oak-team.oak-assistant-2.0.4"
 $env:OAK_VSCODE_EXECUTABLE = 'D:\Develop\Projects\oak\oak-cli\.vscode-test\vscode-win32-x64-archive-1.129.0\Code.exe'
 npm run test:vscode
 ```
@@ -158,8 +158,10 @@ npm run test:vscode
 
 ```powershell
 npm run package:vsix
-code --install-extension .\oak-wechat-mp-xml-0.0.33.vsix --force
+code --install-extension .\oak-assistant-2.0.4.vsix --force
 ```
+
+发布到 VS Code Marketplace 前配置 `VSCE_PAT`，然后执行 `npm run publish:marketplace`。该命令复用与本地打包相同的 staging 流程，先生成完整 VSIX，再以 `oak-team.oak-assistant` 身份发布。
 
 VSIX 使用临时 staging 目录，包含扩展运行文件、生产依赖、`@xuchangzju/oak-cli` 公共 WXML runtime 快照、语法文件和语言包；完整 Oak CLI、测试、`.vscode-test`、`package-lock.json`、构建脚本和项目进度文档不会进入安装包。这样在一个上级目录中打开多个 Oak 项目时，每个项目仍优先读取自己的 `node_modules`，没有本地依赖时则回退到 VSIX 快照。
 
@@ -167,7 +169,7 @@ VSIX 使用临时 staging 目录，包含扩展运行文件、生产依赖、`@x
 
 ### 输出 `Invalid argument` 但编辑器没有红线
 
-先执行 `Oak WeChat MP XML: Show Status`，确认当前文件命中了 Oak 模板路径，并确认 metadata 文件存在。插件会把分析异常写入 `Oak WeChat MP XML` 输出通道，并发布 `oak-wxml-analysis-failed` 可见诊断；如果仍无红线，请检查 VS Code 是否加载了新 VSIX 而不是旧版本。
+先执行 `oak-assistant: Show Status`，确认当前文件命中了 Oak 模板路径，并确认 metadata 文件存在。插件会把分析异常写入 `oak-assistant` 输出通道，并发布 `oak-wxml-analysis-failed` 可见诊断；如果仍无红线，请检查 VS Code 是否加载了新 VSIX 而不是旧版本。
 
 ### TypeScript 7 警告
 
@@ -184,7 +186,7 @@ TypeScript 7/tsgo 当前不能加载 VS Code TypeScript server plugin。请在 T
 
 ### 虚拟 TSX 与源代码不一致
 
-打开 `oak.wechatMpXml.debug.enabled` 后触发对应文件的 TypeScript 检查。WXML 产物位于所属 Oak 项目（向上最近的 `package.json`）的 `node_modules/.cache/oak-mp-debug/`；`web.tsx`、`web.pc.tsx`、`render.native.tsx` 等 render 产物位于同一项目的 `node_modules/.cache/oak-render-debug/`。map 中包含标准 source map、`sourcesContent` 和 `x_oakMappings` 可读映射，render TSX 指向原 render，平台合同指向同级 `index.ts`。
+打开 `oak-assistant.debug.enabled` 后触发对应文件的 TypeScript 检查。WXML 产物位于所属 Oak 项目（向上最近的 `package.json`）的 `node_modules/.cache/oak-mp-debug/`；`web.tsx`、`web.pc.tsx`、`render.native.tsx` 等 render 产物位于同一项目的 `node_modules/.cache/oak-render-debug/`。map 中包含标准 source map、`sourcesContent` 和 `x_oakMappings` 可读映射，render TSX 指向原 render，平台合同指向同级 `index.ts`。
 
 ## 项目结构
 

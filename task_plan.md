@@ -20,6 +20,10 @@
 
 让 `oak-cli build --target tsc` 默认装配 render props 注入插件，并提供 `--disablePropsInject` 显式禁用。业务包不得再直接调用 tscBuilder 后手写 `loadRenderPlugin`；无前端组件的 backend 包必须通过禁用参数走同一 Oak CLI 编译入口。
 
+## 2026-07-19 oak-assistant 发布身份迁移目标
+
+保持仓库目录为 `oak-assistant-new`，将 VS Code 扩展的公开身份迁移为用户指定的 `oak-team.oak-assistant`；名称、图标、仓库地址、版本延续和市场发布方式参考旧项目 `../oak-assistant`。现有 WXML/render 能力继续保留，扩展命令、配置、输出通道、测试与 VSIX 文件名统一使用 `oak-assistant`，内部 Oak CLI runtime、缓存路径和 TypeScript server package 名保持技术兼容。
+
 ## 阶段
 
 - [completed] 梳理 Oak CLI 虚拟 TSX、source map、context 类型生成和 oak-frontend-base 类型入口。
@@ -44,6 +48,12 @@
 - [in_progress] 先用真实 Extension Host 和虚拟 TSX 契约锁定由组件 tag key 生成的可读组件名。
 - [pending] 实现 tag key 到 PascalCase TypeScript 标识符的规范化、冲突处理和编译产物同步。
 - [pending] 回归插件、真实工作区、Oak CLI build，递增版本并更新文档/VSIX。
+
+## oak-assistant 发布身份迁移里程碑
+
+- [completed] P1：对比新旧 package manifest、图标、发布脚本和扩展 ID，并用真实 VS Code Host 记录旧身份基线。
+- [completed] P2：迁移 marketplace 元数据、外部命令/配置命名空间、测试常量、文案与 package lock，不重命名磁盘目录。
+- [completed] P3：运行契约测试和真实 VS Code Host，生成并解包 VSIX，验证 `oak-team.oak-assistant` 安装身份和发布文件完整性。
 
 ## Render Props 自动推导里程碑
 
@@ -133,6 +143,9 @@
 | 首次补红灯 fixture 的补丁因引号上下文不匹配 | 1 | 读取精确行后拆成小补丁，不重复原补丁 |
 | 第一版 typed helper 将非法静态值诊断从 TS2322 改成 TS2345 | 1 | 增加类型化重载和宽容回退重载，候选来自前者，非法值继续由 JSX 产生 TS2322 |
 | 首次修复 Host 后旧 oak-card 空标签测试未匹配新增 currentStep 的整行 | 1 | 同步两处 fixture 替换源字符串后完整 Host 通过 |
+| 首次并行读取旧项目发布文件时猜错 `locales/package.nls*.json` 路径 | 1 | package NLS 位于项目根目录；后续先用 `fd` 枚举再读取，不重复错误路径 |
+| 首次发布契约仍读到 lockfile 旧包名，且测试误要求脚本字面调用 `package:vsix` | 1 | 用 npm 同步根 lock 元数据；契约改为验证 staging 发布脚本的 `--publish` 路径，避免硬编码版本 VSIX 文件名 |
+| 首次 2.0.4 VSIX staging 在临时目录重复执行 `vscode:prepublish` | 1 | 源码树先完成 build；写入 staging manifest 时移除该 hook，契约测试锁定处理方式，真实 `npm run package:vsix` 随后通过 |
 
 ## 约束
 

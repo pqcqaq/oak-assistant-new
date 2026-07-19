@@ -63,7 +63,7 @@ function createVscode({
                 return {
                     get(name, defaultValue) {
                         if (
-                            section === 'oak.wechatMpXml'
+                            section === 'oak-assistant'
                             && name === 'debug.enabled'
                         ) {
                             return renderDebug;

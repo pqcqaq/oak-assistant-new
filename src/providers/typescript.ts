@@ -331,7 +331,7 @@ class OakTypeScriptTemplateService {
 
     isDebugEnabled(document: vscode.TextDocument): boolean {
         return vscode.workspace.getConfiguration(
-            'oak.wechatMpXml',
+            'oak-assistant',
             document.uri
         ).get<boolean>('debug.enabled', false) === true;
     }
@@ -727,7 +727,7 @@ class OakTypeScriptTemplateService {
                 severity
             );
             value.code = `TS${diagnostic.code}`;
-            value.source = 'oak-wechat-mp-xml';
+            value.source = 'oak-assistant';
             value.tags = [
                 ...(diagnostic.reportsDeprecated
                     ? [vscode.DiagnosticTag.Deprecated]

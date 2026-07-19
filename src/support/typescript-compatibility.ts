@@ -135,7 +135,7 @@ async function configureOakTypeScriptPlugin(
             renderDebug: {
                 enabled: getConfigurationBoolean(
                     vscode,
-                    'oak.wechatMpXml',
+                    'oak-assistant',
                     'debug.enabled'
                 ),
             },
