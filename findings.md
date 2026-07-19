@@ -138,3 +138,20 @@
 - 真实 Host 修改 sibling `index.ts` 后，tsserver project version 变化会使 render virtual contract 重建；completion 能看到新增字段，说明缓存失效链路在编辑器侧成立，而非只在一次性编译器测试成立。
 - 当前 render 专项分支覆盖率 94.21%，未将命令门禁提高到分支 95%，因为剩余分支主要是底层 CompilerHost/TypeChecker 的互斥 fallback 组合；行 100%、函数 97.01% 已满足发布级实现覆盖目标。
 - renderTypeScript 11 个 contract/host 测试覆盖标准平台、解构参数、memo/forwardRef/manual opt-out、renderProps fallback、malformed input、declaration emit、source map、watch host 和 canonical path；行覆盖 96.49%、函数 97.01%、分支 85.25%。
+
+## 2026-07-19 Render Props 类型推导纠偏发现
+
+- `oak-frontend-base` 提交 `5a167e16` 在 `OakComponentOption` 中加入了 `renderProps: OakRenderPropsOptions`。这是为了解决 render-only 字段反例而增加的公共运行时 API，超出用户要求，必须移除；render 推导能力应完全由 oak-cli 编译期完成。
+- 真实 TripSlayer Program 生成的错误 companion contract 为：`__OakRenderData = WechatMiniprogram.Component.DataOption & WechatMiniprogram.Component.DataOption & __OakRenderProperties & {} & ComponentProps<...>`。`formData` 实际返回的 `hotel/systemId/brandOptions/areaOptions/createMode` 完全没有进入合同。
+- 根因是 `renderContract.ts` 使用 `optionTypeArguments[7]` 作为 FormedData；Oak 的泛型上下文在该组件中将其宽化为 `DataOption`。必须改为读取 `formData` 函数/方法的 TypeChecker call signature return type，并按返回对象的所有属性生成可移植类型。
+- 当 render 没有显式 `data` 时，不能把 `optionTypeArguments[8]` 的宽泛 `DataOption` 注入合同；应使用实际 `data` section 类型或 `{}`。methods 同样必须使用 index.ts methods initializer 的成员签名，而不是宽泛泛型。
+- props hover 验收必须直接检查 `vscode.executeHoverProvider` 在 `props`、`data`、`methods` 上包含完整字段和函数签名；只验证字段 completion 不足以证明合同可读。
+
+## 2026-07-19 Render Props 类型推导最终验证
+
+- Oak CLI contract 测试最终为 20/20，通过率 100%；renderTypeScript 覆盖率为 97.42% 行、96.77% 函数，超过 95% 门槛。
+- 合同推导现在逐个读取 `formData` 函数体的 return 表达式，缺失分支字段变为可选；RowWithActions 单行映射为 `EntityDict[Entity]["Schema"]`，数组映射为 Schema 数组；properties 仅用于同名 any/undefined 的 TypeChecker 精化，不再泄漏字段。
+- 普通 render 函数即使已有手写 props 类型，也会在虚拟 TSX 中替换为 sibling OakComponent 合同；`@oak-render-manual-props` 和 forwardRef 外层泛型仍可明确退出。
+- TripSlayer 真实 Program 合同为：`hotel?: EntityDict["hotel"]["Schema"]`、`systemId: string`、`brandOptions: BrandOption[]`、`areaOptions: AreaOption[]`、`createMode: boolean`，methods 为 `submitHotel(values: HotelFormValues): Promise<void>`。
+- TripSlayer `npm run build:es` 已真实经过 Oak tscBuilder，自动注入后报告 58 个业务类型错误；这些是旧 render 手写字段与 index.ts 实际声明不一致的暴露结果，未修改业务代码。
+- Oak CLI 全插件测试 384/384 通过；assistant contracts 172/172 通过；真实 VS Code 1.129 Extension Host 的正常 TypeScript 与 TS7 fallback 两条路径均通过，props hover 展开多分支 data 与 methods。

@@ -394,22 +394,34 @@ async function run() {
             vscode.Uri.file(renderPath)
         );
         await vscode.window.showTextDocument(renderDocument, { preview: false });
+        const propsHover = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            renderDocument.uri,
+            renderDocument.positionAt(renderDocument.getText().indexOf('props') + 2)
+        );
+        const propsHoverText = getHoverText(propsHover);
+        assert.match(
+            propsHoverText,
+            /data[\s\S]*count[\s\S]*summary[\s\S]*brandOptions[\s\S]*areaOptions[\s\S]*methods[\s\S]*setCount[\s\S]*submitHotel/u,
+            `Expected props hover to expose inferred data and methods, got: ${propsHoverText}`
+        );
+        console.log('PASS render props hover exposes complete inferred data and methods');
         const renderCompletions = await waitForCompletion(
             renderDocument,
             'data.',
             'count'
         );
         assert.ok(
-            renderCompletions.some((label) => label.startsWith('label')),
-            `Expected render data label completion: ${renderCompletions.join(', ')}`
-        );
-        assert.ok(
             renderCompletions.includes('summary'),
             `Expected render data summary completion: ${renderCompletions.join(', ')}`
         );
         assert.ok(
-            renderCompletions.some((label) => label.startsWith('width')),
-            `Expected render data width completion: ${renderCompletions.join(', ')}`
+            renderCompletions.some((label) => label.startsWith('brandOptions')),
+            `Expected render data brandOptions completion: ${renderCompletions.join(', ')}`
+        );
+        assert.ok(
+            renderCompletions.some((label) => label.startsWith('areaOptions')),
+            `Expected render data areaOptions completion: ${renderCompletions.join(', ')}`
         );
         const countOffset = renderDocument.getText().indexOf('data.count') + 6;
         const countHovers = await vscode.commands.executeCommand(
@@ -480,8 +492,8 @@ async function run() {
         );
         const originalRenderIndex = renderIndexDocument.getText();
         const refreshedRenderIndex = originalRenderIndex.replace(
-            'type ProbeData = { count: number };',
-            'type ProbeData = { count: number; refreshed: boolean };'
+            'type ProbeData = { count: number; shared: string };',
+            'type ProbeData = { count: number; shared: string; refreshed: boolean };'
         );
         assert.notEqual(
             refreshedRenderIndex,

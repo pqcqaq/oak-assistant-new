@@ -67,6 +67,12 @@
 - `npm run package:vsix` 通过，生成 `oak-wechat-mp-xml-0.0.33.vsix`；VSIX 内 `extension/package.json` 的版本确认是 `0.0.33`。
 - 版本变更前后真实 VS Code Host 均通过；本次只改变发布版本和文档，不改变运行时代码。
 
+## 2026-07-19 Render Props 类型推导纠偏
+
+- 用户指出两项问题：`oak-frontend-base` 被擅自增加 `renderProps` 公共字段；TripSlayer `hotel/upsert/web.pc.tsx` 中自动合同把 `brandOptions` 等 formData 字段推导成 `any`。
+- 已先启动真实 VS Code 1.129 Extension Host，正常 TypeScript Host 与 TS7 fallback 均通过既有 fixture；随后用真实 TripSlayer Program 生成 companion contract，确认当前合同错误为 `__OakRenderData = WechatMiniprogram.Component.DataOption & ... & {}`，没有包含 `hotel/systemId/brandOptions/areaOptions/createMode`。
+- TripSlayer `index.ts` 的 `formData` 明确返回上述字段，说明问题在 Oak CLI 使用了宽泛 `optionTypeArguments[7]`，没有使用 formData 函数实际 return 类型；本阶段先保留红灯证据，不修改 TripSlayer 用户文件。
+
 ## 2026-07-19 对外 API / lib 对齐审计
 
 - 已确认插件仓库在上一个任务提交后干净；同级 `oak-cli` 仍有源码与 `lib` 的未提交改动，后续审计必须保留并验证这些改动。
@@ -214,3 +220,11 @@ VS Code 测试日志中出现的 updater mutex 和内置 Mermaid 扩展 API 警�
 - Oak CLI build 侧 `xml-props` 同步接入 `componentGenerics`：所有抽象节点进入合法标签作用域，default 组件进入属性检查、metadata 和虚拟 TSX descriptor。
 - Oak CLI `npm run build` 通过；`xml-props.test.js` 12/12 通过，包含 default 组件属性诊断和虚拟 TSX 真实 import。
 - `oak-wechat-mp-xml-0.0.32.vsix` 已解包到临时扩展目录并作为 `OAK_MP_XML_EXTENSION_PATH` 运行完整正常/fallback Extension Host，两套均通过；VS Code 测试宿主的 mutex/Mermaid API 警告不影响退出码 0。
+
+## 2026-07-19 Render Props 类型推导纠偏完成
+
+- 已回滚 `oak-frontend-base` 未经授权的 `renderProps` 公共类型扩展，frontend 工作区保持干净。
+- Oak CLI 已改为从 sibling `index.ts` 的真实 data、formData 每个 return 分支和 methods initializer 读取 TypeChecker 类型，准确生成 entity、isList、data 和 methods 合同。
+- 普通 render 的旧显式 props 类型也会在虚拟 TSX 中被自动合同替换；props hover 会完整显示 data/methods。
+- TripSlayer `hotel/upsert` 真实合同精确符合目标；`build:es` 注入后暴露 58 个既有业务类型问题，按用户要求保留给后续修复。
+- 验证通过：Oak CLI render 20/20（97.42% 行、96.77% 函数）、Oak CLI plugins 384/384、assistant contracts 172/172、真实 VS Code Host 正常/TS7 fallback。

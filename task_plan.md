@@ -52,8 +52,12 @@
 - [completed] M6：迁移 login/list/web.pc/native 真实组件，覆盖 forwardRef 正反 fixture，并为 `extraFile/upload` 明确 render-only manual opt-out；全量回归和最终提交已完成。
 - [completed] M7：补齐旧手写合同类型债务测试，覆盖 properties、formData、methods、实体/列表、runtime data 和平台扩展，并断言诊断精确映射到真实源码。
 - [completed] M8：补齐同一 TypeScript Host 的 index/render 缓存刷新、多平台合同隔离和真实 VS Code Extension Host 回归；更新覆盖率与追踪记录后提交。
+- [completed] M9：移除未经授权的 `oak-frontend-base` `renderProps` 公共类型改动，并以真实组件红灯锁定 formData 多 return、data/methods 和 props hover 的正确合同。
+- [completed] M10：让 Oak CLI 用 TypeChecker 展平真实 data/formData/methods 成员，生成 `WebComponentProps<EntityDict, Entity, IsList, Data, Methods>`，补齐 TripSlayer/Extension Host/全量构建回归。
 
 ## 遇到的错误
+
+> M9/M10 已完成：Oak CLI 推导合同、显式 render 类型替换、真实 TripSlayer/VS Code Host 回归均已通过；TripSlayer 仍保留 58 个由新合同暴露的业务错误，待业务侧修复。
 
 | 错误 | 尝试次数 | 处理 |
 | --- | ---: | --- |
