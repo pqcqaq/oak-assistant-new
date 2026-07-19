@@ -1,7 +1,7 @@
 # Oak WeChat MP XML 进度记录
 
 最后更新：2026-07-19
-当前扩展版本：`0.0.32`
+当前扩展版本：`0.0.33`
 当前仓库基线提交：`caebc20 feat: initialize Oak WeChat MP XML extension`；后续迭代以本文件和 Git 历史追踪。
 
 ## 2026-07-19 非小程序 Render Props 自动推导设计
@@ -60,6 +60,12 @@
 - 真实 `oak-assistant-new/npm run test:vscode` 已重新启动 VS Code 1.129 Extension Host：新增 sibling `index.ts` 编辑后 completion 刷新测试通过，正常 Host 与 TS7 fallback 均退出码 0。
 - `oak-assistant-new/npm run test:contracts` 通过：172/172；`npm run package:vsix` 通过并生成 `oak-wechat-mp-xml-0.0.32.vsix`，无新增提交文件。
 - M7/M8 已完成；提交前只保留 Oak CLI 源码/lib/契约测试和 assistant Host/追踪文档修改，未触碰其他仓库既有用户文件。
+
+## 2026-07-19 版本发布
+
+- 扩展补丁版本从 `0.0.32` 升至 `0.0.33`，同步更新 `package.json`、`package-lock.json`、README 安装示例和能力文档当前版本。
+- `npm run package:vsix` 通过，生成 `oak-wechat-mp-xml-0.0.33.vsix`；VSIX 内 `extension/package.json` 的版本确认是 `0.0.33`。
+- 版本变更前后真实 VS Code Host 均通过；本次只改变发布版本和文档，不改变运行时代码。
 
 ## 2026-07-19 对外 API / lib 对齐审计
 

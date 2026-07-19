@@ -2,7 +2,7 @@
 
 本文档是 `oak-assistant-new` 的完整能力和维护上下文。后续会话在修改插件、Oak CLI 的 WXML 共享层或 TypeScript 协议前，应先阅读本文档，再查看对应源码和契约测试。
 
-文档对应的当前版本：`oak-wechat-mp-xml 0.0.32`。当前 Oak CLI 工作区版本：`@xuchangzju/oak-cli 5.0.3`。
+文档对应的当前版本：`oak-wechat-mp-xml 0.0.33`。当前 Oak CLI 工作区版本：`@xuchangzju/oak-cli 5.0.3`。
 
 ## 1. 插件解决什么问题
 
