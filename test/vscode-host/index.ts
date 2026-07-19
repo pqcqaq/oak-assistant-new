@@ -714,7 +714,7 @@ async function run() {
 
     const extension = vscode.extensions.getExtension(EXTENSION_ID);
     assert.ok(extension, `${EXTENSION_ID} was not loaded in the Extension Host.`);
-    assert.equal(extension.packageJSON.version, '3.1.0');
+    assert.equal(extension.packageJSON.version, '3.1.1');
     assert.equal(
         extension.packageJSON.repository?.url,
         'https://github.com/pqcqaq/oak-assistant-new'

@@ -15,7 +15,7 @@ test('uses the official oak-assistant marketplace identity', () => {
     assert.equal(manifest.name, 'oak-assistant-new');
     assert.equal(manifest.displayName, 'Oak Assistant (oak-team)');
     assert.equal(manifest.description, 'OAK框架辅助开发插件');
-    assert.equal(manifest.version, '3.1.0');
+    assert.equal(manifest.version, '3.1.1');
     assert.equal(manifest.publisher, 'oak-team');
     assert.equal(manifest.icon, 'assets/oak_tree.png');
     assert.deepEqual(manifest.repository, {

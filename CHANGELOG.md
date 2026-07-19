@@ -2,6 +2,12 @@
 
 All notable changes to the "oak-assistant" extension are documented in this file.
 
+## [3.1.1] - 2026-07-20
+
+- Reduced repeated Render contract analysis across Web, Web PC, and Native platforms.
+- Avoided unnecessary TypeScript project graph updates when virtual Render scripts are unchanged.
+- Improved watch-mode Render analysis reuse and added real multi-project editor responsiveness coverage.
+
 ## [3.1.0] - 2026-07-19
 
 - Added cached i18n diagnostics for open Web, Web PC, Native, XML, and WXML render files.

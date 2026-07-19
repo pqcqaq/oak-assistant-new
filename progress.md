@@ -1,8 +1,14 @@
 # oak-assistant 进度记录
 
-最后更新：2026-07-19
-当前扩展版本：`3.1.0`
+最后更新：2026-07-20
+当前扩展版本：`3.1.1`
 当前仓库基线提交：`caebc20 feat: initialize Oak WeChat MP XML extension`；后续迭代以本文件和 Git 历史追踪。
+
+## 2026-07-20 3.1.1 发布
+
+- VSIX 内嵌最新 Oak CLI Render runtime，包含多平台合同分析复用、watch 分析 Program 复用和虚拟脚本按需更新项目图。
+- `npm test` 通过：177/177 契约测试，以及正常 TypeScript / TS7 fallback 两套真实 VS Code Host。
+- `npm run publish:marketplace` 成功发布 `oak-team.oak-assistant-new v3.1.1`。
 
 ## 2026-07-19 XML/WXML Render i18n 补齐
 
