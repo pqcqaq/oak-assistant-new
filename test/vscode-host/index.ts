@@ -7,7 +7,7 @@ import * as vscodeApi from 'vscode';
 const runtimeRequire = createRequire(__filename);
 const vscode: any = vscodeApi;
 
-const EXTENSION_ID = 'oak-team.oak-assistant';
+const EXTENSION_ID = 'oak-team.oak-assistant-new';
 const DIAGNOSTIC_SOURCE = 'oak-assistant';
 const DIAGNOSTIC_TIMEOUT = 10000;
 

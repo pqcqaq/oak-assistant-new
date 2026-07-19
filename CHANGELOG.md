@@ -4,7 +4,7 @@ All notable changes to the "oak-assistant" extension are documented in this file
 
 ## [3.0.0] - 2026-07-19
 
-- Established `oak-assistant-new` as the standalone source repository for `oak-team.oak-assistant`.
+- Established `oak-assistant-new` as the standalone source repository and unique Marketplace name for `oak-team.oak-assistant-new`.
 - Added Oak CLI-backed render props inference for Web, Web PC, and Native render files.
 - Added tolerant WXML parsing, virtual TSX diagnostics, literal prop completion, and debug artifacts.
 - Added first-definition LESS declaration previews while preserving multi-definition navigation.

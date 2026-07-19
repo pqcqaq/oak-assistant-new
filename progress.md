@@ -314,6 +314,11 @@ VS Code 测试日志中出现的 updater mutex 和内置 Mermaid 扩展 API 警�
 
 - 用户确认正式源码仓库为 `https://github.com/pqcqaq/oak-assistant-new`，旧 marketplace 契约中的 `oak-assistant` 仓库地址已同步纠正。
 - 真实 VS Code 1.129 Host 先以 `3.0.0` 断言对 `2.0.4` manifest 形成红灯，再统一更新 manifest、lockfile、README、CHANGELOG 和发布契约。
-- `3.0.0` 代表独立插件新版，市场 ID 继续保持 `oak-team.oak-assistant`，内部 Oak CLI/runtime 标识保持兼容。
+- `3.0.0` 代表独立插件新版；初始市场 ID 为 `oak-team.oak-assistant`，随后因 Marketplace 全局名称冲突按下方记录调整。
 - 发布前验证完成：契约测试 177/177，真实 VS Code 1.129 正常 TypeScript/TS7 fallback Host 均通过；`npm run package:vsix` 生成 `oak-assistant-3.0.0.vsix`。
 - 已从 VSIX 读取 staging manifest，确认 `name=oak-assistant`、`publisher=oak-team`、`version=3.0.0`、repository 为 `oak-assistant-new`。当前未配置 `VSCE_PAT`，未执行 Marketplace 发布。
+
+## 2026-07-19 Marketplace 唯一名称调整
+
+- 发布 `oak-team.oak-assistant@3.0.0` 时，Marketplace 返回该扩展名已被旧 `QCQCQC.oak-assistant` 占用；官方不支持跨 publisher 转移，也不会因下架释放名称。
+- 按用户要求将唯一 name 改为 `oak-assistant-new`，保留 `displayName=oak-assistant`、命令/配置命名空间和内部协议；新 Marketplace ID 为 `oak-team.oak-assistant-new`，打包输出名为 `oak-assistant-new-3.0.0.vsix`。

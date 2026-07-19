@@ -12,7 +12,7 @@ test('uses the official oak-assistant marketplace identity', () => {
     const manifest = readJson('package.json');
     const lock = readJson('package-lock.json');
 
-    assert.equal(manifest.name, 'oak-assistant');
+    assert.equal(manifest.name, 'oak-assistant-new');
     assert.equal(manifest.displayName, 'oak-assistant');
     assert.equal(manifest.description, 'OAK框架辅助开发插件');
     assert.equal(manifest.version, '3.0.0');

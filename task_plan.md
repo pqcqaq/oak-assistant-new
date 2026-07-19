@@ -166,3 +166,8 @@
 - [completed] 在真实 VS Code Host 中以 `3.0.0` manifest 断言确认升级前红灯。
 - [completed] 统一 manifest、lockfile、Marketplace 契约、README 和 CHANGELOG 的版本与正式仓库地址。
 - [completed] 运行完整契约、真实 Host 和 VSIX staging/打包验证。
+
+## 2026-07-19 Marketplace 唯一名称调整
+
+- [completed] 真实 Host 先锁定 `oak-team.oak-assistant-new` 缺失的红灯。
+- [completed] 将 manifest 唯一 name、VSIX 文件名和发布契约切换到 `oak-assistant-new`。
