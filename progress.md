@@ -301,3 +301,11 @@ VS Code 测试日志中出现的 updater mutex 和内置 Mermaid 扩展 API 警�
 - 普通 render 的旧显式 props 类型也会在虚拟 TSX 中被自动合同替换；props hover 会完整显示 data/methods。
 - TripSlayer `hotel/upsert` 真实合同精确符合目标；`build:es` 注入后暴露 58 个既有业务类型问题，按用户要求保留给后续修复。
 - 验证通过：Oak CLI render+audit 25/25（96.21% 行、98.29% 函数）、Oak CLI plugins 389/389、assistant contracts 172/172、真实 VS Code Host 正常/TS7 fallback。
+
+## 2026-07-19 LESS class 悬浮声明预览
+
+- 修复前先启动真实 VS Code 1.129 Extension Host：同名 class 的 definition 已返回两处，但 hover 只列出两条 LESS 文件位置，首个声明块断言失败。
+- Oak CLI 公共 `wechat-mp/shared/less-classes` API 的 `LessClassDefinition` 新增可选 `declarations`，由 TypeScript LESS 分析实现按生成 CSS 顺序提取并编译到 `lib`；插件没有新增第二套 LESS parser。
+- oak-assistant hover 只展示第一个 definition 的 LESS 声明代码块，不再展示文件路径；definition provider 保持全部目标，Ctrl+点击和多定义跳转行为不变。
+- 真实 TripSlayer `tripResult/list/index.less` 验证得到第 48、55 行两处 `.stepHeaderWrap` definition；首处声明为 `position/z-index/display/align-items`，第二处为后代选择器的 `width`。
+- 验证通过：Oak CLI LESS 专项 1/1、全插件 396/396、真实 VS Code Host 正常和 TS7 fallback。assistant 全契约 176/177；唯一失败是工作期间出现的无关 `package.json` repository URL 改动与既有发布契约不一致，本轮未回滚该外部修改。

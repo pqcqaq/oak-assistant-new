@@ -103,6 +103,10 @@ function createVscodeStub(): any {
             appendMarkdown(value) {
                 this.value += value;
             }
+
+            appendCodeblock(value, language) {
+                this.value += `\n\n\`\`\`${language || ''}\n${value}\n\`\`\`\n`;
+            }
         },
         SnippetString: class SnippetString {
             value: string;

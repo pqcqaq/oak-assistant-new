@@ -152,3 +152,11 @@
 - 不再复制 `t`、导航、分页、OakComponent runtime context 等框架类型。
 - 虚拟类型只允许通过真实项目的 `oak-frontend-base`/Oak 类型入口获得。
 - 保留现有插件未提交改动，不回滚其他功能。
+
+## 2026-07-19 LESS class 悬浮声明预览
+
+- [completed] 在真实 VS Code Host 中增加同名 class 两处 definition 的红灯 fixture，确认旧 hover 只显示文件位置。
+- [completed] 在 Oak CLI TypeScript LESS 公共分析结果中加入按 ruleset 收集的声明块，并通过 build 生成对应 `lib` 输出。
+- [completed] oak-assistant hover 改为只展示第一个 definition 的 LESS 代码块，移除 hover 位置列表。
+- [completed] 锁定 definition provider 仍返回全部位置，并验证真实 TripSlayer `.stepHeaderWrap` 第 48、55 行结果。
+- [completed] 运行 Oak CLI 专项/全插件测试及真实 VS Code 正常/TS7 fallback Host 回归。

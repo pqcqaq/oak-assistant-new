@@ -1659,7 +1659,7 @@ async function run() {
             document.uri,
             importedClassPosition
         );
-        assert.equal(importedDefinitions.length, 1);
+        assert.equal(importedDefinitions.length, 2);
         assert.equal(
             path.normalize(importedDefinitions[0].uri.fsPath).toLowerCase(),
             path.join(
@@ -1670,6 +1670,8 @@ async function run() {
                 'shared.less'
             ).toLowerCase()
         );
+        assert.equal(importedDefinitions[0].range.start.line, 0);
+        assert.equal(importedDefinitions[1].range.start.line, 6);
         const classHovers = await vscode.commands.executeCommand(
             'vscode.executeHoverProvider',
             document.uri,
@@ -1677,8 +1679,13 @@ async function run() {
         );
         const classHoverText = getHoverText(classHovers);
         assert.match(classHoverText, /importedClass/u);
-        assert.match(classHoverText, /shared\.less:1/u);
-        console.log('PASS LESS class definitions and hover resolve local imports');
+        assert.match(classHoverText, /position: absolute;/u);
+        assert.match(classHoverText, /z-index: 4;/u);
+        assert.match(classHoverText, /display: flex;/u);
+        assert.match(classHoverText, /align-items: center;/u);
+        assert.doesNotMatch(classHoverText, /color: purple;/u);
+        assert.doesNotMatch(classHoverText, /shared\.less/u);
+        console.log('PASS LESS class hover shows the first declaration and definition keeps all targets');
 
         const metadataPath = path.join(
             workspacePath,

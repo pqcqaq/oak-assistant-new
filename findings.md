@@ -211,3 +211,10 @@
 - 最终 TripSlayer 审计确认生成器没有制造 `any`、`unknown` 或 `{}`：3 个 any 和 2 个 `{}` 都可追溯到组件源码；20 个合同诊断用于暴露旧 render 与 index.ts 的真实类型偏差。
 - 真实 `build:es` 比审计多出的 1 条错误是当前用户修改的 `enterprise/upsert/index.ts` TS2742，与 render 类型生成无关；TripSlayer 业务工作区必须继续保持原样。
 - `login`、relation-path list、password update 等缺字段诊断均可由 index.ts 直接解释：render 使用了 index 未声明、未返回或声明位置错误的 data/methods，不需要生成器猜测不存在的合同成员。
+
+## 2026-07-19 LESS class 悬浮声明预览
+
+- 旧 hover 和 definition 共用同一份 `classDefinitions`，但 hover 只把 `filePath:line` 列成 Markdown；因此无需更改导航，只需让 definition 元数据携带规则声明并调整展示层。
+- `collectLessClassDefinitions` 已经遍历 Oak CLI 编译后的有效 LESS AST，并通过 source map 恢复每个 class 的源文件、行列；在同一遍历中收集当前 ruleset 的直接 CSS declarations，可以覆盖 import、变量求值、mixin 和生成选择器，同时保持 definition 源位置不变。
+- 同名 class 的定义顺序来自生成 CSS AST 遍历顺序。TripSlayer `.stepHeaderWrap` 的第二处来自 `.stepHeaderWrap step-header`，因此普通 hover 取数组首项，definition provider 继续返回两项，正好符合需求。
+- `declarations` 是 `LessClassDefinition` 的可选新增字段，旧消费者仍可读取原有位置字段；Oak CLI `src`、`lib` JavaScript 和 `.d.ts` 均由标准 build 对齐。

@@ -93,6 +93,10 @@ const vscodeStub = {
         appendMarkdown(value) {
             this.value += value;
         }
+
+        appendCodeblock(value, language) {
+            this.value += `\n\n\`\`\`${language || ''}\n${value}\n\`\`\`\n`;
+        }
     },
     SnippetString: class SnippetString {
         value: string;
@@ -642,7 +646,11 @@ test('provides class definition and hover from effective imported LESS', () => {
     const importedPath = path.join(componentDir, 'shared.less');
     fs.mkdirSync(componentDir, { recursive: true });
     fs.writeFileSync(lessPath, '@import "./shared.less";\n', 'utf8');
-    fs.writeFileSync(importedPath, '.importedClass { color: green; }\n', 'utf8');
+    fs.writeFileSync(importedPath, [
+        '.importedClass { color: green; }',
+        '.importedClass { color: purple; }',
+        '',
+    ].join('\n'), 'utf8');
 
     try {
         const source = '<view class="importedClass" />';
@@ -654,10 +662,15 @@ test('provides class definition and hover from effective imported LESS', () => {
         const definition = __test.provideDefinition(store, document, position);
         const hover = __test.provideHover(store, document, position);
 
-        assert.equal(definition.uri.fsPath, importedPath.replace(/\\/gu, '/'));
-        assert.equal(definition.range.line, 0);
+        assert.equal(Array.isArray(definition), true);
+        assert.equal(definition.length, 2);
+        assert.equal(definition[0].uri.fsPath, importedPath.replace(/\\/gu, '/'));
+        assert.equal(definition[0].range.line, 0);
+        assert.equal(definition[1].range.line, 1);
         assert.match(hover.contents.value, /\.importedClass/u);
-        assert.match(hover.contents.value, /shared\.less:1/u);
+        assert.match(hover.contents.value, /color: green;/u);
+        assert.doesNotMatch(hover.contents.value, /color: purple;/u);
+        assert.doesNotMatch(hover.contents.value, /shared\.less:1/u);
         assert.equal(hover.range.start.character, source.indexOf('importedClass'));
     } finally {
         fs.rmSync(root, { force: true, recursive: true });

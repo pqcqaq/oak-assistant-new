@@ -189,7 +189,16 @@ function createTestWorkspace(options: any = {}) {
     );
     fs.writeFileSync(
         path.join(pagePath, 'shared.less'),
-        '.importedClass { color: purple; }\n',
+        [
+            '.importedClass {',
+            '    position: absolute;',
+            '    z-index: 4;',
+            '    display: flex;',
+            '    align-items: center;',
+            '}',
+            '.importedClass { color: purple; }',
+            '',
+        ].join('\n'),
         'utf8'
     );
     fs.mkdirSync(path.join(pagePath, 'assets'), { recursive: true });

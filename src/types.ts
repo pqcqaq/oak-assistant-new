@@ -305,6 +305,7 @@ export interface LessClassDefinition {
     filePath: string;
     line: number;
     character: number;
+    declarations?: string[];
     approximate?: boolean;
 }
 

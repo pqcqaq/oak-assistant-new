@@ -1,5 +1,4 @@
 import { t } from '../i18n';
-import { normalizePath } from '../support/paths';
 import type * as vscodeTypes from 'vscode';
 import type {
     ClassReference,
@@ -70,15 +69,10 @@ function formatStyleHover(
     const lessAnalysis = analysis?.styleAnalysis?.lessAnalysis;
     const definitions = getClassDefinitions(analysis, reference.name);
     if (definitions.length) {
-        markdown.appendMarkdown(`${t('hover.lessDefinitions')}\n\n`);
-        definitions.forEach((definition) => {
-            const suffix = definition.approximate
-                ? ` (${t('hover.generatedSelector')})`
-                : '';
-            markdown.appendMarkdown(
-                `- \`${normalizePath(definition.filePath)}:${definition.line + 1}\`${suffix}\n`
-            );
-        });
+        const declarations = definitions[0].declarations || [];
+        if (declarations.length) {
+            markdown.appendCodeblock(declarations.join('\n'), 'less');
+        }
         return markdown;
     }
     if (lessAnalysis?.missing) {
