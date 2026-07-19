@@ -1,5 +1,27 @@
 # 虚拟 TSX 类型重构发现
 
+## Render i18n 编辑器诊断审计
+
+- `oak-domain/src/compiler/customChecks/i18n.ts` 是 tscBuilder 规则参考，诊断码覆盖缺 key、缺 local locale、无法静态确定的 key 类型以及 placeholder 参数问题；编辑器实现必须独立留在 Oak CLI 公共插件中，不能依赖 oak-domain 私有编译路径。
+- 用户指定的调用识别比 tscBuilder 宽：标准 render 源文件内只要 call expression 的 callee 是名为 `t` 的 Identifier 就检查，不验证其导入来源，也不检查 `obj.t(...)`。
+- Oak CLI `RenderProjectState` 已按 `ts.server.Project` 放在 WeakMap 中隔离。i18n 缓存应继续放在该 state 内，避免多根工作区的同名 render/locales 相互污染。
+- 真实 VS Code Host 已加入 alpha/beta 两个 configured project 及各自 `locales/zh_CN.json`。修复前打开 alpha render 后等待 `TS9200` 超时且无 TypeScript 诊断，红灯证明缺口位于 Oak CLI tsserver plugin。
+- 目标触发面仅为 `getSemanticDiagnostics` 请求的、已打开的标准 render。实现不扫描 workspace，也不要求 render 能成功生成 props contract；locale 缓存以文件 `mtimeMs + size` 签名失效。
+
+## TypeScript Server 崩溃诊断
+
+- `OakTypeScriptTemplateService.request()` 在模板请求异常时调用 `onError` 并返回 `undefined`；原先 `updateDiagnostics()` 直接 return，XML 不会留下任何可见诊断。
+- 扩展层现在只匹配错误摘要中的 `TypeScript Server Error`，在 `typeScriptDiagnosticsCollection` 中写入 `oak-wxml-typescript-server-error`，范围固定为 XML 第 1 行，避免把普通 completion/hover 网络或命令错误误报成 tsserver 崩溃。
+- 诊断文案按扩展当前 locale 提供中英文多行方案：formData 显式返回类型、data 显式对象类型、properties/methods/复杂泛型显式类型、减少递归/交叉/循环引用后重试；完整原始错误仍由现有 output logger 记录。
+- 真实 Host 红灯先因测试入口不存在失败，随后在英文 VS Code 环境下修正断言兼容中英文，最终通过 `PASS TypeScript server crashes publish a detailed first-line diagnostic`。
+
+## 多项目根目录 i18n 排查
+
+- 新增并运行了父根 tsconfig 管理 `projects/alpha`、`projects/beta`，父根没有 Oak CLI、子项目各自安装 Oak CLI 的 root-only Extension Host 布局；真实 VS Code 1.129 回归通过，说明 Project 隔离和 locale 根查找在该布局下正常。
+- 旧结论“XML 不在 render i18n 检查范围”已被用户纠正并修复：XML/WXML 都是 render 输入，虚拟 TSX 中的 `ctx.t(...)` 现在复用 Oak CLI i18n checker。
+- WXML locale 目录从虚拟文件所在模板目录解析，项目根通过 `findNearestOakRenderProjectRoot` 查找；缓存仍按 tsserver Project 隔离，不会因在 oak 父目录打开工作区而跨项目串 locale。
+- 真实 `.xml` 与 `.wxml` Host fixture 均验证缺失 key warning、locale hover 和源范围映射；标准 `.tsx` render 继续只检查独立标识符 `t(...)`，`helper.t(...)` 不误报。
+
 ## oak-assistant 发布身份基线
 
 - 旧项目 `../oak-assistant/package.json` 的身份为 `publisher=QCQCQC`、`name=oak-assistant`、`displayName=oak-assistant`、`version=2.0.3`，图标为 `assets/oak_tree.png`，仓库为 `https://github.com/pqcqaq/oak-assistant`。用户随后明确覆盖 publisher，新项目最终使用 `oak-team.oak-assistant`。

@@ -2,6 +2,14 @@
 
 All notable changes to the "oak-assistant" extension are documented in this file.
 
+## [3.1.0] - 2026-07-19
+
+- Added cached i18n diagnostics for open Web, Web PC, Native, XML, and WXML render files.
+- Added locale-value hover for `t(...)`, including local, common namespace, and entity locale keys.
+- Added project-isolated XML/WXML virtual `ctx.t(...)` checking with exact source mapping.
+- Added a detailed first-line XML diagnostic when TypeScript template analysis crashes because of excessively recursive types.
+- Raised the Oak CLI peer baseline to `5.0.4` and expanded real VS Code multi-project coverage.
+
 ## [3.0.1] - 2026-07-19
 
 - Fixed render destructuring completion for `props.data` and `props.methods`, including empty binding patterns.

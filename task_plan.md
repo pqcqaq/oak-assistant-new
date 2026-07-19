@@ -24,6 +24,14 @@
 
 保持仓库目录为 `oak-assistant-new`，将 VS Code 扩展的公开身份迁移为用户指定的 `oak-team.oak-assistant`；名称、图标、仓库地址、版本延续和市场发布方式参考旧项目 `../oak-assistant`。现有 WXML/render 能力继续保留，扩展命令、配置、输出通道、测试与 VSIX 文件名统一使用 `oak-assistant`，内部 Oak CLI runtime、缓存路径和 TypeScript server package 名保持技术兼容。
 
+## 2026-07-19 Render i18n 编辑器诊断目标
+
+让 Oak CLI 的 render tsserver plugin 对当前打开的标准 render 文件以及 `.xml`/`.wxml` 虚拟 TSX 执行 `t(...)` i18n 静态检查，复用 tscBuilder 的 key、locale namespace 和 placeholder 语义，但按用户要求只依据调用函数名 `t` 判定（WXML 虚拟代码对应 `ctx.t`）。所有诊断为 warning；检查按 tsserver Project 隔离，只读取当前 render/模板依赖的 locale 文件，并用源码版本和 locale 文件签名缓存，oak-assistant-new 只通过 Oak CLI 公共插件能力消费结果。
+
+## 2026-07-19 TypeScript Server 崩溃诊断目标
+
+当 XML/WXML 的 TypeScript 模板请求收到 `<semantic> TypeScript Server Error` 时，在 XML 第 1 行发布独立错误诊断，明确说明可能是类型递归过深，并列出 formData 返回值、data、properties、methods 和递归/交叉类型的显式声明与简化建议；普通请求异常不误报，完整错误仍写入 Oak 输出通道。
+
 ## 阶段
 
 - [completed] 梳理 Oak CLI 虚拟 TSX、source map、context 类型生成和 oak-frontend-base 类型入口。
@@ -89,6 +97,21 @@
 - [completed] B2：在 Oak CLI 增加 `--disablePropsInject`，默认注入 render plugin，保证 CLI 参数只在 Oak CLI 层消费。
 - [completed] B3：删除 OGB、OPB、backend 的手写 build wrapper，统一 package scripts；backend 使用禁用参数。
 - [completed] B4：运行 Oak CLI 契约、真实 VS Code Host、OGB/OPB frontend 构建和 backend 构建回归，审计所有 loader 已清零。
+
+## Render i18n 编辑器诊断里程碑
+
+- [completed] M16.1：在真实 VS Code Extension Host 多项目 fixture 中建立红灯，确认未打开 render 不发布诊断、打开后当前实现仍缺少 `TS9200`。
+- [completed] M16.2：审计 oak-domain tscBuilder i18n 规则、Oak CLI render tsserver Project 隔离和现有虚拟文件缓存边界。
+- [completed] M16.3：在 Oak CLI 实现只匹配标识符 `t` 的 render i18n checker、精确 warning 和 locale/source 缓存。
+- [completed] M16.4：补齐 local/common/entity、placeholder、表达式、ignore、缓存失效及多项目隔离单元测试。
+- [completed] M16.5：编译同步 Oak CLI `lib`，运行 render/plugin 契约与真实 VS Code Host 回归，审计工作区改动；全插件命令仅有既有 Node shutdown IPC 瞬态，单测与其余回归均通过。
+- [completed] M16.6：将同一 i18n checker 接入 WXML tsserver 虚拟 TSX，覆盖 `.xml`/`.wxml` diagnostics、hover、locale 路径、`ctx.t` 识别、缓存和真实 VS Code 1.129 Host 回归。
+
+## TypeScript Server 崩溃诊断里程碑
+
+- [completed] E1：在真实 VS Code Extension Host 中建立 tsserver 错误诊断红灯，锁定第 1 行、独立 code 和详细解决方案断言。
+- [completed] E2：扩展层识别 TypeScript Server Error，发布中英文详细诊断并保留完整错误日志。
+- [completed] E3：真实 Host、契约测试和语言包 key 对齐回归通过。
 
 ## 遇到的错误
 

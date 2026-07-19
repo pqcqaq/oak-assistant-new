@@ -224,6 +224,39 @@ function assertAnalysisFailureDiagnostic(document, extensionApi) {
     }
 }
 
+function assertTypeScriptServerCrashDiagnostic(document, extensionApi) {
+    const diagnosticsCollection = vscode.languages.createDiagnosticCollection(
+        'oak-assistant-tsserver-failure-probe'
+    );
+    try {
+        const published = extensionApi.publishTypeScriptServerErrorDiagnostic(
+            diagnosticsCollection,
+            document,
+            new Error('<semantic> TypeScript Server Error (6.0.3)')
+        );
+        assert.equal(published, true);
+        const diagnostics = diagnosticsCollection.get(document.uri);
+        assert.equal(diagnostics.length, 1);
+        assert.equal(diagnostics[0].severity, vscode.DiagnosticSeverity.Error);
+        assert.equal(diagnostics[0].code, 'oak-wxml-typescript-server-error');
+        assert.equal(diagnostics[0].range.start.line, 0);
+        assert.equal(diagnostics[0].range.end.line, 0);
+        assert.match(diagnostics[0].message, /tsserver.*(?:崩溃|crashed)/iu);
+        assert.match(diagnostics[0].message, /(?:formData.*返回值类型|return type.*formData)/iu);
+        assert.match(diagnostics[0].message, /data.*(?:类型|type)/iu);
+        assert.match(diagnostics[0].message, /properties.*methods/iu);
+        assert.match(diagnostics[0].message, /(?:原始错误|Original error)/iu);
+        const ignored = extensionApi.publishTypeScriptServerErrorDiagnostic(
+            diagnosticsCollection,
+            document,
+            new Error('ordinary request failed')
+        );
+        assert.equal(ignored, false);
+    } finally {
+        diagnosticsCollection.dispose();
+    }
+}
+
 function replaceDocument(document, text) {
     const edit = new vscode.WorkspaceEdit();
     edit.replace(
@@ -243,13 +276,19 @@ async function run() {
 
     const extension = vscode.extensions.getExtension(EXTENSION_ID);
     assert.ok(extension, `${EXTENSION_ID} was not loaded in the Extension Host.`);
-    assert.equal(extension.packageJSON.version, '3.0.1');
+    assert.equal(extension.packageJSON.version, '3.1.0');
     assert.equal(
         extension.packageJSON.repository?.url,
         'https://github.com/pqcqaq/oak-assistant-new'
     );
     await extension.activate();
     assert.equal(extension.isActive, true);
+    const oakCliSearchPaths = [
+        workspacePath,
+        ...(process.env.OAK_MP_XML_TEST_MULTI_PROJECT === '1'
+            ? [path.join(workspacePath, 'projects', 'alpha')]
+            : []),
+    ];
     const oakCliPublicExports = [
         'render-types/runtime',
         'render-types/runtime/tsserverPlugin',
@@ -263,7 +302,7 @@ async function run() {
     oakCliPublicExports.forEach((exportPath) => {
         const resolved = runtimeRequire.resolve(
             `@xuchangzju/oak-cli/${exportPath}`,
-            { paths: [workspacePath] }
+            { paths: oakCliSearchPaths }
         ).replace(/\\/gu, '/');
         assert.match(
             resolved,
@@ -274,7 +313,7 @@ async function run() {
     assert.throws(
         () => runtimeRequire.resolve(
             '@xuchangzju/oak-cli/wechat-mp/shared/internal/less-classes',
-            { paths: [workspacePath] }
+            { paths: oakCliSearchPaths }
         ),
         (error) => {
             assert.equal(
@@ -386,9 +425,108 @@ async function run() {
                 'renderProbe',
                 'web.tsx'
             );
-            const nestedRenderDocument = await vscode.workspace.openTextDocument(
-                vscode.Uri.file(nestedRenderPath)
+            const nestedRenderUri = vscode.Uri.file(nestedRenderPath);
+            assert.equal(
+                vscode.languages.getDiagnostics(nestedRenderUri)
+                    .some((diagnostic) => String(diagnostic.code) === '9200'),
+                false,
+                `${project} render i18n diagnostics must not be published before the render is opened.`
             );
+            const nestedRenderDocument = await vscode.workspace.openTextDocument(
+                nestedRenderUri
+            );
+            await vscode.window.showTextDocument(nestedRenderDocument, { preview: false });
+            const nestedI18nDiagnostics = await waitForTypeScriptDiagnostics(
+                nestedRenderUri,
+                (diagnostics) => diagnostics.some((diagnostic) => (
+                    String(diagnostic.code) === '9200'
+                    && nestedRenderDocument.getText(diagnostic.range).includes('t(')
+                )),
+                `${project} render i18n diagnostics`
+            );
+            const expectedMissingKey = project === 'alpha' ? 'betaOnly' : 'alphaOnly';
+            assert.ok(
+                nestedI18nDiagnostics.some((diagnostic) => (
+                    String(diagnostic.code) === '9200'
+                    && nestedRenderDocument.getText(diagnostic.range).includes(expectedMissingKey)
+                    && diagnostic.severity === vscode.DiagnosticSeverity.Warning
+                )),
+                `Expected ${project} render to warn about ${expectedMissingKey}.`
+            );
+            assert.ok(
+                nestedI18nDiagnostics.some((diagnostic) => (
+                    String(diagnostic.code) === '9200'
+                    && nestedRenderDocument.getText(diagnostic.range).includes('missingKey')
+                )),
+                `Expected ${project} render to warn about missingKey.`
+            );
+            assert.equal(
+                nestedI18nDiagnostics.some((diagnostic) => (
+                    String(diagnostic.code) === '9200'
+                    && nestedRenderDocument.getText(diagnostic.range).includes(`${project}Only`)
+                )),
+                false,
+                `${project} render own i18n key must be valid.`
+            );
+            const sharedHover = await waitForHoverText(
+                nestedRenderDocument,
+                nestedRenderDocument.getText().indexOf("t('shared')") + 1,
+                (text) => /zh_CN:.*shared/iu.test(text) && /en_US:.*shared en/iu.test(text),
+                `${project} render i18n hover`
+            );
+            assert.match(sharedHover, /zh_CN:/u);
+            assert.match(sharedHover, /en_US:/u);
+            if (project === 'alpha') {
+                const localePath = path.join(
+                    workspacePath,
+                    'projects',
+                    project,
+                    'src',
+                    'components',
+                    'renderProbe',
+                    'locales',
+                    'zh_CN.json'
+                );
+                const originalLocale = fs.readFileSync(localePath, 'utf8');
+                try {
+                    fs.writeFileSync(
+                        localePath,
+                        JSON.stringify({
+                            shared: 'alpha shared',
+                            alphaOnly: 'alpha only',
+                            betaOnly: 'now available',
+                            missingKey: 'now available',
+                        }, null, 2),
+                        'utf8'
+                    );
+                    const originalRenderSource = nestedRenderDocument.getText();
+                    assert.equal(
+                        await replaceDocument(
+                            nestedRenderDocument,
+                            `${originalRenderSource}\n`
+                        ),
+                        true
+                    );
+                    const refreshedI18nDiagnostics = await waitForTypeScriptDiagnostics(
+                        nestedRenderUri,
+                        (diagnostics) => !diagnostics.some((diagnostic) => (
+                            String(diagnostic.code) === '9200'
+                            && nestedRenderDocument.getText(diagnostic.range).includes('missingKey')
+                        )),
+                        'alpha render i18n cache refresh'
+                    );
+                    assert.equal(
+                        refreshedI18nDiagnostics.some((diagnostic) => (
+                            String(diagnostic.code) === '9200'
+                            && nestedRenderDocument.getText(diagnostic.range).includes('missingKey')
+                        )),
+                        false
+                    );
+                    await replaceDocument(nestedRenderDocument, originalRenderSource);
+                } finally {
+                    fs.writeFileSync(localePath, originalLocale, 'utf8');
+                }
+            }
             const nestedRenderHoverText = await waitForHoverText(
                 nestedRenderDocument,
                 nestedRenderDocument.getText().indexOf('props') + 2,
@@ -1303,6 +1441,70 @@ async function run() {
 
     assertAnalysisFailureDiagnostic(document, extensionApi);
     console.log('PASS analysis failures publish a visible fallback diagnostic');
+    assertTypeScriptServerCrashDiagnostic(document, extensionApi);
+    console.log('PASS TypeScript server crashes publish a detailed first-line diagnostic');
+
+    const xmlI18nDiagnostics = await waitForTypeScriptDiagnostics(
+        documentUri,
+        (diagnostics) => diagnostics.some((diagnostic) => (
+            String(diagnostic.code) === 'TS9200'
+            && document.getText(diagnostic.range).includes('missingXmlKey')
+            && diagnostic.severity === vscode.DiagnosticSeverity.Warning
+        )),
+        'WXML render i18n diagnostics'
+    );
+    assert.ok(
+        xmlI18nDiagnostics.some((diagnostic) => (
+            String(diagnostic.code) === 'TS9200'
+            && document.getText(diagnostic.range).includes('missingXmlKey')
+        )),
+        'Expected missingXmlKey to produce a WXML i18n diagnostic.'
+    );
+    const xmlI18nHover = await waitForHoverText(
+        document,
+        document.getText().indexOf("t('title')") + 1,
+        (text) => /zh_CN:\s*标题/u.test(text) && /en_US:\s*Title/u.test(text),
+        'WXML render i18n hover'
+    );
+    assert.match(xmlI18nHover, /zh_CN:\s*标题/u);
+    assert.match(xmlI18nHover, /en_US:\s*Title/u);
+    console.log('PASS WXML render i18n diagnostics and hover');
+
+    const wxmlDocument = await vscode.workspace.openTextDocument(
+        vscode.Uri.file(path.join(
+            workspacePath,
+            'src',
+            'pages',
+            'diagnostics',
+            'index.wxml'
+        ))
+    );
+    await vscode.window.showTextDocument(wxmlDocument, { preview: false });
+    const wxmlI18nDiagnostics = await waitForTypeScriptDiagnostics(
+        wxmlDocument.uri,
+        (diagnostics) => diagnostics.some((diagnostic) => (
+            String(diagnostic.code) === 'TS9200'
+            && wxmlDocument.getText(diagnostic.range).includes('missingWxmlKey')
+            && diagnostic.severity === vscode.DiagnosticSeverity.Warning
+        )),
+        'WXML extension render i18n diagnostics'
+    );
+    assert.ok(
+        wxmlI18nDiagnostics.some((diagnostic) => (
+            String(diagnostic.code) === 'TS9200'
+            && wxmlDocument.getText(diagnostic.range).includes('missingWxmlKey')
+        )),
+        'Expected missingWxmlKey to produce a WXML extension diagnostic.'
+    );
+    const wxmlHover = await waitForHoverText(
+        wxmlDocument,
+        wxmlDocument.getText().indexOf("t('wxmlTitle')") + 1,
+        (text) => /zh_CN:\s*WXML 标题/u.test(text) && /en_US:\s*WXML Title/u.test(text),
+        'WXML extension render i18n hover'
+    );
+    assert.match(wxmlHover, /zh_CN:\s*WXML 标题/u);
+    assert.match(wxmlHover, /en_US:\s*WXML Title/u);
+    console.log('PASS WXML extension render i18n diagnostics and hover');
 
     try {
         const comparisonDiagnostics = await waitForDiagnostics(

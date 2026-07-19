@@ -2,7 +2,7 @@
     "name": "oak-assistant-new",
     "displayName": "Oak Assistant (oak-team)",
     "description": "OAK框架辅助开发插件",
-    "version": "3.0.1",
+    "version": "3.1.0",
     "publisher": "oak-team",
     "license": "GPL-3.0-or-later",
     "icon": "assets/oak_tree.png",
@@ -26,7 +26,7 @@
         "@vscode/vsce": "^3.9.2"
     },
     "peerDependencies": {
-        "@xuchangzju/oak-cli": ">=5.0.2"
+        "@xuchangzju/oak-cli": ">=5.0.4"
     },
     "peerDependenciesMeta": {
         "@xuchangzju/oak-cli": {

@@ -2,7 +2,7 @@
 
 oak-assistant 是面向 Oak 小程序项目的 VS Code 编辑器扩展。它为 `index.xml`、`index.wxml` 以及 Oak 页面/组件目录中的 WXML 模板提供语法高亮、诊断、补全、悬浮、跳转、格式化和 TypeScript 级别的模板智能提示。
 
-当前项目是从 `oak-cli/tooling/vscode/oak-wechat-mp-xml` 拆出的独立插件项目，仓库目录保持为 `oak-assistant-new`，扩展市场 ID 为 `oak-team.oak-assistant-new`，用户显示名为 `Oak Assistant (oak-team)`，当前版本为 `3.0.1`。编辑器能力独立演进，但仍复用 Oak CLI 生成的 metadata、共享 WXML 分析器和虚拟 TSX runtime。
+当前项目是从 `oak-cli/tooling/vscode/oak-wechat-mp-xml` 拆出的独立插件项目，仓库目录保持为 `oak-assistant-new`，扩展市场 ID 为 `oak-team.oak-assistant-new`，用户显示名为 `Oak Assistant (oak-team)`，当前版本为 `3.1.0`。编辑器能力独立演进，但仍复用 Oak CLI 生成的 metadata、共享 WXML 分析器和虚拟 TSX runtime。
 
 ## 能力边界
 
@@ -62,6 +62,14 @@ oak-assistant 是面向 Oak 小程序项目的 VS Code 编辑器扩展。它为 
 - 虚拟 TSX 保留嵌套 `wx:for` 作用域、默认 `item`/`index`、`wx:key` 字段访问、Oak 注入的 `t` 和模板全局变量。
 - 虚拟 TSX 使用源映射将 tsserver 的补全、悬浮、定义和诊断精确映射回 WXML。
 - TypeScript 6 及以下启用 Oak tsserver plugin；TypeScript 7 或 tsgo 显示本地化警告并保留 metadata/native fallback，避免整个编辑器功能失效。
+
+### Render i18n 检查
+
+- 对当前打开的 `web.tsx`、`web.pc.tsx`、`web.mobile.tsx`、`render.native.tsx` 等标准 Oak render 检查标识符 `t(...)`；不会把普通对象的 `helper.t(...)` 当作 Oak 翻译调用。
+- XML/WXML 也是 render 输入。模板中的 `{{t('key')}}` 会在虚拟 TSX 中以 `ctx.t(...)` 复用同一检查器，诊断范围再精确映射回原模板。
+- 支持组件同级 locale、`common::key` 公共 namespace 和 `entity:key` 实体 locale；静态字符串、字符串字面量联合、模板字符串、字符串拼接和 placeholder 参数均会检查。
+- 缺失 key、无法静态确定的 key 或 placeholder 参数问题以 warning 显示；鼠标悬浮 `t(...)` 会逐行显示 `zh_CN`、`en_US` 等已有语言值。
+- 诊断只针对当前打开的 render/template 计算，并按 tsserver Project、源码版本和 locale 文件签名缓存；在父目录同时打开多个 Oak 项目时不会串用其他项目的 locale。
 
 ### Oak CLI 编译期能力
 
@@ -149,7 +157,7 @@ npm run package:vsix
 Extension Host 测试默认使用 VS Code `1.129.0`。可以通过 `OAK_VSCODE_EXECUTABLE` 指定本机 Code.exe；如果已经安装了打包后的扩展，可以通过 `OAK_MP_XML_EXTENSION_PATH` 让测试直接加载安装目录：
 
 ```powershell
-$env:OAK_MP_XML_EXTENSION_PATH = "$env:USERPROFILE\.vscode\extensions\oak-team.oak-assistant-new-3.0.1"
+$env:OAK_MP_XML_EXTENSION_PATH = "$env:USERPROFILE\.vscode\extensions\oak-team.oak-assistant-new-3.1.0"
 $env:OAK_VSCODE_EXECUTABLE = 'D:\Develop\Projects\oak\oak-cli\.vscode-test\vscode-win32-x64-archive-1.129.0\Code.exe'
 npm run test:vscode
 ```
@@ -158,7 +166,7 @@ npm run test:vscode
 
 ```powershell
 npm run package:vsix
-code --install-extension .\oak-assistant-new-3.0.1.vsix --force
+code --install-extension .\oak-assistant-new-3.1.0.vsix --force
 ```
 
 发布到 VS Code Marketplace 前配置 `VSCE_PAT`，然后执行 `npm run publish:marketplace`。该命令复用与本地打包相同的 staging 流程，先生成完整 VSIX，再以 `oak-team.oak-assistant-new` 身份发布。
@@ -174,6 +182,10 @@ VSIX 使用临时 staging 目录，包含扩展运行文件、生产依赖、`@x
 ### TypeScript 7 警告
 
 TypeScript 7/tsgo 当前不能加载 VS Code TypeScript server plugin。请在 TypeScript 版本选择器中切换到 TypeScript 6 或更低版本并重启 VS Code，以启用虚拟 TSX、完整类型诊断和精确映射。未切换时，原生组件提示、metadata 属性提示、基础 WXML 诊断和格式化仍然可用。
+
+### XML 第一行提示 tsserver 崩溃
+
+这通常表示同级 `index.ts` 的类型递归或展开过深。诊断会列出可执行的处理建议：为 `formData` 显式声明返回值类型，为 `data`、`properties`、`methods` 和复杂泛型补充明确类型，并减少深层交叉、递归或循环引用。修改并保存 `index.ts` 后重新编辑或打开 XML/WXML；原始 tsserver 错误仍保留在 `oak-assistant` 输出通道中。
 
 ### 组件属性没有提示
 

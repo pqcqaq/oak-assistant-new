@@ -95,6 +95,7 @@
         "opening": "Opening",
         "closing": "Closing",
         "analysisFailed": "Oak WXML analysis failed: {error}",
+        "typeScriptServerCrashed": "TypeScript template analysis failed: tsserver crashed, possibly because type recursion is too deep.\nRecommended fixes:\n1. Add an explicit return type to the formData function in the sibling index.ts.\n2. Declare the data object type explicitly instead of relying on recursive inference.\n3. Add explicit types for properties, methods, and complex generic parameters.\n4. Reduce recursive types, deep intersections, and circular references, save index.ts, then reopen or edit the XML.\nOriginal error: {error}",
         "templateIssue": "Template validation reported issue `{code}`.",
         "tagIssue": "WXML tag validation reported issue `{code}`.",
         "duplicateLoopScopeName": "Loop scope name `{name}` is declared by both `wx:for-item` and `wx:for-index`."

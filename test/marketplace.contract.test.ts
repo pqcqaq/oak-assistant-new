@@ -15,7 +15,7 @@ test('uses the official oak-assistant marketplace identity', () => {
     assert.equal(manifest.name, 'oak-assistant-new');
     assert.equal(manifest.displayName, 'Oak Assistant (oak-team)');
     assert.equal(manifest.description, 'OAK框架辅助开发插件');
-    assert.equal(manifest.version, '3.0.1');
+    assert.equal(manifest.version, '3.1.0');
     assert.equal(manifest.publisher, 'oak-team');
     assert.equal(manifest.icon, 'assets/oak_tree.png');
     assert.deepEqual(manifest.repository, {
@@ -26,6 +26,7 @@ test('uses the official oak-assistant marketplace identity', () => {
     assert.equal(manifest.engines.vscode, '^1.94.0');
     assert.ok(manifest.activationEvents.includes('workspaceContains:oak.config.json'));
     assert.equal(manifest.publishConfig.registry, 'https://registry.npmjs.org/');
+    assert.equal(manifest.peerDependencies['@xuchangzju/oak-cli'], '>=5.0.4');
     assert.equal(lock.name, manifest.name);
     assert.equal(lock.version, manifest.version);
     assert.equal(lock.packages[''].name, manifest.name);

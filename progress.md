@@ -1,8 +1,40 @@
 # oak-assistant 进度记录
 
 最后更新：2026-07-19
-当前扩展版本：`3.0.1`
+当前扩展版本：`3.1.0`
 当前仓库基线提交：`caebc20 feat: initialize Oak WeChat MP XML extension`；后续迭代以本文件和 Git 历史追踪。
+
+## 2026-07-19 XML/WXML Render i18n 补齐
+
+- 已先在真实 VS Code 1.129 Extension Host 建立红灯：`.xml`/`.wxml` 中的 `{{t('missingKey')}}` 没有 `TS9200`，只出现普通模板类型诊断。
+- 根因是 WXML 虚拟 TSX 把 `t(...)` 改写为 `ctx.t(...)`，共享检查器只识别独立 `t` 且按标准 `.tsx` render 文件名过滤；同级 locale 目录也需要从模板虚拟文件路径解析。
+- Oak CLI `OakRenderI18nCache` 现在支持虚拟模板的 locale 目录覆盖，并检查 `ctx.t(...)`；WXML tsserver ProjectState 复用同一缓存，对 diagnostics 合并 warning，对 hover 返回所有 locale 值。
+- `.xml` 和 `.wxml` 均已加入真实 Extension Host 正反用例：缺失 key 精确映射到调用范围，存在 key hover 显示 `zh_CN`/`en_US`；同级 Oak CLI unit fixture 还验证 `helper.t(...)` 不会误报。
+- Oak CLI `npm run test:render-types`：33/33，renderTypeScript 行覆盖率 96.34%、函数覆盖率 98.76%；全插件 `npm run test:plugins`：403/403；oak-assistant 合约 177/177；真实 VS Code 正常 Host 与 TS7 fallback 均通过。
+
+## 2026-07-19 Render i18n 编辑器诊断
+
+- 已在真实 VS Code Extension Host 多项目 fixture 中加入 alpha/beta 独立 render locale，并验证未打开文件不发布 i18n 诊断。
+- 已运行修复前 `npm run test:vscode`：Extension Host 正常启动，新增用例因等待 alpha render `TS9200` 超时而失败，确认生产实现尚未追加 i18n 诊断。
+- 已完成 tscBuilder i18n 规则、Oak CLI render tsserver 接口及 Project 缓存边界审计；当前进入 Oak CLI checker 与缓存实现阶段。
+- Oak CLI 已新增 `src/vscode/renderTypeScript/renderI18n.ts`，并由 `tsserverPlugin.ts` 只对已打开标准 render 合并 warning；locale 读取和 render 诊断均按 Project/file 缓存。
+- Oak CLI i18n 契约测试已扩展为 6/6 通过；覆盖 local/common/entity、placeholder、TypeChecker 联合/模板/拼接、`@oak-ignore`、缓存失效、项目隔离以及 WXML 虚拟 `ctx.t(...)`。
+- 真实 VS Code 1.129 Extension Host `npm run test:vscode` 通过，包含 alpha/beta 多项目、未打开不诊断、warning severity 和 locale 修改清理旧诊断。
+- 早期一次 `fd "*render*"` 在 Windows fd 中因 glob 写法错误退出；已改为 `fd render`，不影响代码和测试。
+
+## 2026-07-19 TypeScript Server 崩溃诊断
+
+- 已建立真实 Extension Host 红灯：模拟 `<semantic> TypeScript Server Error (6.0.3)` 时，原实现没有 `publishTypeScriptServerErrorDiagnostic`，XML 无法得到专门提示。
+- 已实现扩展层错误识别、独立错误 code、第 1 行范围和中英文详细解决方案；普通 `ordinary request failed` 不发布该诊断。
+- `npm run test:vscode` 绿色通过，包含正常 VS Code 1.129 Host、TS7 fallback、多项目 render i18n/hover 及崩溃诊断。
+- `node --test dist/extension.test.js dist/test/*.contract.test.js` 177/177 通过；一次 `npm run test:contracts` 出现 Node runner 瞬态 174/175，直接重跑同一编译产物后全绿。
+- 随后重跑 `npm run test:contracts` 已正式 177/177 通过，确认语言包新增 key、扩展入口和全部契约均无回归。
+- Oak CLI 全插件回归此前 401/401 通过；hover 变更后一次并发 runner 401 项中仅既有 `start-shutdown.test.js` IPC 反序列化失败，单独 shutdown 3/3 通过，其余文件运行受 Windows `fd` 路径参数写法影响未作为代码失败归因。
+
+## 2026-07-19 多项目根目录排查
+
+- 新增 root-only 多项目真实 Host fixture：父根 tsconfig 包含 alpha/beta，父根无 Oak CLI，子项目各自安装 Oak CLI；Host 通过，未发现根目录 Project 隔离缺陷。
+- 审计当前 TripSlayer：没有 `web*.tsx`/`render*.tsx` 文件，用户打开的 `src/pages/frontend/tripResult/list/index.xml` 不属于 render i18n 检查范围；该能力不会检查 XML 或 `index.ts` 的 `this.t(...)`。
 
 ## 2026-07-19 3.0.1 / Oak CLI 5.0.4 补丁发布
 

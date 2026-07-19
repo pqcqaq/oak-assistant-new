@@ -138,6 +138,35 @@ function getErrorSummary(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
 }
 
+function isTypeScriptServerError(error: unknown): boolean {
+    return /TypeScript Server Error/iu.test(getErrorSummary(error));
+}
+
+function publishTypeScriptServerErrorDiagnostic(
+    diagnosticsCollection: vscode.DiagnosticCollection,
+    document: TextDocument,
+    error: unknown
+): boolean {
+    if (!isTypeScriptServerError(error) || !document?.uri) {
+        return false;
+    }
+    const firstLineLength = document.lineAt(0).text.length;
+    const diagnostic = new vscode.Diagnostic(
+        new vscode.Range(
+            new vscode.Position(0, 0),
+            new vscode.Position(0, firstLineLength)
+        ),
+        t('diagnostic.typeScriptServerCrashed', {
+            error: getErrorSummary(error),
+        }),
+        vscode.DiagnosticSeverity.Error
+    );
+    diagnostic.code = 'oak-wxml-typescript-server-error';
+    diagnostic.source = 'oak-assistant';
+    diagnosticsCollection.set(document.uri, [diagnostic]);
+    return true;
+}
+
 function logExtensionError(
     metadataStore: MetadataStoreType,
     phase: string,
@@ -461,6 +490,11 @@ async function activate(context: ExtensionContext): Promise<void> {
                 error,
                 document
             );
+            publishTypeScriptServerErrorDiagnostic(
+                typeScriptDiagnosticsCollection,
+                document,
+                error
+            );
         },
     });
     const semanticLegend = new vscode.SemanticTokensLegend(WXML_SEMANTIC_TOKEN_TYPES, []);
@@ -549,6 +583,7 @@ const __test = {
     isXmlFormattingDocument,
     normalizeMetadataComponents,
     pickCurrentProp,
+    publishTypeScriptServerErrorDiagnostic,
     provideCompletionItems,
     provideDefinition,
     provideHover,

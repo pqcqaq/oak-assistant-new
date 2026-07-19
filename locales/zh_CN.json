@@ -95,6 +95,7 @@
         "opening": "开始",
         "closing": "闭合",
         "analysisFailed": "Oak WXML 分析失败：{error}",
+        "typeScriptServerCrashed": "TypeScript 模板分析失败：tsserver 已崩溃，可能是类型递归过深。\n建议：\n1. 在同级 index.ts 的 formData 函数定义上显式声明返回值类型。\n2. 为 data 显式声明对象类型，避免由复杂表达式递归推导。\n3. 为 properties、methods 以及复杂泛型参数补充明确类型。\n4. 减少递归类型、深层交叉类型和互相引用后保存 index.ts，再重新打开或编辑 XML。\n原始错误：{error}",
         "templateIssue": "模板校验发现问题 `{code}`。",
         "tagIssue": "WXML 标签校验发现问题 `{code}`。",
         "duplicateLoopScopeName": "循环作用域名称 `{name}` 同时由 `wx:for-item` 和 `wx:for-index` 声明。"

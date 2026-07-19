@@ -15,11 +15,12 @@ function createTestWorkspace(options: any = {}) {
     );
     fs.mkdirSync(pagePath, { recursive: true });
     const templatePath = path.join(pagePath, 'index.xml');
+    const wxmlTemplatePath = path.join(pagePath, 'index.wxml');
     const scriptPath = path.join(pagePath, 'index.ts');
     fs.writeFileSync(
         templatePath,
         [
-            '<view class="declaredClass importedClass missingClass" wx:if="{{index < missingLimit || oakLoading || oakExecuting}}" bindtap="onConfirm">{{t(\'title\')}} {{count <= maximum}} {{visible}} {{summary}}</view>',
+            '<view class="declaredClass importedClass missingClass" wx:if="{{index < missingLimit || oakLoading || oakExecuting}}" bindtap="onConfirm">{{t(\'title\')}} {{t(\'missingXmlKey\')}} {{count <= maximum}} {{visible}} {{summary}}</view>',
             '<button bindtap="refresh">refresh</button>',
             '<oak-card oakValue="value" cardCount="3" enabled="true" currentStep="negotiate" />',
             '<native-popup show="{{visible}}" />',
@@ -30,6 +31,11 @@ function createTestWorkspace(options: any = {}) {
             '<view wx:for="{{defaultRows}}" wx:key="id"><text>{{item.defaultName}} {{index + defaultOffset}}</text></view>',
             '',
         ].join('\n'),
+        'utf8'
+    );
+    fs.writeFileSync(
+        wxmlTemplatePath,
+        "<view>{{t('wxmlTitle')}} {{t('missingWxmlKey')}}</view>\n",
         'utf8'
     );
     fs.writeFileSync(
@@ -288,6 +294,18 @@ function createTestWorkspace(options: any = {}) {
         ].join('\n'),
         'utf8'
     );
+    const localePath = path.join(pagePath, 'locales');
+    fs.mkdirSync(localePath, { recursive: true });
+    fs.writeFileSync(
+        path.join(localePath, 'zh_CN.json'),
+        JSON.stringify({ title: '标题', wxmlTitle: 'WXML 标题' }, null, 2),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(localePath, 'en_US.json'),
+        JSON.stringify({ title: 'Title', wxmlTitle: 'WXML Title' }, null, 2),
+        'utf8'
+    );
     const metadataPath = path.join(
         workspacePath,
         'node_modules',
@@ -359,7 +377,14 @@ function createTestWorkspace(options: any = {}) {
                 strict: true,
                 target: 'esnext',
             },
-            include: ['src/**/*.ts', 'src/**/*.tsx'],
+            include: options.rootProjectOnly
+                ? [
+                    'src/**/*.ts',
+                    'src/**/*.tsx',
+                    'projects/**/*.ts',
+                    'projects/**/*.tsx',
+                ]
+                : ['src/**/*.ts', 'src/**/*.tsx'],
         }, null, 2),
         'utf8'
     );
@@ -384,9 +409,10 @@ function createTestWorkspace(options: any = {}) {
                 JSON.stringify({ name: projectName, version: '0.0.0-test' }, null, 2),
                 'utf8'
             );
-            fs.writeFileSync(
-                path.join(projectRoot, 'tsconfig.json'),
-                JSON.stringify({
+            if (!options.rootProjectOnly) {
+                fs.writeFileSync(
+                    path.join(projectRoot, 'tsconfig.json'),
+                    JSON.stringify({
                     compilerOptions: {
                         jsx: 'preserve',
                         module: 'esnext',
@@ -396,9 +422,20 @@ function createTestWorkspace(options: any = {}) {
                         target: 'esnext',
                     },
                     include: ['src/**/*.ts', 'src/**/*.tsx'],
-                }, null, 2),
-                'utf8'
-            );
+                    }, null, 2),
+                    'utf8'
+                );
+            }
+            if (options.rootProjectOnly && options.oakCliRoot) {
+                const projectOakCliLink = path.join(
+                    projectRoot,
+                    'node_modules',
+                    '@xuchangzju',
+                    'oak-cli'
+                );
+                fs.mkdirSync(path.dirname(projectOakCliLink), { recursive: true });
+                fs.symlinkSync(options.oakCliRoot, projectOakCliLink, 'junction');
+            }
             const projectPagePath = path.join(
                 projectRoot,
                 'src',
@@ -487,12 +524,39 @@ function createTestWorkspace(options: any = {}) {
             fs.writeFileSync(
                 path.join(nestedRenderProbePath, 'web.tsx'),
                 [
+                    'declare function t(key: string, params?: Record<string, string>): string;',
                     'export default function Render(props) {',
                     '    props.data.nestedValue.toFixed();',
+                    "    t('shared');",
+                    `    t('${projectName}Only');`,
+                    `    t('${projectName === 'alpha' ? 'betaOnly' : 'alphaOnly'}');`,
+                    "    t('missingKey');",
                     '    return null;',
                     '}',
                     '',
                 ].join('\n'),
+                'utf8'
+            );
+            const renderLocalePath = path.join(
+                nestedRenderProbePath,
+                'locales',
+                'zh_CN.json'
+            );
+            fs.mkdirSync(path.dirname(renderLocalePath), { recursive: true });
+            fs.writeFileSync(
+                renderLocalePath,
+                JSON.stringify({
+                    shared: `${projectName} shared`,
+                    [`${projectName}Only`]: `${projectName} only`,
+                }, null, 2),
+                'utf8'
+            );
+            fs.writeFileSync(
+                path.join(path.dirname(renderLocalePath), 'en_US.json'),
+                JSON.stringify({
+                    shared: `${projectName} shared en`,
+                    [`${projectName}Only`]: `${projectName} only en`,
+                }, null, 2),
                 'utf8'
             );
             fs.mkdirSync(path.dirname(projectMetadataPath), { recursive: true });
@@ -546,7 +610,7 @@ function createTestWorkspace(options: any = {}) {
         ].join('\n'),
         'utf8'
     );
-    if (options.oakCliRoot) {
+    if (options.oakCliRoot && !options.rootProjectOnly) {
         const oakCliLink = path.join(
             workspacePath,
             'node_modules',
@@ -607,6 +671,7 @@ async function main() {
             {
                 path: createTestWorkspace({
                     oakCliRoot: bundledRuntime ? undefined : oakCliRoot,
+                    rootProjectOnly: true,
                     multipleProjects: true,
                 }),
                 typeScriptFallback: false,
