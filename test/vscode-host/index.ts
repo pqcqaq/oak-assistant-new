@@ -448,6 +448,29 @@ async function runPerformanceSuite(
             assert.ok(labels.includes('negotiate'));
         }
     );
+    const originalWxml = wxmlDocument.getText();
+    try {
+        for (let index = 0; index < 3; index += 1) {
+            assert.equal(
+                await replaceDocument(wxmlDocument, `${originalWxml}\n${' '.repeat(index + 1)}`),
+                true
+            );
+            await new Promise((resolve) => setTimeout(resolve, 225));
+            await measurePerformance(
+                samples,
+                'editor.wxml.foreground-completion-during-diagnostics',
+                async () => {
+                    const labels = await getCompletionLabelsAt(
+                        wxmlDocument,
+                        'currentStep="n'
+                    );
+                    assert.ok(labels.includes('negotiate'));
+                }
+            );
+        }
+    } finally {
+        await replaceDocument(wxmlDocument, originalWxml);
+    }
 
     let renderDocument;
     await measurePerformance(samples, 'editor.render.cold-open', async () => {

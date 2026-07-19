@@ -22,6 +22,7 @@ npm run test:performance
 - 常用补全、hover、definition、signature help 在预热后采样 5 次。
 - 多项目文件切换采样 10 次，多项目补全采样 6 次。
 - Render 缓存刷新修改 `index.ts` 后采样 3 次；i18n 缓存刷新执行一次完整文件监听与诊断更新。
+- WXML 后台诊断进入低优先级 tsserver 请求后，立即采样前台静态联合类型补全，验证诊断不会阻塞编辑操作。
 - 每一项输出样本数、P50、P95、max 和累计耗时，格式统一为：
 
 ```text

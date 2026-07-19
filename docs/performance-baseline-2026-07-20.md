@@ -32,3 +32,17 @@ Fixture：3 个 Oak 项目、72 个批量组件、144 个批量 Render 文件、
 | Host suite total | 1 | 6320.18 | 6320.18 | 6320.18 |
 
 `npm run test:performance` 的进程 wall time（包含扩展和测试构建、VS Code 启停）为 20.3 秒；表中的 suite total 只统计 Extension Host 内性能场景。
+
+## Render 缓存优化复测
+
+最终复测继续使用真实 VS Code 1.129.0 Extension Host。套件新增 3 次“WXML 后台诊断已经触发时请求前台补全”的并发场景，因此 suite total 不再与旧值直接比较。
+
+| 关键链路 | 修改前 P95 (ms) | 修改后 P95 (ms) | 变化 |
+| --- | ---: | ---: | ---: |
+| Render diagnostics ready | 243.18 | 186.68 | -23.2% |
+| Multi-project completion | 63.53 | 63.38 | -0.2% |
+| Render cache refresh | 82.20 | 72.38 | -11.9% |
+| i18n cache refresh | 474.53 | 464.20 | -2.2% |
+| WXML foreground completion during diagnostics | - | 8.52 | 新增回归项 |
+
+热 completion、definition 和 signature help 仍主要低于 13ms。Render props hover 的 5 次样本中有一次 50.29ms 抖动，P50 为 5.08ms；没有持续阻塞，但后续基线应继续观察离群值。
