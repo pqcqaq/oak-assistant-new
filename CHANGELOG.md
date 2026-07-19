@@ -2,6 +2,12 @@
 
 All notable changes to the "oak-assistant" extension are documented in this file.
 
+## [3.0.1] - 2026-07-19
+
+- Fixed render destructuring completion for `props.data` and `props.methods`, including empty binding patterns.
+- Mapped render member definitions to concrete `data`, `formData`, `properties`, and `methods` declarations in `index.ts`.
+- Updated the bundled Oak CLI workspace to `5.0.4`.
+
 ## [3.0.0] - 2026-07-19
 
 - Established `oak-assistant-new` as the standalone source repository and unique Marketplace name for `oak-team.oak-assistant-new`.

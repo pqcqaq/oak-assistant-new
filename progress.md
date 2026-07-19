@@ -1,8 +1,13 @@
 # oak-assistant 进度记录
 
 最后更新：2026-07-19
-当前扩展版本：`3.0.0`
+当前扩展版本：`3.0.1`
 当前仓库基线提交：`caebc20 feat: initialize Oak WeChat MP XML extension`；后续迭代以本文件和 Git 历史追踪。
+
+## 2026-07-19 3.0.1 / Oak CLI 5.0.4 补丁发布
+
+- Render 解构补全、成员级定义映射和空 binding 候选已完成；插件版本升至 `3.0.1`，Oak CLI 版本升至 `5.0.4`。
+- 版本契约、README、能力文档、CHANGELOG、Extension Host 测试和 package lock 已同步。
 
 ## 2026-07-19 oak-assistant 发布身份迁移
 
