@@ -74,6 +74,7 @@ import {
     normalizePath,
 } from './src/support/paths';
 import {
+    configureOakTypeScriptPlugin,
     detectTypeScriptCompatibility,
     showTypeScriptCompatibilityWarning,
 } from './src/support/typescript-compatibility';
@@ -390,6 +391,7 @@ function registerLanguageProviders(
                 return;
             }
             typeScriptService.clear();
+            void configureOakTypeScriptPlugin(vscode);
             vscode.workspace.textDocuments
                 .filter(isMpTemplateDocument)
                 .forEach((document) => {
@@ -420,6 +422,9 @@ function registerLanguageProviders(
 async function activate(context: ExtensionContext): Promise<void> {
     initializeI18n(vscode.env?.language);
     const typeScriptCompatibility = await detectTypeScriptCompatibility(vscode);
+    if (typeScriptCompatibility.enabled) {
+        await configureOakTypeScriptPlugin(vscode);
+    }
     const metadataStore = createMetadataStore(context, {
         useOakComponentMetadata: !typeScriptCompatibility.enabled,
     });

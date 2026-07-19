@@ -2,6 +2,7 @@ import { t } from '../i18n';
 import type { VscodeCompatibilityApi } from '../types';
 
 const TYPESCRIPT_EXTENSION_ID = 'vscode.typescript-language-features';
+const OAK_TYPESCRIPT_PLUGIN_ID = 'oak-wechat-mp-typescript-plugin';
 
 interface TypeScriptCompatibility {
     enabled: boolean;
@@ -17,6 +18,7 @@ interface TypeScriptVersionInfo {
 
 interface TypeScriptExtensionExports {
     getAPI?(version: number): {
+        configurePlugin?(pluginId: string, configuration: unknown): void;
         getTypeScriptVersion?(): string | TypeScriptVersionInfo;
     };
 }
@@ -115,6 +117,35 @@ async function detectTypeScriptCompatibility(
     }
 }
 
+async function configureOakTypeScriptPlugin(
+    vscode: VscodeCompatibilityApi
+): Promise<boolean> {
+    const extension = vscode.extensions.getExtension(TYPESCRIPT_EXTENSION_ID);
+    if (!extension) {
+        return false;
+    }
+    try {
+        await extension.activate();
+        const extensionExports = getTypeScriptExtensionExports(extension.exports);
+        const api = extensionExports?.getAPI?.(0);
+        if (!api?.configurePlugin) {
+            return false;
+        }
+        api.configurePlugin(OAK_TYPESCRIPT_PLUGIN_ID, {
+            renderDebug: {
+                enabled: getConfigurationBoolean(
+                    vscode,
+                    'oak.wechatMpXml',
+                    'debug.enabled'
+                ),
+            },
+        });
+        return true;
+    } catch (_error) {
+        return false;
+    }
+}
+
 function showTypeScriptCompatibilityWarning(
     vscode: VscodeCompatibilityApi,
     compatibility: TypeScriptCompatibility
@@ -147,8 +178,10 @@ function showTypeScriptCompatibilityWarning(
 }
 
 export {
+    OAK_TYPESCRIPT_PLUGIN_ID,
     TYPESCRIPT_EXTENSION_ID,
     TypeScriptCompatibility,
+    configureOakTypeScriptPlugin,
     detectTypeScriptCompatibility,
     getTypeScriptMajorVersion,
     getTypeScriptVersionString,

@@ -24,6 +24,14 @@ if (!resolverPath) {
 const { requireOakCliExport } = runtimeRequire(resolverPath) as typeof import('../oak-cli-resolver');
 
 function oakWechatMpTypeScriptPlugin(modules: PluginModules): ts.server.PluginModule {
+    const childPlugins = new Set<ts.server.PluginModule>();
+    let latestConfiguration: unknown;
+    const configureChild = (
+        plugin: ts.server.PluginModule,
+        configuration: unknown
+    ) => {
+        plugin.onConfigurationChanged?.(configuration);
+    };
     return {
         create(info: ts.server.PluginCreateInfo): ts.LanguageService {
             const wxmlPlugin = requireOakCliExport<OakTypeScriptPluginFactory>(
@@ -34,10 +42,25 @@ function oakWechatMpTypeScriptPlugin(modules: PluginModules): ts.server.PluginMo
                 'render-types/runtime/tsserverPlugin',
                 { searchPaths: [info.project.getCurrentDirectory()] }
             )(modules);
+            childPlugins.add(wxmlPlugin);
+            childPlugins.add(renderPlugin);
+            const configuration = latestConfiguration === undefined
+                ? info.config
+                : latestConfiguration;
+            if (configuration !== undefined) {
+                configureChild(wxmlPlugin, configuration);
+                configureChild(renderPlugin, configuration);
+            }
             const wxmlLanguageService = wxmlPlugin.create(info);
             return renderPlugin.create({
                 ...info,
                 languageService: wxmlLanguageService,
+            });
+        },
+        onConfigurationChanged(configuration: unknown): void {
+            latestConfiguration = configuration;
+            childPlugins.forEach((plugin) => {
+                configureChild(plugin, configuration);
             });
         },
     };

@@ -78,6 +78,26 @@ function getHoverText(hovers) {
         .join('\n');
 }
 
+async function waitForHoverText(document, offset, predicate, description) {
+    const startedAt = Date.now();
+    let text = '';
+    while (true) {
+        const hovers = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            document.uri,
+            document.positionAt(offset)
+        );
+        text = getHoverText(hovers);
+        if (predicate(text)) {
+            return text;
+        }
+        if (Date.now() - startedAt >= DIAGNOSTIC_TIMEOUT) {
+            throw new Error(`Timed out waiting for ${description}. Last hover: ${text}`);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+}
+
 async function getCompletionLabelsAt(document, marker) {
     const offset = document.getText().indexOf(marker);
     assert.notEqual(offset, -1, `Completion marker ${marker} was not found.`);
@@ -215,6 +235,14 @@ async function run() {
     );
 
     if (process.env.OAK_MP_XML_TEST_MULTI_PROJECT === '1') {
+        const nestedDebugConfiguration = vscode.workspace.getConfiguration(
+            'oak.wechatMpXml'
+        );
+        await nestedDebugConfiguration.update(
+            'debug.enabled',
+            true,
+            vscode.ConfigurationTarget.Workspace
+        );
         const multiProjectCases = [
             { project: 'alpha', other: 'beta' },
             { project: 'beta', other: 'alpha' },
@@ -287,7 +315,68 @@ async function run() {
             );
             assert.equal(fs.existsSync(artifacts.outputFilePath), true);
             assert.equal(fs.existsSync(artifacts.mapFilePath), true);
+
+            const nestedRenderPath = path.join(
+                workspacePath,
+                'projects',
+                project,
+                'src',
+                'components',
+                'renderProbe',
+                'web.tsx'
+            );
+            const nestedRenderDocument = await vscode.workspace.openTextDocument(
+                vscode.Uri.file(nestedRenderPath)
+            );
+            const nestedRenderHoverText = await waitForHoverText(
+                nestedRenderDocument,
+                nestedRenderDocument.getText().indexOf('props') + 2,
+                (text) => /nestedValue/u.test(text),
+                `${project} nested render props injection`
+            );
+            assert.match(
+                nestedRenderHoverText,
+                /nestedValue/u,
+                `Expected nested render props injection, got: ${nestedRenderHoverText}`
+            );
+            const nestedRenderDebugPath = path.join(
+                workspacePath,
+                'projects',
+                project,
+                'node_modules',
+                '.cache',
+                'oak-render-debug',
+                'src',
+                'components',
+                'renderProbe',
+                'web.__oak_render.tsx'
+            );
+            await waitForFile(
+                nestedRenderDebugPath,
+                `${project} nested render debug virtual TSX`
+            );
+            assert.equal(
+                fs.existsSync(path.join(
+                    workspacePath,
+                    'node_modules',
+                    '.cache',
+                    'oak-render-debug',
+                    'projects',
+                    project,
+                    'src',
+                    'components',
+                    'renderProbe',
+                    'web.__oak_render.tsx'
+                )),
+                false,
+                'Nested render debug output must not leak to the parent workspace cache.'
+            );
         }
+        await nestedDebugConfiguration.update(
+            'debug.enabled',
+            false,
+            vscode.ConfigurationTarget.Workspace
+        );
         console.log('PASS nested Oak projects keep metadata and debug artifacts scoped inside each project');
     }
 
@@ -929,6 +1018,66 @@ async function run() {
         ).get('debug.enabled', false),
         true
     );
+    if (process.env.OAK_MP_XML_TEST_TYPESCRIPT_FALLBACK !== '1') {
+        const renderPath = path.join(
+            workspacePath,
+            'src',
+            'components',
+            'renderProbe',
+            'web.tsx'
+        );
+        const renderDocument = await vscode.workspace.openTextDocument(
+            vscode.Uri.file(renderPath)
+        );
+        await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            renderDocument.uri,
+            renderDocument.positionAt(renderDocument.getText().indexOf('props') + 2)
+        );
+        const renderDebugDirectory = path.join(
+            workspacePath,
+            'node_modules',
+            '.cache',
+            'oak-render-debug',
+            'src',
+            'components',
+            'renderProbe'
+        );
+        const renderVirtualPath = path.join(
+            renderDebugDirectory,
+            'web.__oak_render.tsx'
+        );
+        const renderContractPath = path.join(
+            renderDebugDirectory,
+            'index.__oak_render_web_types.ts'
+        );
+        await waitForFile(renderVirtualPath, 'render debug virtual TSX');
+        await waitForFile(`${renderVirtualPath}.map`, 'render debug virtual TSX source map');
+        await waitForFile(renderContractPath, 'render debug contract TS');
+        await waitForFile(`${renderContractPath}.map`, 'render debug contract source map');
+        assert.match(
+            fs.readFileSync(renderVirtualPath, 'utf8'),
+            /props: __OakAutoRenderProps/u
+        );
+        assert.match(
+            fs.readFileSync(renderContractPath, 'utf8'),
+            /export type OakRenderProps = import\("oak-frontend-base"\)\.WebComponentProps/u
+        );
+        const renderSourceMap = JSON.parse(
+            fs.readFileSync(`${renderVirtualPath}.map`, 'utf8')
+        );
+        const contractSourceMap = JSON.parse(
+            fs.readFileSync(`${renderContractPath}.map`, 'utf8')
+        );
+        assert.equal(renderSourceMap.version, 3);
+        assert.equal(
+            renderSourceMap.x_oakSourceFile.replace(/\\/gu, '/').toLowerCase(),
+            renderPath.replace(/\\/gu, '/').toLowerCase()
+        );
+        assert.equal(contractSourceMap.version, 3);
+        assert.match(contractSourceMap.x_oakSourceFile, /renderProbe[\\/]index\.ts$/u);
+        console.log('PASS debug mode writes render virtual TSX and contract source maps');
+    }
     for (const extension of ['xml', 'wxml']) {
         const formattedFilePath = path.join(
             workspacePath,

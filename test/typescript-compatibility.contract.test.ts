@@ -4,6 +4,7 @@ import {
     initializeI18n,
 } from '../src/i18n';
 import {
+    configureOakTypeScriptPlugin,
     detectTypeScriptCompatibility,
     getTypeScriptMajorVersion,
     isTypeScriptGoEnabled,
@@ -15,11 +16,14 @@ function createVscode({
     tsgo = false,
     version = '6.0.0',
     warningSelection,
+    renderDebug = false,
 }: any = {}) {
     const commandCalls = [];
+    const configurePluginCalls = [];
     const warningCalls = [];
     return {
         commandCalls,
+        configurePluginCalls,
         commands: {
             executeCommand(...args) {
                 commandCalls.push(args);
@@ -35,6 +39,9 @@ function createVscode({
                     exports: {
                         getAPI() {
                             return {
+                                configurePlugin(...args) {
+                                    configurePluginCalls.push(args);
+                                },
                                 getTypeScriptVersion() {
                                     return { versionString: version };
                                 },
@@ -55,6 +62,12 @@ function createVscode({
             getConfiguration(section) {
                 return {
                     get(name, defaultValue) {
+                        if (
+                            section === 'oak.wechatMpXml'
+                            && name === 'debug.enabled'
+                        ) {
+                            return renderDebug;
+                        }
                         if (name !== 'experimental.useTsgo') {
                             return defaultValue;
                         }
@@ -106,6 +119,19 @@ test('enables tsserver plugins through TypeScript 6 and falls back on TypeScript
         }
     );
     assert.equal(getTypeScriptMajorVersion('7.0.0-dev'), 7);
+});
+
+test('forwards the render debug setting to the contributed tsserver plugin', async () => {
+    const vscode = createVscode({ renderDebug: true });
+    assert.equal(await configureOakTypeScriptPlugin(vscode), true);
+    assert.deepEqual(vscode.configurePluginCalls, [[
+        'oak-wechat-mp-typescript-plugin',
+        {
+            renderDebug: {
+                enabled: true,
+            },
+        },
+    ]]);
 });
 
 test('shows a localized TypeScript 7 warning and opens version selection', async () => {

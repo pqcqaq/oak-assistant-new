@@ -1,5 +1,13 @@
 # 虚拟 TSX 类型重构发现
 
+## Render debug 输出
+
+- WXML debug 由扩展进程读取 `oak.wechatMpXml.debug.enabled`，写入最近 package 根的 `node_modules/.cache/oak-mp-debug`；render 虚拟代码则在 Oak CLI tsserver plugin 内生成，当前没有文件输出，也没有接收扩展设置的通道。
+- VS Code 的 TypeScript 扩展 API 提供 `configurePlugin`；外层 `oak-wechat-mp-typescript-plugin` 需要把 `onConfigurationChanged` 转发给 Oak CLI 的 WXML/render 子插件，render 子插件再按项目版本写一次 debug 产物。
+- Oak CLI 的 render TSX 依赖平台合同虚拟文件，例如 `index.__oak_render_web_types.ts`。可检查的 debug 输出必须同时包含二者，Source Map 分别指向 render 源文件和同级 `index.ts`。
+- TypeScript 可为每个 configured project 重新实例化插件 factory。仅保存某个实例收到的 `onConfigurationChanged` 会让“先开启 debug、后首次打开子项目”的新实例丢失设置；wrapper 创建 WXML/render 子插件时还必须读取并转发 `PluginCreateInfo.config`。
+- 最终行为已由真实 VS Code 1.129 验证：正常 TS Host 写 `web.__oak_render.tsx`、`index.__oak_render_<platform>_types.ts` 和两份 map；每个文件按最近 package 根写入 `node_modules/.cache/oak-render-debug`；TS7/tsgo fallback 不启动该插件，因此不写 render debug 文件。
+
 ## 当前问题
 
 - 虚拟模板头部曾由 Oak CLI `virtualTsx.ts` 拼接 `*TemplateRuntimeContext`，其中重复声明了 `t`、分页、导航、执行状态等框架注入成员；当前已移除这份副本。

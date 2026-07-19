@@ -9,5 +9,5 @@
     "configuration.hoverComponentTags": "悬浮在小程序组件标签名上时显示已声明的属性；如果影响 Ctrl+单击跳转，可以关闭此项。",
     "configuration.rainbowTags.enabled": "使用適配主題的柔和配色，按巢狀層級顯示 XML 和 WXML 標籤語法。",
     "configuration.format.maxLineLength": "XML/WXML 格式化後的最大行寬；超過後會將屬性拆分到獨立行。",
-    "configuration.debug.enabled": "Oak 範本 TypeScript 檢查執行時，將產生的虛擬 TSX 和 source map 寫入 node_modules/.cache/oak-mp-debug。"
+    "configuration.debug.enabled": "Oak TypeScript 檢查執行時，將 WXML 與 render 的虛擬 TSX、合同及 source map 寫入 node_modules/.cache。"
 }

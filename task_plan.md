@@ -57,6 +57,7 @@
 - [completed] M11：用真实 VS Code Extension Host 锁定 `properties` 必须完整合并进 render `props.data`，修复 Oak CLI 合同生成并回归 hover/diagnostics。
 - [completed] M12：新增可复用的全项目 render 类型审计脚本，扫描 TripSlayer 所有标准 render，按生成器缺陷与组件源码 `any` 分类并输出报告。
 - [completed] M13：修复审计暴露的 Oak CLI 类型丢失并补真实回归，运行覆盖率、插件、Extension Host 和 TripSlayer 全量验证后提交。
+- [completed] M14：复用现有 debug 开关，将非小程序 render 虚拟 TSX、合同 TS 和 Source Map 写入所属项目的 `node_modules/.cache/oak-render-debug`；先完成真实 Extension Host 红灯，再实现 Oak CLI 公共输出能力和 tsserver 配置转发。
 
 ## 遇到的错误
 
@@ -100,6 +101,13 @@
 | RowWithActions 合同测试缺少 fake frontend-base 导出 | 1 | 测试桩补齐生产包已公开的 `RowWithActions` 根导出 |
 | PowerShell 中用 `|| exit 0` 忽略空搜索结果失败 | 1 | 不再混用该写法，后续直接读取完整 `git status` 或让 `rg` 独立执行 |
 | 公共 API 烟测先猜错 compiler environment 导出名并遇到短超时 | 2 | 先枚举 `lib` 实际导出，再用正确的 `createOakRenderCompilerEnvironment` 和 60 秒超时验证 |
+| 首次添加 M14 记录和红灯测试时 findings 标题上下文不匹配 | 1 | 读取文件真实标题后拆成更小补丁，不重复原补丁 |
+| Oak CLI 增加 gen-mapping 直接依赖时 npm 被现有 Vite/esbuild peer 冲突阻止 | 1 | 不改动现有依赖版本，按 npm 提示改用 `--legacy-peer-deps` 只更新声明和 lockfile |
+| 首次修复后真实 Host 的 Source Map 路径断言受 Windows 盘符大小写影响 | 1 | 四个产物均已写出；测试改为统一斜杠和小写后比较，不改变真实文件路径 |
+| 嵌套项目 render debug fixture 没有子项目 tsconfig，index.ts 未进入 inferred Program | 1 | 为 alpha/beta 增加真实 `tsconfig.json`，让 render 与 sibling index 进入同一 TypeScript 项目后再验证 cache 归属 |
+| 子项目 render 首次 hover 返回 `(loading...) props: any` | 1 | 改用带 10 秒门限的 hover 轮询，等待 configured project 加载完成后再判断注入和 debug 输出 |
+| 子项目注入成功但 debug 未写出，后来创建的 plugin factory 未收到旧实例配置 | 1 | wrapper 创建子插件时从 `PluginCreateInfo.config` 恢复当前设置，同时保留运行期 `onConfigurationChanged` 转发 |
+| Oak CLI 标准全插件命令连续触发 Node runner shutdown IPC 反序列化故障 | 3 | 单独 shutdown 3/3，通过排除该文件的其余 387/387；不再重复同一 runner 组合 |
 
 ## 约束
 

@@ -367,6 +367,21 @@ function createTestWorkspace(options: any = {}) {
                 JSON.stringify({ name: projectName, version: '0.0.0-test' }, null, 2),
                 'utf8'
             );
+            fs.writeFileSync(
+                path.join(projectRoot, 'tsconfig.json'),
+                JSON.stringify({
+                    compilerOptions: {
+                        jsx: 'preserve',
+                        module: 'esnext',
+                        moduleResolution: 'bundler',
+                        skipLibCheck: true,
+                        strict: true,
+                        target: 'esnext',
+                    },
+                    include: ['src/**/*.ts', 'src/**/*.tsx'],
+                }, null, 2),
+                'utf8'
+            );
             const projectPagePath = path.join(
                 projectRoot,
                 'src',
@@ -424,6 +439,42 @@ function createTestWorkspace(options: any = {}) {
                     "        title: '',",
                     '    },',
                     '});',
+                ].join('\n'),
+                'utf8'
+            );
+            const nestedRenderProbePath = path.join(
+                projectRoot,
+                'src',
+                'components',
+                'renderProbe'
+            );
+            fs.mkdirSync(nestedRenderProbePath, { recursive: true });
+            fs.copyFileSync(
+                path.join(renderProbePath, 'renderFramework.ts'),
+                path.join(nestedRenderProbePath, 'renderFramework.ts')
+            );
+            fs.writeFileSync(
+                path.join(nestedRenderProbePath, 'index.ts'),
+                [
+                    "import { OakComponent } from './renderFramework';",
+                    "type EntityDict = { nested: { Schema: { id: string } } };",
+                    "export default OakComponent<false, EntityDict, 'nested', {}, {}, {}, {}, {}, { nestedValue: number }, {}, {}>({",
+                    "    entity: 'nested' as const,",
+                    '    isList: false as const,',
+                    '    data: { nestedValue: 1 },',
+                    '});',
+                    '',
+                ].join('\n'),
+                'utf8'
+            );
+            fs.writeFileSync(
+                path.join(nestedRenderProbePath, 'web.tsx'),
+                [
+                    'export default function Render(props) {',
+                    '    props.data.nestedValue.toFixed();',
+                    '    return null;',
+                    '}',
+                    '',
                 ].join('\n'),
                 'utf8'
             );

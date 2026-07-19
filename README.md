@@ -89,12 +89,12 @@ Oak CLI 在构建小程序时会复用同一套模型：
   // XML/WXML 格式化的最大行宽
   "oak.wechatMpXml.format.maxLineLength": 120,
 
-  // 输出虚拟 TSX 和 source map 到 node_modules/.cache/oak-mp-debug
+  // 输出 WXML/render 虚拟代码和 source map 到 node_modules/.cache
   "oak.wechatMpXml.debug.enabled": false
 }
 ```
 
-调试模式会按模板相对项目根目录保留目录结构，生成 `.tsx` 和 `.tsx.map` 文件。调试文件仅用于查看生成结果，不应提交到 Git。
+调试模式会按源文件相对最近 Oak 项目根目录的结构输出文件。WXML 写入 `node_modules/.cache/oak-mp-debug`；非小程序 render 写入 `node_modules/.cache/oak-render-debug`，包含虚拟 render TSX、`index.__oak_render_<platform>_types.ts` 合同和各自的 source map。调试文件仅用于查看生成结果，不应提交到 Git。
 
 可用命令：
 
@@ -183,7 +183,7 @@ TypeScript 7/tsgo 当前不能加载 VS Code TypeScript server plugin。请在 T
 
 ### 虚拟 TSX 与源代码不一致
 
-打开 `oak.wechatMpXml.debug.enabled`，保存模板后查看模板所属 Oak 项目（向上最近的 `package.json`）下的 `node_modules/.cache/oak-mp-debug/`。`.tsx.map` 中包含标准 source map 和 `x_oakMappings` 可读映射，便于定位生成片段对应的原始 WXML。
+打开 `oak.wechatMpXml.debug.enabled` 后触发对应文件的 TypeScript 检查。WXML 产物位于所属 Oak 项目（向上最近的 `package.json`）的 `node_modules/.cache/oak-mp-debug/`；`web.tsx`、`web.pc.tsx`、`render.native.tsx` 等 render 产物位于同一项目的 `node_modules/.cache/oak-render-debug/`。map 中包含标准 source map、`sourcesContent` 和 `x_oakMappings` 可读映射，render TSX 指向原 render，平台合同指向同级 `index.ts`。
 
 ## 项目结构
 

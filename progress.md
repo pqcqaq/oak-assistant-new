@@ -1,8 +1,21 @@
 # Oak WeChat MP XML 进度记录
 
 最后更新：2026-07-19
-当前扩展版本：`0.0.34`
+当前扩展版本：`0.0.35`
 当前仓库基线提交：`caebc20 feat: initialize Oak WeChat MP XML extension`；后续迭代以本文件和 Git 历史追踪。
+
+## 2026-07-19 Render 虚拟 TSX debug 输出
+
+- 用户要求非小程序 render 类型注入像 WXML 虚拟 TSX 一样支持 `.cache` 调试产物，便于直接检查最终送入 tsserver 的代码。
+- 复用 `oak.wechatMpXml.debug.enabled`，不新增重复开关；计划输出到最近 package 根下的 `node_modules/.cache/oak-render-debug`，保留项目相对目录。
+- 每个 render 同时输出虚拟 render TSX、平台合同 TS 和各自的标准 Source Map，否则单独打开 TSX 时无法继续查看其引用的 `OakRenderProps` 实体。
+- 当前阶段只新增真实 VS Code 1.129 Extension Host 红灯；确认现有生产插件不会写这些文件后才修改实现。
+- 红灯已真实运行：正常 TS Host 的 render hover/注入继续通过，但等待 `oak-render-debug/src/components/renderProbe/web.__oak_render.tsx` 10 秒后超时，Extension Host 退出码 1；缺失能力已由生产插件链路确认。
+- 首次修复后真实 Host 已找到虚拟 render、合同和两份 map；仅 Source Map 中 tsserver 的小写 Windows 盘符与 fixture 大写盘符断言不等，已按规范化路径修正测试。
+- 最终真实 VS Code 1.129 Host 通过：根项目和 alpha/beta 嵌套项目均写入各自 `oak-render-debug`，父工作区无泄漏；TypeScript 7 fallback 保持不写虚拟 render 产物。
+- Oak CLI render+audit：26/26，行覆盖率 96.26%、函数覆盖率 98.39%；debugArtifacts 模块行 95.56%、函数 100%。扩展 contracts：173/173。
+- Oak CLI 全插件等价拆分回归：除 Node runner 瞬时故障文件外 387/387，`start-shutdown.test.js` 单独 3/3；总功能子测试 390 个均通过。
+- 扩展版本已升至 `0.0.35`；`npm run package:vsix` 已生成 `oak-wechat-mp-xml-0.0.35.vsix`，staging 依赖和 Oak CLI 编译产物加载验证通过。
 
 ## 2026-07-19 Render properties 与全项目 any 审计
 

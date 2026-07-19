@@ -9,5 +9,5 @@
     "configuration.hoverComponentTags": "Show declared props when hovering mini-program component tag names. Disable when it interferes with Ctrl+click navigation.",
     "configuration.rainbowTags.enabled": "Color XML and WXML tag syntax by nesting depth with a muted theme-aware palette.",
     "configuration.format.maxLineLength": "Maximum formatted XML/WXML line length before attributes are placed on separate lines.",
-    "configuration.debug.enabled": "Write generated virtual TSX and source maps under node_modules/.cache/oak-mp-debug while Oak template TypeScript checks run."
+    "configuration.debug.enabled": "Write generated WXML and render virtual TSX, contracts, and source maps under node_modules/.cache while Oak TypeScript checks run."
 }
