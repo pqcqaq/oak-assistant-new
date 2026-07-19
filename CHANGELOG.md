@@ -8,6 +8,7 @@ All notable changes to the "oak-assistant" extension are documented in this file
 - Added Oak CLI-backed render props inference for Web, Web PC, and Native render files.
 - Added tolerant WXML parsing, virtual TSX diagnostics, literal prop completion, and debug artifacts.
 - Added first-definition LESS declaration previews while preserving multi-definition navigation.
+- Renamed the Marketplace display name to `Oak Assistant (oak-team)`.
 
 ## [2.0.4] - 2026-07-19
 

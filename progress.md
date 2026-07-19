@@ -321,4 +321,4 @@ VS Code 测试日志中出现的 updater mutex 和内置 Mermaid 扩展 API 警�
 ## 2026-07-19 Marketplace 唯一名称调整
 
 - 发布 `oak-team.oak-assistant@3.0.0` 时，Marketplace 返回该扩展名已被旧 `QCQCQC.oak-assistant` 占用；官方不支持跨 publisher 转移，也不会因下架释放名称。
-- 按用户要求将唯一 name 改为 `oak-assistant-new`，保留 `displayName=oak-assistant`、命令/配置命名空间和内部协议；新 Marketplace ID 为 `oak-team.oak-assistant-new`，打包输出名为 `oak-assistant-new-3.0.0.vsix`。
+- 按用户要求将唯一 name 改为 `oak-assistant-new`，displayName 改为 `Oak Assistant (oak-team)`，命令/配置命名空间和内部协议保持不变；新 Marketplace ID 为 `oak-team.oak-assistant-new`，打包输出名为 `oak-assistant-new-3.0.0.vsix`。

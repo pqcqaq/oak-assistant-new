@@ -221,5 +221,5 @@
 
 ## 2026-07-19 3.0.0 发布身份确认
 
-- 正式源码仓库是 `https://github.com/pqcqaq/oak-assistant-new`；目录名、repository URL 和唯一 Marketplace name 使用 `oak-assistant-new`，VS Code Marketplace ID 为 `oak-team.oak-assistant-new`，用户显示名仍为 `oak-assistant`。
+- 正式源码仓库是 `https://github.com/pqcqaq/oak-assistant-new`；目录名、repository URL 和唯一 Marketplace name 使用 `oak-assistant-new`，VS Code Marketplace ID 为 `oak-team.oak-assistant-new`，用户显示名为 `Oak Assistant (oak-team)`。
 - 从 `2.0.4` 升到 `3.0.0` 只改变发布版本和文档，不改变扩展 ID、命令命名空间、配置键、tsserver plugin 名称或 Oak CLI 缓存/API 协议。
