@@ -4,6 +4,32 @@
 当前扩展版本：`0.0.35`
 当前仓库基线提交：`caebc20 feat: initialize Oak WeChat MP XML extension`；后续迭代以本文件和 Git 历史追踪。
 
+## 2026-07-19 Render Props 编译入口收口
+
+- 用户指出各仓库手写 `loadRenderPlugin` 破坏编译边界，backend 无组件却加载 render 插件尤其错误。
+- 审计确认 Oak CLI 自身已经默认注入 render plugin；重复代码集中在 OGB、OPB、oak-backend-base 三个 wrapper。
+- 已新增真实 Node 子进程红灯：默认调用记录 `pluginCount=1`；修复前传 `--disablePropsInject` 仍是 1 且参数泄漏给 tscBuilder。修复后禁用调用为 0，私有参数在 Oak CLI tooling 层被剥离。
+- `--disablePropsInject` 已贯通 commander options、`BuildCommandOptions`、普通 tsc/`--esbuild` noEmit 参数生成和 tooling build 入口；源码与 `lib` 编译产物同步。
+- OGB 的 `test:build*` 已改走 `oak-cli build`，OGB/OPB 的 `scripts/build.cjs` 已删除；oak-backend-base build 已改为 `oak-cli build --target tsc --configFile tsconfig.json --disablePropsInject` 并删除 `scripts/build.js`。
+- 新项目脚手架不再复制无引用的 `scripts/build.js`；Oak CLI 内部 `tooling/scripts/build.js` 继续作为唯一 tsc 子进程入口。
+- Oak CLI `test:plugins` 394/394、smoke、render-types 26/26 通过；render-types 总行覆盖率 96.26%、函数覆盖率 98.39%。
+- 真实 VS Code 1.129 normal Host 与 TS7 fallback Host 全部通过；render props hover、编辑刷新、debug 虚拟 TSX 等断言保持通过。
+- OGB lib、OPB lib、oak-backend-base build 通过。默认注入后 OGB/OPB frontend 分别暴露 290/145 条已有 render 类型问题；OGB 禁用注入对照只剩 16 条，符合“先暴露旧类型债务、不在本轮修业务代码”的既定目标。
+
+## 2026-07-19 自定义组件属性字面量补全
+
+- 用户报告 TripSlayer `tripResult/list/index.xml` 中输入 `<step-header currentStep="n" />` 时没有提示 `negotiate`。
+- 源码审计确认组件属性类型为 `'choose' | 'negotiate' | 'order'`，usingComponents 路径正确；问题属于补全链路能力缺口，不是业务组件缺少静态类型。
+- 下一步严格先增加真实 VS Code 1.129 Extension Host 红灯，确认 metadata 与 TypeScript completion 的实际返回，再修改 Oak CLI 生产实现。
+- 红灯已真实复现：VS Code 1.129 返回值只有 `oakId, oakPath`，断言 `negotiate` 失败并退出 1。
+- 根因是自定义静态属性值没有独立 source mapping，光标落到 `attributeAnchor`；metadata 也没有 TypeChecker 联合值，两个补全来源均无法返回字面量。
+- Oak CLI 已改为生成带 typed/fallback overload 的 `OakTemplateStaticValue(Component, key, value)`，只映射字符串内容；合法联合提供候选，数字/布尔转换保留，非法值继续报告原 TS2322。
+- 扩展 contracts 173/173 通过；通用 VS Code 1.129 正常 Host 和 TS7 fallback 均通过，输出 `PASS Oak component literal-union prop values complete inside quotes`。
+- 已直接对 TripSlayer 指定 `tripResult/list/index.xml` 启动真实 Host：内存输入 `currentStep="n"` 后 `choose/negotiate/order` 全部存在，随后恢复原文，Host 退出码 0。
+- completion item replacement range 已由真实 Host 断言只覆盖已输入的 `n`；接受 `negotiate` 不会重写属性名或引号。
+- Oak CLI 全插件 390/390、嵌入式 WXML TypeScript 契约 13/13 通过；源码与 `lib` 编译产物一致，TripSlayer 原有 9 个工作区修改保持不变。
+- Oak-skills 已补充静态属性字面量补全、mapping 和 TS2322 兼容规则，并通过独立干净 worktree 推送提交 `0403b67`；本机技能仓库原有两处用户修改未触碰。
+
 ## 2026-07-19 Render 虚拟 TSX debug 输出
 
 - 用户要求非小程序 render 类型注入像 WXML 虚拟 TSX 一样支持 `.cache` 调试产物，便于直接检查最终送入 tsserver 的代码。

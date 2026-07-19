@@ -21,7 +21,7 @@ function createTestWorkspace(options: any = {}) {
         [
             '<view class="declaredClass importedClass missingClass" wx:if="{{index < missingLimit || oakLoading || oakExecuting}}" bindtap="onConfirm">{{t(\'title\')}} {{count <= maximum}} {{visible}} {{summary}}</view>',
             '<button bindtap="refresh">refresh</button>',
-            '<oak-card oakValue="value" cardCount="3" enabled="true" />',
+            '<oak-card oakValue="value" cardCount="3" enabled="true" currentStep="negotiate" />',
             '<native-popup show="{{visible}}" />',
             '<generic-picker genericValue="{{visible}}" />',
             '<swiper circular="{{hotelGroups.length > 1}}" bindchange="onHotelChange" />',
@@ -215,6 +215,7 @@ function createTestWorkspace(options: any = {}) {
             "        oakValue: '',",
             '        cardCount: 0,',
             '        enabled: false,',
+            "        currentStep: 'choose' as 'choose' | 'negotiate' | 'order',",
             '    },',
             '});',
             '',

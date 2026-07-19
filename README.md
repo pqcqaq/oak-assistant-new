@@ -2,7 +2,7 @@
 
 Oak WeChat MP XML 是面向 Oak 小程序项目的 VS Code 编辑器扩展。它为 `index.xml`、`index.wxml` 以及 Oak 页面/组件目录中的 WXML 模板提供语法高亮、诊断、补全、悬浮、跳转、格式化和 TypeScript 级别的模板智能提示。
 
-当前项目是从 `oak-cli/tooling/vscode/oak-wechat-mp-xml` 拆出的独立插件项目，当前扩展版本为 `0.0.33`。编辑器能力独立演进，但仍复用 Oak CLI 生成的 metadata、共享 WXML 分析器和虚拟 TSX runtime。
+当前项目是从 `oak-cli/tooling/vscode/oak-wechat-mp-xml` 拆出的独立插件项目，当前扩展版本为 `0.0.35`。编辑器能力独立演进，但仍复用 Oak CLI 生成的 metadata、共享 WXML 分析器和虚拟 TSX runtime。
 
 ## 能力边界
 
@@ -56,6 +56,7 @@ Oak WeChat MP XML 是面向 Oak 小程序项目的 VS Code 编辑器扩展。它
 
 - 读取 Oak CLI 生成的 `wechat-mp-component-props.json`，区分 `OakComponent` 和微信原生 `Component`，避免给原生组件错误追加 Oak runtime 属性。
 - 优先使用虚拟 TSX 直接导入当前 `usingComponents` 及 `componentGenerics.*.default` 的组件类型；有 metadata 时读取 Oak CLI 生成结果，没有 metadata 时会从同级 `index.config.*` 或 `index.json` 的静态配置解析组件来源，再交给 tsserver；TypeScript 不可用时保留 metadata/config/native fallback。
+- 自定义组件静态属性值直接使用真实 TypeScript props 类型补全；字符串字面量联合会在引号内提供候选并精确替换当前输入，同时保留布尔值和数字字符串的类型转换与诊断。
 - 对同级 `index.ts`/`index.tsx` 中的 `properties`、`data`、`methods` 提供模板表达式补全、悬浮和定义跳转；`formData` 会参与源映射和未声明数据检查，formData-only 字段不会被无条件当作稳定 data 补全来源。
 - `bindchange="onHotelChange"` 等事件处理器会按函数语义处理，不再显示成普通字符串；事件函数和数据字段都映射回原始 TypeScript 范围。
 - 虚拟 TSX 保留嵌套 `wx:for` 作用域、默认 `item`/`index`、`wx:key` 字段访问、Oak 注入的 `t` 和模板全局变量。
@@ -132,7 +133,7 @@ npm test
 ## 测试和打包
 
 ```powershell
-# 170 个契约/单元测试
+# 173 个契约/单元测试
 npm run test:contracts
 
 # 两套 VS Code Extension Host：正常 TypeScript + TypeScript 7 fallback

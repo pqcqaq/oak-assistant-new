@@ -1,5 +1,26 @@
 # 虚拟 TSX 类型重构发现
 
+## Render Props 编译入口重复装配
+
+- Oak CLI `tooling/scripts/build.js` 已默认调用 `createOakRenderTscPlugin(...)` 并传给 `oak-domain/lib/compiler/tscBuilder.build(...)`；默认注入的正确所有者已经存在。
+- 重复 loader 仅存在于 `oak-general-business/scripts/build.cjs`、`oak-pay-business/scripts/build.cjs`、`oak-backend-base/scripts/build.js`。三者都绕过 Oak CLI，直接调用 tscBuilder 并从相邻 oak-cli 路径加载插件。
+- OGB/OPB 正式 `build:lib/build:es` 已走 `oak-cli build`，只有 `test:build*` 仍使用 wrapper；应改为 Oak CLI `--noEmit` 构建并删除 wrapper。
+- oak-backend-base 没有组件，当前 build wrapper 装配 render 插件属于错误跨层。它应改走 Oak CLI 并传 `--disablePropsInject`，随后删除 `scripts/build.js`。
+- Oak CLI 需要在 commander options、BuildCommandOptions、tsc 子进程参数和 `tooling/scripts/build.js` 四层贯通 `--disablePropsInject`；传给 oak-domain tscBuilder 前必须移除该 Oak CLI 专属参数。
+- 修复后的真实子进程契约为：默认 `plugins.length === 1`；传 `--disablePropsInject` 时 `plugins.length === 0`，且 tscBuilder 收到的参数中不存在该 flag。
+- `--esbuild` 的 TypeScript noEmit 分支和普通 tsc 分支共用 `createTscCommandArgs`，因此禁用参数不会只在其中一个编译路径生效。
+- backend 不需要也不应知道 `createOakRenderTscPlugin`；它只在 package script 表达“这是无 frontend component 的 TypeScript 构建”，即传 `--disablePropsInject`。
+- OGB/OPB frontend 的大量新诊断属于自动合同揭示的旧类型债务。当前收口任务只验证装配一致性，不修改业务 render 来压低错误数量。
+
+## 自定义组件属性字面量补全
+
+- TripSlayer `src/components/common/stepHeader/index.ts` 将 `currentStep` 明确声明为 `'choose' | 'negotiate' | 'order'`，页面 `index.config.ts` 也通过 `usingComponents` 正确引用该组件；用户对静态候选的预期成立。
+- 扩展 `provideAttributeValueCompletionItems` 当前只消费 `ComponentProp.values`，缺省时仅对 `boolean` 补 `true/false`。OakComponent metadata 没有把 TypeChecker 中的字面量联合写入 `values`，因此这条显式补全链不会提供 `negotiate`。
+- Oak CLI 虚拟 TSX 已用于自定义组件属性的 TS2322 类型诊断，但还需用真实 Host 验证普通引号字符串内部的 completion position 是否映射到可产生联合字面量候选的位置。
+- 修复前真实 VS Code 1.129 Host 在 `currentStep="n"` 处只返回 `oakId, oakPath`。静态 Oak 属性值没有独立 mapping，source offset 被整个 open tag 的 `attributeAnchor` 映射到 JSX 属性区，因此 TypeScript 返回的是属性名补全。
+- Oak CLI 现在生成 `OakTemplateStaticValue(Component, "prop", "value")`。第三个参数内容单独映射到 XML 值，不含两侧引号；typed overload 用真实组件 props 产生字面量、boolean 和 number 上下文，fallback overload 保持非法值的原 TS2322 行为。
+- 通用真实 Host 与指定 TripSlayer 原文件均验证成功：输入 `currentStep="n"` 返回 `choose / negotiate / order`；测试只修改内存文档并在 finally 恢复，不写业务文件。
+
 ## Render debug 输出
 
 - WXML debug 由扩展进程读取 `oak.wechatMpXml.debug.enabled`，写入最近 package 根的 `node_modules/.cache/oak-mp-debug`；render 虚拟代码则在 Oak CLI tsserver plugin 内生成，当前没有文件输出，也没有接收扩展设置的通道。

@@ -471,7 +471,10 @@ async function run() {
     );
     console.log('PASS Oak TypeScript server protocol handler is registered');
 
-    if (process.env.OAK_MP_XML_TEST_TYPESCRIPT_FALLBACK !== '1') {
+    if (
+        process.env.OAK_MP_XML_TEST_TYPESCRIPT_FALLBACK !== '1'
+        && !existingDocument
+    ) {
         const renderPath = path.join(
             workspacePath,
             'src',
@@ -708,6 +711,40 @@ async function run() {
             `bindings=${analysis.wxmlAnalysis.bindings.length}`,
             `semanticTokens=${analysis.semanticTokens.length}`,
         ].join(' '));
+        if (
+            existingDocument.replace(/\\/gu, '/').includes(
+                '/TripSlayer/src/pages/frontend/tripResult/list/index.xml'
+            )
+            && document.getText().includes('currentStep="negotiate"')
+        ) {
+            const originalDocumentSource = document.getText();
+            await vscode.window.showTextDocument(document, { preview: false });
+            try {
+                assert.equal(
+                    await replaceDocument(
+                        document,
+                        originalDocumentSource.replace(
+                            'currentStep="negotiate"',
+                            'currentStep="n"'
+                        )
+                    ),
+                    true
+                );
+                const literalValueCompletions = await waitForCompletion(
+                    document,
+                    'currentStep="n',
+                    'negotiate'
+                );
+                assert.ok(literalValueCompletions.includes('choose'));
+                assert.ok(literalValueCompletions.includes('order'));
+            } finally {
+                assert.equal(
+                    await replaceDocument(document, originalDocumentSource),
+                    true
+                );
+            }
+            console.log('PASS TripSlayer step-header currentStep literal union completes in the real document');
+        }
         if (
             existingDocument.replace(/\\/gu, '/').includes('/oak-general-business/') &&
             document.getText().includes('<oak-icon')
@@ -969,6 +1006,34 @@ async function run() {
         )).toLowerCase()
     );
     console.log('PASS componentGenerics default drives real TypeScript editing features');
+
+    const literalValueSource = document.getText().replace(
+        'currentStep="negotiate"',
+        'currentStep="n"'
+    );
+    assert.equal(await replaceDocument(document, literalValueSource), true);
+    const literalValueCompletions = await getCompletionLabelsAt(
+        document,
+        'currentStep="n'
+    );
+    assert.ok(
+        literalValueCompletions.includes('negotiate'),
+        `Expected negotiate for currentStep literal union, got: ${literalValueCompletions.join(', ')}`
+    );
+    const literalValueOffset = document.getText().indexOf('currentStep="n')
+        + 'currentStep="n'.length;
+    const literalValueCompletionResult = await vscode.commands.executeCommand(
+        'vscode.executeCompletionItemProvider',
+        document.uri,
+        document.positionAt(literalValueOffset)
+    );
+    const negotiateCompletion = literalValueCompletionResult.items.find((item) => (
+        item.label === 'negotiate'
+    ));
+    assert.ok(negotiateCompletion);
+    assert.equal(document.getText(negotiateCompletion.range), 'n');
+    assert.equal(await replaceDocument(document, originalSource), true);
+    console.log('PASS Oak component literal-union prop values complete inside quotes');
 
     const editor = vscode.window.activeTextEditor;
     assert.equal(await replaceDocument(document, '<oa>'), true);
@@ -1327,7 +1392,7 @@ async function run() {
         console.log('PASS virtual TSX checks component prop value types');
 
         const oakCompletionProbeSource = document.getText().replace(
-            '<oak-card oakValue="value" cardCount="3" enabled="true" />',
+            '<oak-card oakValue="value" cardCount="3" enabled="true" currentStep="negotiate" />',
             '<oak-card />'
         );
         assert.equal(await replaceDocument(document, oakCompletionProbeSource), true);
@@ -1638,7 +1703,7 @@ async function run() {
             await replaceDocument(
                 document,
                 document.getText().replace(
-                    '<oak-card oakValue="value" cardCount="3" enabled="true" />',
+                    '<oak-card oakValue="value" cardCount="3" enabled="true" currentStep="negotiate" />',
                     '<oak-card />'
                 )
             ),

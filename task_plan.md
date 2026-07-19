@@ -12,6 +12,14 @@
 
 让 `web.tsx`、`web.pc.tsx`、`render.native.tsx` 等标准 Oak render 从同级 `index.ts` 自动获得 `WebComponentProps` 合同，不再重复手写实体、列表状态、data、properties、formData 和 methods 类型。Oak CLI 是唯一的分析与生成实现，tscBuilder、Vite diagnostics 和 oak-assistant-new tsserver plugin 必须消费同一套编译到 `lib` 的公共 API。
 
+## 2026-07-19 自定义组件属性字面量补全目标
+
+让 XML/WXML 自定义组件属性从 OakComponent `properties` 的 TypeChecker 类型获得字符串字面量联合候选，并保留数字/布尔静态值的类型转换与诊断。例如 `currentStep: 'choose' | 'negotiate' | 'order'` 在输入 `currentStep="n"` 时应提示并替换为 `negotiate`，且真实 VS Code Host、Oak CLI 公共 API、编译产物和插件行为保持一致。
+
+## 2026-07-19 Render Props 编译入口收口目标
+
+让 `oak-cli build --target tsc` 默认装配 render props 注入插件，并提供 `--disablePropsInject` 显式禁用。业务包不得再直接调用 tscBuilder 后手写 `loadRenderPlugin`；无前端组件的 backend 包必须通过禁用参数走同一 Oak CLI 编译入口。
+
 ## 阶段
 
 - [completed] 梳理 Oak CLI 虚拟 TSX、source map、context 类型生成和 oak-frontend-base 类型入口。
@@ -58,6 +66,19 @@
 - [completed] M12：新增可复用的全项目 render 类型审计脚本，扫描 TripSlayer 所有标准 render，按生成器缺陷与组件源码 `any` 分类并输出报告。
 - [completed] M13：修复审计暴露的 Oak CLI 类型丢失并补真实回归，运行覆盖率、插件、Extension Host 和 TripSlayer 全量验证后提交。
 - [completed] M14：复用现有 debug 开关，将非小程序 render 虚拟 TSX、合同 TS 和 Source Map 写入所属项目的 `node_modules/.cache/oak-render-debug`；先完成真实 Extension Host 红灯，再实现 Oak CLI 公共输出能力和 tsserver 配置转发。
+
+## 自定义组件属性值补全里程碑
+
+- [completed] V1：在真实 VS Code Extension Host 中复现 `currentStep="n"` 没有 `negotiate` 候选，并检查虚拟 TSX/metadata/TypeScript completion 三条链路。
+- [completed] V2：在 Oak CLI 内用 TypeChecker 提取属性字面量联合并通过公共编译产物暴露，扩展只消费公共结果。
+- [completed] V3：补齐正反契约、真实 Host、嵌套项目和类型诊断回归，更新追踪文档。
+
+## Render Props 编译入口收口里程碑
+
+- [completed] B1：审计全部 `loadRenderPlugin`、项目 build wrapper、Oak CLI build 参数和 tscBuilder 插件入口，并建立默认启用/显式禁用红灯。
+- [completed] B2：在 Oak CLI 增加 `--disablePropsInject`，默认注入 render plugin，保证 CLI 参数只在 Oak CLI 层消费。
+- [completed] B3：删除 OGB、OPB、backend 的手写 build wrapper，统一 package scripts；backend 使用禁用参数。
+- [completed] B4：运行 Oak CLI 契约、真实 VS Code Host、OGB/OPB frontend 构建和 backend 构建回归，审计所有 loader 已清零。
 
 ## 遇到的错误
 
@@ -108,6 +129,10 @@
 | 子项目 render 首次 hover 返回 `(loading...) props: any` | 1 | 改用带 10 秒门限的 hover 轮询，等待 configured project 加载完成后再判断注入和 debug 输出 |
 | 子项目注入成功但 debug 未写出，后来创建的 plugin factory 未收到旧实例配置 | 1 | wrapper 创建子插件时从 `PluginCreateInfo.config` 恢复当前设置，同时保留运行期 `onConfigurationChanged` 转发 |
 | Oak CLI 标准全插件命令连续触发 Node runner shutdown IPC 反序列化故障 | 3 | 单独 shutdown 3/3，通过排除该文件的其余 387/387；不再重复同一 runner 组合 |
+| 当前问题检索时误用未安装的 `head` | 1 | 后续使用 `rg -m`、`bat --line-range` 或直接读取目标文件，不重复该命令 |
+| 首次补红灯 fixture 的补丁因引号上下文不匹配 | 1 | 读取精确行后拆成小补丁，不重复原补丁 |
+| 第一版 typed helper 将非法静态值诊断从 TS2322 改成 TS2345 | 1 | 增加类型化重载和宽容回退重载，候选来自前者，非法值继续由 JSX 产生 TS2322 |
+| 首次修复 Host 后旧 oak-card 空标签测试未匹配新增 currentStep 的整行 | 1 | 同步两处 fixture 替换源字符串后完整 Host 通过 |
 
 ## 约束
 

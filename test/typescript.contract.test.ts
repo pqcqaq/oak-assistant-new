@@ -167,7 +167,20 @@ test('virtual TSX emits used Oak and native component prop surfaces only', () =>
     assert.match(virtual.code, /accountId=\{ctx\.accountId\}/u);
     assert.match(
         virtual.code,
-        /autoStartPay=\{undefined as unknown as OakTemplateStaticValue<typeof OrderPay, "autoStartPay", "true">\}/u
+        /autoStartPay=\{OakTemplateStaticValue\(OrderPay, "autoStartPay", "true"\)\}/u
+    );
+    const staticValueSourceOffset = source.indexOf('true');
+    const staticValueGeneratedOffset = virtual.sourceMap.toGeneratedOffset(
+        staticValueSourceOffset
+    );
+    assert.notEqual(staticValueGeneratedOffset, undefined);
+    assert.equal(
+        virtual.code.slice(staticValueGeneratedOffset, staticValueGeneratedOffset + 5),
+        'true"'
+    );
+    assert.equal(
+        virtual.sourceMap.toGeneratedOffset(staticValueSourceOffset + 4),
+        staticValueGeneratedOffset + 4
     );
     assert.doesNotMatch(virtual.code, /components\/unused/u);
     assert.doesNotMatch(virtual.code, /OakTemplateComponent\d+/u);
