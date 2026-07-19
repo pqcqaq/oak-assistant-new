@@ -147,6 +147,9 @@ npm run test:contracts
 # 两套 VS Code Extension Host：正常 TypeScript + TypeScript 7 fallback
 npm run test:vscode
 
+# 真实 VS Code 复杂多项目性能测试（P50/P95/max）
+npm run test:performance
+
 # 完整验证
 npm test
 
@@ -161,6 +164,8 @@ $env:OAK_MP_XML_EXTENSION_PATH = "$env:USERPROFILE\.vscode\extensions\oak-team.o
 $env:OAK_VSCODE_EXECUTABLE = 'D:\Develop\Projects\oak\oak-cli\.vscode-test\vscode-win32-x64-archive-1.129.0\Code.exe'
 npm run test:vscode
 ```
+
+性能测试会创建 3 个 Oak 项目、72 个额外组件、144 个 Render 文件和一个包含 5000 个字段的复杂类型，并通过真实 VS Code command/provider 链路统计 XML/WXML、Render TSX、多项目切换、补全、hover、跳转、签名、诊断及缓存刷新的耗时。采样和报告规则见 `docs/performance-testing.md`。
 
 打包：
 

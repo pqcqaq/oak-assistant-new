@@ -3,6 +3,65 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { runTests } from '@vscode/test-electron';
 
+function createPerformanceComponentSet(projectRoot: string, count: number) {
+    const rowFields = Array.from(
+        { length: 40 },
+        (_, index) => `field${index}: string;`
+    ).join(' ');
+    for (let index = 0; index < count; index += 1) {
+        const componentPath = path.join(
+            projectRoot,
+            'src',
+            'components',
+            `performance${index}`
+        );
+        fs.mkdirSync(componentPath, { recursive: true });
+        fs.writeFileSync(
+            path.join(componentPath, 'index.ts'),
+            [
+                "import { OakComponent } from '../renderProbe/renderFramework';",
+                `type Row = { id: string; ${rowFields} };`,
+                `type EntityDict = { performance${index}: { Schema: Row } };`,
+                'type FormedData = { summary: string; options: Array<{ label: string; value: number }>; selected?: Row };',
+                'type ComponentData = { loading: boolean; count: number; title: string; rows: Row[] };',
+                "type ComponentProperties = { disabled: boolean; size: number; mode: 'default' | 'compact' };",
+                'type ComponentMethods = { setCount(value: number): void; submit(value: Row): Promise<void>; reset(): void };',
+                `export default OakComponent<false, EntityDict, 'performance${index}', {}, {}, {}, {}, FormedData, ComponentData, ComponentProperties, ComponentMethods>({`,
+                `    entity: 'performance${index}' as const,`,
+                '    isList: false as const,',
+                '    data: { loading: false, count: 0, title: "", rows: [] as Row[] },',
+                "    properties: { disabled: false, size: 280, mode: 'default' as 'default' | 'compact' },",
+                '    formData() {',
+                '        return { summary: "ready", options: [] as Array<{ label: string; value: number }>, selected: undefined as Row | undefined };',
+                '    },',
+                '    methods: {',
+                '        setCount(value: number) { void value; },',
+                '        async submit(value: Row) { void value; },',
+                '        reset() {},',
+                '    },',
+                '});',
+                '',
+            ].join('\n'),
+            'utf8'
+        );
+        const renderSource = [
+            'export default function Render(props) {',
+            '    props.data.count.toFixed();',
+            '    props.data.summary.toUpperCase();',
+            '    props.data.options.map((item) => item.label);',
+            '    props.data.rows[0]?.field20.toUpperCase();',
+            '    props.data.mode === "compact";',
+            '    props.methods.setCount(props.data.count);',
+            '    props.methods.reset();',
+            '    return null;',
+            '}',
+            '',
+        ].join('\n');
+        fs.writeFileSync(path.join(componentPath, 'web.tsx'), renderSource, 'utf8');
+        fs.writeFileSync(path.join(componentPath, 'web.pc.tsx'), renderSource, 'utf8');
+    }
+}
+
 function createTestWorkspace(options: any = {}) {
     const workspacePath = fs.mkdtempSync(
         path.join(os.tmpdir(), 'oak-mp-xml-vscode-test-')
@@ -35,7 +94,14 @@ function createTestWorkspace(options: any = {}) {
     );
     fs.writeFileSync(
         wxmlTemplatePath,
-        "<view>{{t('wxmlTitle')}} {{t('missingWxmlKey')}}</view>\n",
+        options.performance
+            ? [
+                "<view>{{t('wxmlTitle')}} {{t('missingWxmlKey')}}</view>",
+                '<oak-card oakValue="value" currentStep="n" />',
+                '<view wx:for="{{hotelGroups}}" wx:key="id">{{item.id}}</view>',
+                '',
+            ].join('\n')
+            : "<view>{{t('wxmlTitle')}} {{t('missingWxmlKey')}}</view>\n",
         'utf8'
     );
     fs.writeFileSync(
@@ -575,6 +641,19 @@ function createTestWorkspace(options: any = {}) {
             );
         });
     }
+    if (options.performance) {
+        createPerformanceComponentSet(workspacePath, 32);
+        if (options.multipleProjects) {
+            createPerformanceComponentSet(
+                path.join(workspacePath, 'projects', 'alpha'),
+                20
+            );
+            createPerformanceComponentSet(
+                path.join(workspacePath, 'projects', 'beta'),
+                20
+            );
+        }
+    }
     const frontendBasePath = path.join(
         workspacePath,
         'node_modules',
@@ -665,9 +744,21 @@ async function main() {
         removePluginLink = true;
     }
     const existingWorkspace = process.env.OAK_MP_XML_TEST_EXISTING_WORKSPACE;
+    const performance = process.env.OAK_MP_XML_TEST_PERFORMANCE === '1';
     const workspaces = existingWorkspace
         ? [{ path: existingWorkspace, typeScriptFallback: false, multipleProjects: false }]
-        : [
+        : performance
+            ? [{
+                path: createTestWorkspace({
+                    oakCliRoot: bundledRuntime ? undefined : oakCliRoot,
+                    rootProjectOnly: true,
+                    multipleProjects: true,
+                    performance: true,
+                }),
+                typeScriptFallback: false,
+                multipleProjects: true,
+            }]
+            : [
             {
                 path: createTestWorkspace({
                     oakCliRoot: bundledRuntime ? undefined : oakCliRoot,
@@ -702,6 +793,7 @@ async function main() {
                     OAK_MP_XML_TEST_DOCUMENT: process.env.OAK_MP_XML_TEST_DOCUMENT,
                     OAK_MP_XML_TEST_TYPESCRIPT_FALLBACK:
                         workspace.typeScriptFallback ? '1' : '',
+                    OAK_MP_XML_TEST_PERFORMANCE: performance ? '1' : '',
                 },
                 launchArgs: [
                     workspace.path,

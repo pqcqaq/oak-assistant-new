@@ -56,6 +56,7 @@
         "build": "npm run clean && tsc -p tsconfig.json && tsc -p tsconfig.test.json",
         "test:contracts": "npm run build && node --test dist/extension.test.js dist/test/*.contract.test.js",
         "test:vscode": "npm run build && node -e \"process.env.OAK_VSCODE_TEST_VERSION='1.129.0'; require('./dist/test/run-vscode-tests.js')\"",
+        "test:performance": "npm run build && node -e \"process.env.OAK_VSCODE_TEST_VERSION='1.129.0'; process.env.OAK_MP_XML_TEST_PERFORMANCE='1'; require('./dist/test/run-vscode-tests.js')\"",
         "test": "npm run test:contracts && npm run test:vscode",
         "package:vsix": "npm run build && node dist/scripts/package-vsix.js",
         "vscode:prepublish": "npm run build",
