@@ -218,3 +218,8 @@
 - `collectLessClassDefinitions` 已经遍历 Oak CLI 编译后的有效 LESS AST，并通过 source map 恢复每个 class 的源文件、行列；在同一遍历中收集当前 ruleset 的直接 CSS declarations，可以覆盖 import、变量求值、mixin 和生成选择器，同时保持 definition 源位置不变。
 - 同名 class 的定义顺序来自生成 CSS AST 遍历顺序。TripSlayer `.stepHeaderWrap` 的第二处来自 `.stepHeaderWrap step-header`，因此普通 hover 取数组首项，definition provider 继续返回两项，正好符合需求。
 - `declarations` 是 `LessClassDefinition` 的可选新增字段，旧消费者仍可读取原有位置字段；Oak CLI `src`、`lib` JavaScript 和 `.d.ts` 均由标准 build 对齐。
+
+## 2026-07-19 3.0.0 发布身份确认
+
+- 正式源码仓库是 `https://github.com/pqcqaq/oak-assistant-new`；目录名和 repository URL 使用 `oak-assistant-new`，VS Code Marketplace ID 仍由 `publisher.name` 组成并保持 `oak-team.oak-assistant`。
+- 从 `2.0.4` 升到 `3.0.0` 只改变发布版本和文档，不改变扩展 ID、命令命名空间、配置键、tsserver plugin 名称或 Oak CLI 缓存/API 协议。

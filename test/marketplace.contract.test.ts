@@ -15,12 +15,12 @@ test('uses the official oak-assistant marketplace identity', () => {
     assert.equal(manifest.name, 'oak-assistant');
     assert.equal(manifest.displayName, 'oak-assistant');
     assert.equal(manifest.description, 'OAK框架辅助开发插件');
-    assert.equal(manifest.version, '2.0.4');
+    assert.equal(manifest.version, '3.0.0');
     assert.equal(manifest.publisher, 'oak-team');
     assert.equal(manifest.icon, 'assets/oak_tree.png');
     assert.deepEqual(manifest.repository, {
         type: 'git',
-        url: 'https://github.com/pqcqaq/oak-assistant',
+        url: 'https://github.com/pqcqaq/oak-assistant-new',
     });
     assert.deepEqual(manifest.categories, ['Other']);
     assert.equal(manifest.engines.vscode, '^1.94.0');

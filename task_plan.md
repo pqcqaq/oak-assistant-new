@@ -160,3 +160,9 @@
 - [completed] oak-assistant hover 改为只展示第一个 definition 的 LESS 代码块，移除 hover 位置列表。
 - [completed] 锁定 definition provider 仍返回全部位置，并验证真实 TripSlayer `.stepHeaderWrap` 第 48、55 行结果。
 - [completed] 运行 Oak CLI 专项/全插件测试及真实 VS Code 正常/TS7 fallback Host 回归。
+
+## 2026-07-19 3.0.0 发布准备
+
+- [completed] 在真实 VS Code Host 中以 `3.0.0` manifest 断言确认升级前红灯。
+- [completed] 统一 manifest、lockfile、Marketplace 契约、README 和 CHANGELOG 的版本与正式仓库地址。
+- [completed] 运行完整契约、真实 Host 和 VSIX staging/打包验证。

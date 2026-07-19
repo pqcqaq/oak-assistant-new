@@ -2,13 +2,13 @@
     "name": "oak-assistant",
     "displayName": "oak-assistant",
     "description": "OAK框架辅助开发插件",
-    "version": "2.0.4",
+    "version": "3.0.0",
     "publisher": "oak-team",
     "license": "GPL-3.0-or-later",
     "icon": "assets/oak_tree.png",
     "repository": {
         "type": "git",
-        "url": "https://github.com/pqcqaq/oak-assistant"
+        "url": "https://github.com/pqcqaq/oak-assistant-new"
     },
     "publishConfig": {
         "registry": "https://registry.npmjs.org/"

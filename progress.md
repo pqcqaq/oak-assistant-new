@@ -1,7 +1,7 @@
 # oak-assistant 进度记录
 
 最后更新：2026-07-19
-当前扩展版本：`2.0.4`
+当前扩展版本：`3.0.0`
 当前仓库基线提交：`caebc20 feat: initialize Oak WeChat MP XML extension`；后续迭代以本文件和 Git 历史追踪。
 
 ## 2026-07-19 oak-assistant 发布身份迁移
@@ -309,3 +309,11 @@ VS Code 测试日志中出现的 updater mutex 和内置 Mermaid 扩展 API 警�
 - oak-assistant hover 只展示第一个 definition 的 LESS 声明代码块，不再展示文件路径；definition provider 保持全部目标，Ctrl+点击和多定义跳转行为不变。
 - 真实 TripSlayer `tripResult/list/index.less` 验证得到第 48、55 行两处 `.stepHeaderWrap` definition；首处声明为 `position/z-index/display/align-items`，第二处为后代选择器的 `width`。
 - 验证通过：Oak CLI LESS 专项 1/1、全插件 396/396、真实 VS Code Host 正常和 TS7 fallback。assistant 全契约 176/177；唯一失败是工作期间出现的无关 `package.json` repository URL 改动与既有发布契约不一致，本轮未回滚该外部修改。
+
+## 2026-07-19 3.0.0 发布准备
+
+- 用户确认正式源码仓库为 `https://github.com/pqcqaq/oak-assistant-new`，旧 marketplace 契约中的 `oak-assistant` 仓库地址已同步纠正。
+- 真实 VS Code 1.129 Host 先以 `3.0.0` 断言对 `2.0.4` manifest 形成红灯，再统一更新 manifest、lockfile、README、CHANGELOG 和发布契约。
+- `3.0.0` 代表独立插件新版，市场 ID 继续保持 `oak-team.oak-assistant`，内部 Oak CLI/runtime 标识保持兼容。
+- 发布前验证完成：契约测试 177/177，真实 VS Code 1.129 正常 TypeScript/TS7 fallback Host 均通过；`npm run package:vsix` 生成 `oak-assistant-3.0.0.vsix`。
+- 已从 VSIX 读取 staging manifest，确认 `name=oak-assistant`、`publisher=oak-team`、`version=3.0.0`、repository 为 `oak-assistant-new`。当前未配置 `VSCE_PAT`，未执行 Marketplace 发布。
