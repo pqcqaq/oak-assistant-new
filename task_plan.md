@@ -171,3 +171,10 @@
 
 - [completed] 真实 Host 先锁定 `oak-team.oak-assistant-new` 缺失的红灯。
 - [completed] 将 manifest 唯一 name、VSIX 文件名和发布契约切换到 `oak-assistant-new`。
+
+## 2026-07-19 Render 解构补全与定义映射
+
+- [completed] M15.1：在真实 VS Code Host 中复现 render 解构变量缺少候选、定义只落到 `OakComponent(...)` 调用的问题。
+- [completed] M15.2：审计 Oak CLI render 虚拟 overlay、合同生成、source map 和 tsserver completion/definition 转发链路。
+- [completed] M15.3：修复 data/methods 解构候选与定义映射，优先跳到同级 `index.ts` 的真实成员声明。
+- [completed] M15.4：补齐 Oak CLI 契约、真实 Host 和编译产物回归，记录边界并提交。

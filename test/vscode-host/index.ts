@@ -78,6 +78,57 @@ function getHoverText(hovers) {
         .join('\n');
 }
 
+function getDefinitionTarget(definition) {
+    return definition.targetUri
+        ? {
+            range: definition.targetSelectionRange || definition.targetRange,
+            uri: definition.targetUri,
+        }
+        : {
+            range: definition.range,
+            uri: definition.uri,
+        };
+}
+
+async function assertDefinitionTargetsText(document, marker, expectedText, sourceMarker) {
+    const offset = document.getText().indexOf(marker);
+    assert.notEqual(offset, -1, `Definition marker ${marker} was not found.`);
+    const nameOffset = marker.indexOf(expectedText);
+    assert.notEqual(nameOffset, -1, `${expectedText} was not found in ${marker}.`);
+    const definitions = await vscode.commands.executeCommand(
+        'vscode.executeDefinitionProvider',
+        document.uri,
+        document.positionAt(offset + nameOffset + Math.max(expectedText.length - 1, 0))
+    );
+    assert.ok(definitions?.length > 0, `Expected a definition for ${marker}.`);
+    const targets = await Promise.all(definitions.map(async (definition) => {
+        const target = getDefinitionTarget(definition);
+        const targetDocument = await vscode.workspace.openTextDocument(target.uri);
+        return {
+            path: target.uri.fsPath,
+            start: targetDocument.offsetAt(target.range.start),
+            text: targetDocument.getText(target.range),
+        };
+    }));
+    const expectedPath = path.normalize(
+        path.join(path.dirname(document.uri.fsPath), 'index.ts')
+    ).toLowerCase();
+    const expectedStart = sourceMarker === undefined
+        ? undefined
+        : (await vscode.workspace.openTextDocument(
+            vscode.Uri.file(expectedPath)
+        )).getText().indexOf(sourceMarker);
+    const expected = targets.find((target) => (
+        target.text === expectedText
+        && (expectedStart === undefined || target.start === expectedStart)
+    ));
+    assert.ok(
+        expected,
+        `Expected ${marker} to target ${expectedText}, got: ${JSON.stringify(targets)}`
+    );
+    return expected;
+}
+
 async function waitForHoverText(document, offset, predicate, description) {
     const startedAt = Date.now();
     let text = '';
@@ -98,20 +149,25 @@ async function waitForHoverText(document, offset, predicate, description) {
     }
 }
 
-async function getCompletionLabelsAt(document, marker) {
+async function getCompletionLabelsAt(document, marker, positionOffset = marker.length) {
     const offset = document.getText().indexOf(marker);
     assert.notEqual(offset, -1, `Completion marker ${marker} was not found.`);
     const result = await vscode.commands.executeCommand(
         'vscode.executeCompletionItemProvider',
         document.uri,
-        document.positionAt(offset + marker.length)
+        document.positionAt(offset + positionOffset)
     );
     return getCompletionLabels(result);
 }
 
-async function waitForCompletion(document, marker, expectedLabel) {
+async function waitForCompletion(
+    document,
+    marker,
+    expectedLabel,
+    positionOffset = marker.length
+) {
     const startedAt = Date.now();
-    let labels = await getCompletionLabelsAt(document, marker);
+    let labels = await getCompletionLabelsAt(document, marker, positionOffset);
     while (!labels.includes(expectedLabel)) {
         if (Date.now() - startedAt >= DIAGNOSTIC_TIMEOUT) {
             throw new Error(
@@ -119,7 +175,7 @@ async function waitForCompletion(document, marker, expectedLabel) {
             );
         }
         await new Promise((resolve) => setTimeout(resolve, 50));
-        labels = await getCompletionLabelsAt(document, marker);
+        labels = await getCompletionLabelsAt(document, marker, positionOffset);
     }
     return labels;
 }
@@ -557,6 +613,70 @@ async function run() {
             renderCompletions.includes('formattedLabel'),
             `Expected render data formattedLabel completion: ${renderCompletions.join(', ')}`
         );
+        const originalRenderSource = renderDocument.getText();
+        const partialRenderSource = originalRenderSource
+            .replace('streamEvents } = props.data', 'streamEv } = props.data')
+            .replace('stopStreaming } = props.methods', 'stopStream } = props.methods');
+        assert.notEqual(partialRenderSource, originalRenderSource);
+        try {
+            assert.equal(await replaceDocument(renderDocument, partialRenderSource), true);
+            const dataBindingCompletions = await waitForCompletion(
+                renderDocument,
+                'streamEv',
+                'streamEvents'
+            );
+            assert.ok(
+                dataBindingCompletions.includes('streaming'),
+                `Expected all data binding candidates: ${dataBindingCompletions.join(', ')}`
+            );
+            const emptyBindingSource = partialRenderSource.replace(
+                'streaming, streamEv } = props.data',
+                ' } = props.data'
+            );
+            assert.equal(await replaceDocument(renderDocument, emptyBindingSource), true);
+            const emptyDataBindingCompletions = await waitForCompletion(
+                renderDocument,
+                'const {  } = props.data',
+                'streamEvents',
+                'const {  '.length
+            );
+            assert.ok(emptyDataBindingCompletions.includes('streaming'));
+            const methodBindingCompletions = await waitForCompletion(
+                renderDocument,
+                'stopStream',
+                'stopStreaming'
+            );
+            assert.ok(
+                methodBindingCompletions.includes('setCount'),
+                `Expected all method binding candidates: ${methodBindingCompletions.join(', ')}`
+            );
+        } finally {
+            await replaceDocument(renderDocument, originalRenderSource);
+        }
+        const renderIndexPath = path.join(
+            workspacePath,
+            'src',
+            'components',
+            'renderProbe',
+            'index.ts'
+        );
+        for (const [marker, name, sourceMarker] of [
+            ['streaming, streamEvents', 'streaming', 'streaming: false'],
+            ['streamEvents } = props.data', 'streamEvents', 'streamEvents: []'],
+            ['stopStreaming } = props.methods', 'stopStreaming', 'stopStreaming() {}'],
+            ['data.disableDownload', 'disableDownload', 'disableDownload: false'],
+        ]) {
+            const target = await assertDefinitionTargetsText(
+                renderDocument,
+                marker,
+                name,
+                sourceMarker
+            );
+            assert.equal(
+                path.normalize(target.path).toLowerCase(),
+                path.normalize(renderIndexPath).toLowerCase()
+            );
+        }
         const countOffset = renderDocument.getText().indexOf('data.count') + 6;
         const countHovers = await vscode.commands.executeCommand(
             'vscode.executeHoverProvider',
@@ -638,20 +758,13 @@ async function run() {
         );
         console.log('PASS render props are inferred from sibling OakComponent in the real Extension Host');
 
-        const renderIndexPath = path.join(
-            workspacePath,
-            'src',
-            'components',
-            'renderProbe',
-            'index.ts'
-        );
         const renderIndexDocument = await vscode.workspace.openTextDocument(
             vscode.Uri.file(renderIndexPath)
         );
         const originalRenderIndex = renderIndexDocument.getText();
         const refreshedRenderIndex = originalRenderIndex.replace(
-            'type ProbeData = { count: number; shared: string };',
-            'type ProbeData = { count: number; shared: string; refreshed: boolean };'
+            'type ProbeData = { count: number; shared: string; streaming: boolean };',
+            'type ProbeData = { count: number; shared: string; streaming: boolean; refreshed: boolean };'
         );
         assert.notEqual(
             refreshedRenderIndex,

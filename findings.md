@@ -223,3 +223,14 @@
 
 - 正式源码仓库是 `https://github.com/pqcqaq/oak-assistant-new`；目录名、repository URL 和唯一 Marketplace name 使用 `oak-assistant-new`，VS Code Marketplace ID 为 `oak-team.oak-assistant-new`，用户显示名为 `Oak Assistant (oak-team)`。
 - 从 `2.0.4` 升到 `3.0.0` 只改变发布版本和文档，不改变扩展 ID、命令命名空间、配置键、tsserver plugin 名称或 Oak CLI 缓存/API 协议。
+
+## 2026-07-19 Render 解构补全与定义映射
+
+- 待验证：当前 render props 合同可能只把成员类型序列化进 companion type，而没有保留每个 data/methods 成员到 `index.ts` declaration 的 definition source map；TypeScript 因此回退到整个 OakComponent option 的类型来源。
+- 待验证：解构属性名位置的 completion 请求是否被 render virtual overlay/source map 拒绝，或 TypeScript 原生 object-binding completion 是否因虚拟参数替换范围缺少映射而丢失。
+- 真实 Host 证明合同并未整体失效：同一文件的 props hover 和 `data.` completion 正常，`streamEv` 也能匹配 `streamEvents`；但 TypeScript object-binding 原生结果只给前缀匹配项，不提供该对象类型的完整成员集合，因此不能满足“始终有候选并可浏览全部字段”的编辑要求。
+- 当前 contract source map 只映射复制的 support statement；`__OakRenderData` 和 `__OakRenderMethods` 的生成成员没有 mapping，`OakRenderGeneratedSourceMap` 未命中时回退到 `options.getStart()`，即用户看到的 `OakComponent({` 起点。
+- 修复后成员 mapping 覆盖合同生成的 data/methods 字段名，且对直接对象字面量优先映射实际 `data`、formData return、`properties`、`methods` 成员；这避免 `as SomeType` 场景退回类型别名或 OakComponent 调用。
+- completion fallback 只在光标位于对象 binding 元素时启用，类型来源仍是虚拟 render 的 TypeChecker，不解析合同文本、不手造业务类型；已有属性访问 completion 和 replacementSpan 行为保持原样。
+- fallback 也识别空 ObjectBindingPattern；在 `{` 后尚未输入字段名时可以直接列出 data/methods 全部成员，半截字段则复用真实字段名 replacement span。
+- 已用真实 Host 断言 `streaming` -> `data: { ... streaming: false }`、`streamEvents` -> formData return、`stopStreaming` -> methods、`disableDownload` -> properties，均为同级 `index.ts` 精确成员 range。

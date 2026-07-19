@@ -322,3 +322,16 @@ VS Code 测试日志中出现的 updater mutex 和内置 Mermaid 扩展 API 警�
 
 - 发布 `oak-team.oak-assistant@3.0.0` 时，Marketplace 返回该扩展名已被旧 `QCQCQC.oak-assistant` 占用；官方不支持跨 publisher 转移，也不会因下架释放名称。
 - 按用户要求将唯一 name 改为 `oak-assistant-new`，displayName 改为 `Oak Assistant (oak-team)`，命令/配置命名空间和内部协议保持不变；新 Marketplace ID 为 `oak-team.oak-assistant-new`，打包输出名为 `oak-assistant-new-3.0.0.vsix`。
+
+## 2026-07-19 Render 解构补全与定义映射
+
+- 用户报告普通 render 中 `const { streaming, streamEvents } = props.data` 的 `streaming` Ctrl+点击只跳到 `index.ts` 的 `OakComponent(...)` 调用，输入 `streamEvents` 时没有任何候选；data 和 methods 都需要真实成员级跳转与补全。
+- 当前阶段先新增并运行真实 VS Code Extension Host 红灯，不在确认前修改 Oak CLI 实现。
+- 已在真实 VS Code 1.129 Extension Host fixture 中加入直接从 `props.data` / `props.methods` 解构的编辑场景，并把定义断言收紧到 `index.ts` 的具体成员名 range。
+- 修复前 Host 退出码 1：普通 props hover 与 `data.` completion 均通过，解构位置输入 `streamEv` 能返回 `streamEvents`，但候选集合不包含同类型的其他字段 `streaming`；定义断言因该红灯尚未执行。
+- Oak CLI 已为合同 data/methods 成员生成独立 source map，并优先使用 data/properties/methods 对象和 formData return 对象的实际成员声明；TypeChecker 声明作为无法定位语法成员时的回退。
+- tsserver render plugin 已补充 object binding completion：从虚拟 render 的 TypeChecker 读取 `props.data`/`props.methods` 成员并合并候选，补全 replacement span 映射回真实 render。
+- object binding fallback 同时覆盖已有半截标识符和 `const {  } = props.data` 的空 binding 光标位置。
+- 真实 Host 修复回归通过：正常 TypeScript Host 和 TS7 fallback 均退出码 0；`streamEv`/`stopStream` 解构候选、data/formData/methods/properties 四类精确跳转、props hover、缓存刷新和原有 40+ 项能力全部通过。
+- Oak CLI `npm run test:render-types` 通过 27/27，renderTypeScript 行覆盖率 96.32%、函数覆盖率 98.47%。
+- Oak CLI 全量 `npm run test:plugins` 通过 394/395；唯一失败为并发 runner 下既有 `start-shutdown.test.js` 数据反序列化瞬态，单独运行该文件 3/3 通过。
