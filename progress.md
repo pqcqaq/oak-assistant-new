@@ -1,8 +1,27 @@
 # Oak WeChat MP XML 进度记录
 
 最后更新：2026-07-19
-当前扩展版本：`0.0.33`
+当前扩展版本：`0.0.34`
 当前仓库基线提交：`caebc20 feat: initialize Oak WeChat MP XML extension`；后续迭代以本文件和 Git 历史追踪。
+
+## 2026-07-19 Render properties 与全项目 any 审计
+
+- 用户指出 `OakComponent({ properties })` 的每个字段都应当进入非小程序 render 的 `props.data`；现有 Oak CLI 只用 properties 精化 data/formData 同名的 `any` 或 optional 字段，并明确排除了 properties-only 字段，确认属于生成器能力缺陷。
+- 将先在 oak-assistant-new 真实 VS Code Extension Host fixture 中增加 properties-only 字段的 hover/usage 失败断言，再修改 Oak CLI contract 测试和 TypeScript 实现。
+- 修复后新增基于 TypeScript AST/TypeChecker 的全项目 render 审计脚本，扫描 TripSlayer `src/components` 与 `src/pages` 所有标准 render，并将 `any` 分类为生成器丢失或业务源码自身传播。
+- TripSlayer 当前已有 9 个用户修改文件，本轮只读审计，不覆盖、回滚或提交这些业务改动。
+- 修复前已真实启动 VS Code 1.129 Extension Host：测试在 props hover 断言处失败，hover 仅含 `count/shared/summary/brandOptions/areaOptions` 和 methods，不含 `disableDownload/size/mode`。Extension Host 测试退出码 1，确认现有 tsserver 生产链路确实丢失 properties-only 字段。
+- Oak CLI contract 红灯同样成立：新测试在 `__OakRenderData` 缺少 `requiredLabel/optionalFlag/onlyProperty` 处失败，19/20 通过；修复已将精化后的 data/formData 成员与完整 properties 成员并集合并。
+- 修复后 Oak CLI render contract 20/20 通过，覆盖率 97.42% lines、96.77% functions；真实 VS Code 1.129 正常 Host 与 TS7 fallback Host 均退出码 0，properties 的 props hover、data completion 和具体成员 hover 全部通过。
+- 新增 `tooling/scripts/audit-render-types.js` 和契约测试。首次全量扫描误把 Oak Entity Schema 内部 `$expr?: any` 递归算进 row 字段，已收紧为只审计 render 合同成员本身、容器元素和函数签名，不深入命名外部对象的内部辅助字段。
+- TripSlayer 当前扫描结果：76 个标准 render，72 个成功注入，0 个 generator-any，7 个 source-any，10 个 `unknown/{}`，4 个 no-contract。下一步逐项审计 broad/no-contract，确认是否仍有生成器缺口。
+- 审计修复完成：properties 全量并入 data；超过 64K 的 row/relation/map/spread 类型压缩成可移植 Entity Schema 或 RowWithActions 交叉新增字段；formData 的 `this.method()` 调用支持沿 shorthand symbol 精化返回类型。
+- 审计核心已迁入 `src/vscode/renderTypeScript/audit.ts`，由 `lib` 和 `@xuchangzju/oak-cli/render-types/runtime` 公开导出；tooling JS 仅负责 CLI 参数、TypeScript 版本解析和退出码。
+- TripSlayer 最终扫描：76 render、72 injected、4 no-props、0 no-index/no-contract；3 个 source any（2 explicit、1 inferred）、2 个 source `{}`、0 generator any/broad；组件/虚拟合同语义诊断 20 条。
+- TripSlayer `npm run build:es` 真实经过 tscBuilder，共报告 21 条源码错误：20 条来自 render/业务合同，另 1 条 TS2742 来自当前未提交的 `enterprise/upsert/index.ts`；业务源码未修改。
+- Oak CLI render+audit 统一门禁 25/25，通过率 100%；覆盖率 96.21% lines、98.29% functions。audit 单模块 96.55% lines、100% functions；Oak CLI 全插件 389/389 通过。
+- oak-assistant-new contracts 172/172 通过；真实 VS Code 1.129 Host 已验证 5000 字段实体、Row map/spread、properties、method-derived shorthand、props hover/completion/definition/signature/diagnostics，正常 Host 与 TS7 fallback 均通过。
+- `npm run package:vsix` 已生成 `oak-wechat-mp-xml-0.0.34.vsix`，实际 VSIX staging 和依赖加载验证通过。
 
 ## 2026-07-19 非小程序 Render Props 自动推导设计
 
@@ -227,4 +246,4 @@ VS Code 测试日志中出现的 updater mutex 和内置 Mermaid 扩展 API 警�
 - Oak CLI 已改为从 sibling `index.ts` 的真实 data、formData 每个 return 分支和 methods initializer 读取 TypeChecker 类型，准确生成 entity、isList、data 和 methods 合同。
 - 普通 render 的旧显式 props 类型也会在虚拟 TSX 中被自动合同替换；props hover 会完整显示 data/methods。
 - TripSlayer `hotel/upsert` 真实合同精确符合目标；`build:es` 注入后暴露 58 个既有业务类型问题，按用户要求保留给后续修复。
-- 验证通过：Oak CLI render 20/20（97.42% 行、96.77% 函数）、Oak CLI plugins 384/384、assistant contracts 172/172、真实 VS Code Host 正常/TS7 fallback。
+- 验证通过：Oak CLI render+audit 25/25（96.21% 行、98.29% 函数）、Oak CLI plugins 389/389、assistant contracts 172/172、真实 VS Code Host 正常/TS7 fallback。

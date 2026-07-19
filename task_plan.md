@@ -54,10 +54,13 @@
 - [completed] M8：补齐同一 TypeScript Host 的 index/render 缓存刷新、多平台合同隔离和真实 VS Code Extension Host 回归；更新覆盖率与追踪记录后提交。
 - [completed] M9：移除未经授权的 `oak-frontend-base` `renderProps` 公共类型改动，并以真实组件红灯锁定 formData 多 return、data/methods 和 props hover 的正确合同。
 - [completed] M10：让 Oak CLI 用 TypeChecker 展平真实 data/formData/methods 成员，生成 `WebComponentProps<EntityDict, Entity, IsList, Data, Methods>`，补齐 TripSlayer/Extension Host/全量构建回归。
+- [completed] M11：用真实 VS Code Extension Host 锁定 `properties` 必须完整合并进 render `props.data`，修复 Oak CLI 合同生成并回归 hover/diagnostics。
+- [completed] M12：新增可复用的全项目 render 类型审计脚本，扫描 TripSlayer 所有标准 render，按生成器缺陷与组件源码 `any` 分类并输出报告。
+- [completed] M13：修复审计暴露的 Oak CLI 类型丢失并补真实回归，运行覆盖率、插件、Extension Host 和 TripSlayer 全量验证后提交。
 
 ## 遇到的错误
 
-> M9/M10 已完成：Oak CLI 推导合同、显式 render 类型替换、真实 TripSlayer/VS Code Host 回归均已通过；TripSlayer 仍保留 58 个由新合同暴露的业务错误，待业务侧修复。
+> M13 已完成：Oak CLI 推导合同与全项目审计均已通过；TripSlayer 当前保留 20 个 render 合同诊断，真实 `build:es` 另包含 1 个用户当前源码的 TS2742，均待业务侧后续处理。
 
 | 错误 | 尝试次数 | 处理 |
 | --- | ---: | --- |
@@ -86,6 +89,17 @@
 | OGB 首次启用 overlay 直接替换已有手写 props，前端 build 暴露约 430 个旧错误 | 1 | 改为只注入无 props 类型的 render；保留已有手写合同，后续逐组件删除声明迁移 |
 | 读取技能时误用了旧的 planning skill 路径 | 1 | 改用当前可用的 `C:\\Users\\pqcmm\\.agents\\skills\\planning-with-files-zh\\SKILL.md` |
 | 首次并行读取业务文件的 PowerShell `for` 语法错误 | 1 | 改为 PowerShell `foreach`，不重复错误命令 |
+| 临时全项目扫描脚本的正则被 PowerShell here-string 双重转义 | 1 | 放弃正则解析合同，改用 TypeScript AST/TypeChecker 的可复用审计脚本 |
+| Windows 环境没有 `head`，三条只读枚举命令失败 | 1 | 后续使用 `rg` 的限制参数或 `bat --line-range`，不再调用 `head` |
+| 修复前真实 VS Code Host 的 properties hover 断言失败 | 1 | 预期红灯；hover 确认缺少 `disableDownload/size/mode`，进入 Oak CLI 合同修复阶段 |
+| 首次审计把实体 Schema 内部 `$expr?: any` 计入 row 字段 | 1 | 限定 any 检查边界为合同成员、容器元素和函数签名，不递归命名外部对象属性 |
+| 新增 portable serializer 后统一覆盖率降到 89.39% | 1 | 增加 64K 真类型、表达式 helper 和审计分支测试；最终统一覆盖率 96.47% lines、98.26% functions |
+| 首次大类型 fixture 出现 `this.formatLabel` TS2339 | 1 | 测试框架补 `ThisType<TMethod>` 并传入真实 method 泛型，确保红灯来自被测能力 |
+| 真实 Host 的 method-derived 字段仍为 any | 1 | 沿 return shorthand value symbol 追到局部变量 initializer，再读取 methods call signature |
+| 修复后 Host hover 长正则因成员顺序不同失败 | 1 | hover 已含全部正确类型；改为逐字段独立断言，不依赖多 return 合并顺序 |
+| RowWithActions 合同测试缺少 fake frontend-base 导出 | 1 | 测试桩补齐生产包已公开的 `RowWithActions` 根导出 |
+| PowerShell 中用 `|| exit 0` 忽略空搜索结果失败 | 1 | 不再混用该写法，后续直接读取完整 `git status` 或让 `rg` 独立执行 |
+| 公共 API 烟测先猜错 compiler environment 导出名并遇到短超时 | 2 | 先枚举 `lib` 实际导出，再用正确的 `createOakRenderCompilerEnvironment` 和 60 秒超时验证 |
 
 ## 约束
 

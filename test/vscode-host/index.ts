@@ -400,11 +400,28 @@ async function run() {
             renderDocument.positionAt(renderDocument.getText().indexOf('props') + 2)
         );
         const propsHoverText = getHoverText(propsHover);
-        assert.match(
-            propsHoverText,
-            /data[\s\S]*count[\s\S]*summary[\s\S]*brandOptions[\s\S]*areaOptions[\s\S]*methods[\s\S]*setCount[\s\S]*submitHotel/u,
-            `Expected props hover to expose inferred data and methods, got: ${propsHoverText}`
-        );
+        for (const field of [
+            'data',
+            'count',
+            'summary',
+            'brandOptions',
+            'areaOptions',
+            'hugeRows',
+            'derivedId',
+            'formattedLabel',
+            'disableDownload',
+            'size',
+            'mode',
+            'methods',
+            'setCount',
+            'submitHotel',
+        ]) {
+            assert.match(
+                propsHoverText,
+                new RegExp(`\\b${field}\\b`, 'u'),
+                `Expected props hover to expose ${field}, got: ${propsHoverText}`
+            );
+        }
         console.log('PASS render props hover exposes complete inferred data and methods');
         const renderCompletions = await waitForCompletion(
             renderDocument,
@@ -423,6 +440,26 @@ async function run() {
             renderCompletions.some((label) => label.startsWith('areaOptions')),
             `Expected render data areaOptions completion: ${renderCompletions.join(', ')}`
         );
+        assert.ok(
+            renderCompletions.includes('disableDownload'),
+            `Expected render data disableDownload completion: ${renderCompletions.join(', ')}`
+        );
+        assert.ok(
+            renderCompletions.includes('size'),
+            `Expected render data size completion: ${renderCompletions.join(', ')}`
+        );
+        assert.ok(
+            renderCompletions.includes('mode'),
+            `Expected render data mode completion: ${renderCompletions.join(', ')}`
+        );
+        assert.ok(
+            renderCompletions.includes('hugeRows'),
+            `Expected render data hugeRows completion: ${renderCompletions.join(', ')}`
+        );
+        assert.ok(
+            renderCompletions.includes('formattedLabel'),
+            `Expected render data formattedLabel completion: ${renderCompletions.join(', ')}`
+        );
         const countOffset = renderDocument.getText().indexOf('data.count') + 6;
         const countHovers = await vscode.commands.executeCommand(
             'vscode.executeHoverProvider',
@@ -430,6 +467,30 @@ async function run() {
             renderDocument.positionAt(countOffset)
         );
         assert.match(getHoverText(countHovers), /count: number/u);
+        const sizeHovers = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            renderDocument.uri,
+            renderDocument.positionAt(renderDocument.getText().indexOf('data.size') + 6)
+        );
+        assert.match(getHoverText(sizeHovers), /size: number/u);
+        const modeHovers = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            renderDocument.uri,
+            renderDocument.positionAt(renderDocument.getText().indexOf('data.mode') + 6)
+        );
+        assert.match(getHoverText(modeHovers), /mode: [\s\S]*(?:default[\s\S]*simple|simple[\s\S]*default)/u);
+        const derivedIdHovers = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            renderDocument.uri,
+            renderDocument.positionAt(renderDocument.getText().indexOf('derivedId') + 2)
+        );
+        assert.match(getHoverText(derivedIdHovers), /derivedId: string/u);
+        const formattedLabelHovers = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            renderDocument.uri,
+            renderDocument.positionAt(renderDocument.getText().indexOf('formattedLabel') + 2)
+        );
+        assert.match(getHoverText(formattedLabelHovers), /formattedLabel: string/u);
         const countDefinitions = await vscode.commands.executeCommand(
             'vscode.executeDefinitionProvider',
             renderDocument.uri,

@@ -150,8 +150,24 @@
 ## 2026-07-19 Render Props 类型推导最终验证
 
 - Oak CLI contract 测试最终为 20/20，通过率 100%；renderTypeScript 覆盖率为 97.42% 行、96.77% 函数，超过 95% 门槛。
-- 合同推导现在逐个读取 `formData` 函数体的 return 表达式，缺失分支字段变为可选；RowWithActions 单行映射为 `EntityDict[Entity]["Schema"]`，数组映射为 Schema 数组；properties 仅用于同名 any/undefined 的 TypeChecker 精化，不再泄漏字段。
+- 合同推导现在逐个读取 `formData` 函数体的 return 表达式，缺失分支字段变为可选；真实带 Oak action 元数据的行保留 `RowWithActions`，普通 relation row 保留 Schema 语义；properties 会在精化同名 any/undefined 后完整并入 render data。
 - 普通 render 函数即使已有手写 props 类型，也会在虚拟 TSX 中替换为 sibling OakComponent 合同；`@oak-render-manual-props` 和 forwardRef 外层泛型仍可明确退出。
 - TripSlayer 真实 Program 合同为：`hotel?: EntityDict["hotel"]["Schema"]`、`systemId: string`、`brandOptions: BrandOption[]`、`areaOptions: AreaOption[]`、`createMode: boolean`，methods 为 `submitHotel(values: HotelFormValues): Promise<void>`。
 - TripSlayer `npm run build:es` 已真实经过 Oak tscBuilder，自动注入后报告 58 个业务类型错误；这些是旧 render 手写字段与 index.ts 实际声明不一致的暴露结果，未修改业务代码。
-- Oak CLI 全插件测试 384/384 通过；assistant contracts 172/172 通过；真实 VS Code 1.129 Extension Host 的正常 TypeScript 与 TS7 fallback 两条路径均通过，props hover 展开多分支 data 与 methods。
+- Oak CLI 全插件测试 389/389 通过；assistant contracts 172/172 通过；真实 VS Code 1.129 Extension Host 的正常 TypeScript 与 TS7 fallback 两条路径均通过，props hover 展开多分支 data、properties 与 methods。
+
+## 2026-07-19 Properties 合同缺口
+
+- `src/vscode/renderTypeScript/renderContract.ts` 当前先收集 `optionTypeArguments[9]` 的 properties 成员，但只将其传给 `refineDataMembers`；该函数仅修正 data/formData 中已经存在的同名 `any`、`undefined` 和 boolean 类型，不会新增 properties-only 成员。
+- `tooling/plugins/render-types.contract.test.js` 现有测试甚至断言 `requiredLabel`、`onlyProperty` 不应出现在 data，和 Oak React wrapper 将 properties 合并为 render data 的真实语义相反。
+- 正确合同应为 `data + formData + properties` 的成员并集。同名冲突仍以 TypeChecker 得到的具体类型合并，并由 properties 修正宽化的 `any`/可选性；properties-only 字段必须保持其声明类型和必填性，且出现在 props hover 中。
+- 修复采用两步合并：先用 properties 精化 data/formData 的 `any`、`undefined`、boolean literal，再将 properties 全量成员并入最终 data。这样 properties-only 字段可用，同名字段不会因重复合并丢失，wrapper 的 `width` 仍不属于自定义合同。
+- TripSlayer 全量 render AST/TypeChecker 审计首轮确认没有生成器制造的 `any`；7 个 any 都来自同级 index.ts 的字段或方法签名。审计器必须避免递归命名实体 Schema 的内部 `$expr?: any`，否则任何完整 Oak row 都会误报。
+- 进一步审计将 7 个 source-any 中 4 个确认成生成器可精化的 formData `this.method()` 调用；修复后只剩 `extraFile/commit.onSubmit(e: any)` 的两个平台合同，以及 `getFreshEnterpriseForCommit(): any` 的源码推导结果。
+- `getFreshEnterpriseForCommit` 的 any 来自返回 `this.state.applyment?.enterprise` 与显式 Entity Schema 分支的联合，源码没有稳定 return annotation，生成器不能安全丢弃 any 分支。
+- `buttonProps: {}` 来自 properties 初始化器本身的空对象类型；底部组件外层 cast 不改变 OakComponent option 的 TProperty，审计正确归为 source broad。
+- 4 个无合同文件的默认 render 均无 props 参数，状态应为 `no-props-parameter` 而不是生成失败。
+- 超长 formData 类型在 TripSlayer 中可达 0.6MB-1.8MB；不能直接去除 64K 保护。当前 serializer 保留 TypeChecker 事实来源，将 single row 压缩为 Entity Schema、list row 保留公开 RowWithActions，并交叉 map/spread 新增字段。
+- 最终 TripSlayer 审计确认生成器没有制造 `any`、`unknown` 或 `{}`：3 个 any 和 2 个 `{}` 都可追溯到组件源码；20 个合同诊断用于暴露旧 render 与 index.ts 的真实类型偏差。
+- 真实 `build:es` 比审计多出的 1 条错误是当前用户修改的 `enterprise/upsert/index.ts` TS2742，与 render 类型生成无关；TripSlayer 业务工作区必须继续保持原样。
+- `login`、relation-path list、password update 等缺字段诊断均可由 index.ts 直接解释：render 使用了 index 未声明、未返回或声明位置错误的 data/methods，不需要生成器猜测不存在的合同成员。
