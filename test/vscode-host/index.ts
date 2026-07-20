@@ -714,7 +714,7 @@ async function run() {
 
     const extension = vscode.extensions.getExtension(EXTENSION_ID);
     assert.ok(extension, `${EXTENSION_ID} was not loaded in the Extension Host.`);
-    assert.equal(extension.packageJSON.version, '3.2.1');
+    assert.equal(extension.packageJSON.version, '3.2.2');
     assert.equal(
         extension.packageJSON.repository?.url,
         'https://github.com/pqcqaq/oak-assistant-new'
@@ -1359,7 +1359,8 @@ async function run() {
             '<div className={Styles.'.length
         );
         assert.ok(containerScopeCompletions.includes('btns'));
-        assert.equal(containerScopeCompletions.includes('container2'), false);
+        assert.ok(containerScopeCompletions.includes('container2'));
+        assert.ok(containerScopeCompletions.includes('noData'));
         assert.equal(containerScopeCompletions.includes('name'), false);
         const listScopeCompletions = await waitForCompletion(
             renderDocument,
@@ -1367,15 +1368,26 @@ async function run() {
             'name',
             '<span className={Styles.'.length
         );
-        assert.equal(listScopeCompletions.includes('list'), false);
-        assert.equal(listScopeCompletions.includes('btns'), false);
+        assert.ok(listScopeCompletions.includes('list'));
+        assert.ok(listScopeCompletions.includes('btns'));
+        assert.ok(listScopeCompletions.includes('noData'));
+        const avatarScopeCompletions = await waitForCompletion(
+            renderDocument,
+            '<span className={Styles.noData',
+            'noData',
+            '<span className={Styles.'.length
+        );
+        assert.ok(avatarScopeCompletions.includes('avatar'));
+        assert.ok(avatarScopeCompletions.includes('list'));
+        assert.ok(avatarScopeCompletions.includes('btns'));
+        assert.ok(avatarScopeCompletions.includes('container2'));
         const importedScopeCompletions = await waitForCompletion(
             renderDocument,
             '<span className={Styles.sharedChild',
             'sharedChild',
             '<span className={Styles.'.length
         );
-        assert.equal(importedScopeCompletions.includes('sharedRoot'), false);
+        assert.ok(importedScopeCompletions.includes('sharedRoot'));
         const styleDiagnostics = await waitForTypeScriptDiagnostics(
             renderDocument.uri,
             (current) => current.some((diagnostic) => (
@@ -1395,6 +1407,10 @@ async function run() {
             false,
             'LESS module type injection must resolve the module without TS2307.'
         );
+        assert.equal(styleDiagnostics.some((diagnostic) => (
+            String(diagnostic.code) === '2339'
+            && renderDocument.getText(diagnostic.range) === 'noData'
+        )), false);
         for (const importMarker of ['import Styles', "'./web.module.less'"]) {
             const importOffset = renderDocument.getText().indexOf(importMarker)
                 + (importMarker === 'import Styles' ? 'import Sty'.length : 3);

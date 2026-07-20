@@ -1,5 +1,25 @@
 # 虚拟 TSX 框架类型重构计划
 
+## 2026-07-21 Oak Assistant 3.2.2 发布
+
+### 阶段
+
+- [completed] U1：把补丁版本从 `3.2.1` 更新为 `3.2.2`，同步 manifest、lockfile、README、CHANGELOG 和版本契约。
+- [completed] U2：编译并生成 VSIX，核对 staging manifest 和内置 Oak CLI runtime。
+- [in_progress] U3：提交推送插件，创建并推送 `v3.2.2` tag，发布 Marketplace。
+
+## 2026-07-20 Render LESS CSS 向上作用域查找
+
+### 目标
+
+让虚拟 LESS 类型遵守编译后 CSS 后代 selector 的真实可匹配条件：进入深层 class 后继续合并所有已满足 selector 前缀及根 selector 的 class，同时不暴露尚未满足的其他分支。
+
+### 阶段
+
+- [completed] C1：在真实 VS Code Host 中建立 `container2/list/avatar` 内使用根级 `noData` 的 completion/TS2339 红灯。
+- [completed] C2：让虚拟 Render scope 类型组合包含当前 selector 路径的全部前缀，覆盖单路径、多父路径和越级反例。
+- [completed] C3：运行 Oak CLI 专项与一次最终真实 VS Code normal/TS7 Host，完成 diff 审计。
+
 ## 2026-07-20 Oak Assistant 3.2.1 发布
 
 ### 阶段

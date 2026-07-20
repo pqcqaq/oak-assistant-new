@@ -1,5 +1,11 @@
 # 虚拟 TSX 类型重构发现
 
+## 2026-07-20：Render LESS CSS 向上作用域查找
+
+- 真实 VS Code 1.129 Host 红灯显示，在 `container2` 子树请求 `Styles.` completion 时连根级 `container2` 都不存在；当前 scoped receiver 只引用最深 scope interface。
+- 对编译后的后代 selector 路径 `container2/list/avatar`，CSS 可匹配 class 集合来自所有已满足前缀：根、`container2`、`container2/list`、`container2/list/avatar`。虚拟 receiver 应使用这些 interface 的交叉类型，不能只用末级，也不能合并未满足的其他路径。
+- 多条可能路径时，应分别展开每条路径前缀后去重，再按模块 scope 的稳定顺序生成交叉类型；这样既支持向上查找，也保留同名 class 多父路径能力。
+
 ## 2026-07-20：Render LESS import 定义跳转
 
 - 真实 VS Code 1.129 Host 已复现：Ctrl+点击 `Styles` 返回临时工作区中的 `web.__oak_less_module_0.ts`，该文件只存在于 tsserver ScriptInfo，磁盘 `existsSync` 为 false。

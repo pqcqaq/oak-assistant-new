@@ -2,6 +2,12 @@
 
 All notable changes to the "oak-assistant" extension are documented in this file.
 
+## [3.2.2] - 2026-07-21
+
+- Fixed nested LESS scope lookup so deep JSX descendants retain root classes and every satisfied parent selector scope.
+- Kept classes from unsatisfied selector branches unavailable, preserving precise TypeScript completion and `TS2339` diagnostics.
+- Added real VS Code coverage for using a root `.noData` class inside a `container2/list/avatar` subtree.
+
 ## [3.2.1] - 2026-07-20
 
 - Fixed Ctrl+click on a LESS default import identifier or module path so it opens the real `.less` file instead of a memory-only virtual TypeScript module.

@@ -1,5 +1,19 @@
 # oak-assistant 进度记录
 
+## 2026-07-21：Oak Assistant 3.2.2 发布
+
+- 用户要求发布新版本，按连续补丁版本从 `3.2.1` 更新为 `3.2.2`。
+- Oak CLI 父 scope 修复提交 `162954b` 已推送；插件版本、README、CHANGELOG 和版本契约已同步，复用刚完成的最终 normal/TS7 Host 回归，不重复测试。
+- `npm run build` 通过并生成 `oak-assistant-new-3.2.2.vsix`（749 files，6.07 MB）；staging manifest 为 `3.2.2`，内置 runtime 已确认包含 selector prefix scope 合并逻辑。
+
+## 2026-07-20：Render LESS CSS 向上作用域查找
+
+- 用户指出深层 `.avatar` 后代仍应允许使用根级 `.noData`；当前只注入最深 scope，错误丢失了已满足的父 selector 和全局根 selector。
+- 正确模型以编译后 CSS 后代 selector 为准：当前路径 `container2/list/avatar` 的类型视图应合并根、`container2`、`container2/list`、`container2/list/avatar` 四层，同时继续拒绝未满足路径的 class。
+- 真实 VS Code 1.129 Host 红灯完成：`container2` 子树的 completion 不包含根级 `container2`；Oak CLI 已开始把当前路径展开为全部 selector 前缀 interface。
+- Oak CLI 现在把每条当前 selector path 展开为根到最深层的全部 prefix interface，并在多路径情况下去重后生成稳定交叉类型；专项契约通过。
+- 最终真实 VS Code 1.129 normal/TS7 Host 均退出 0：`avatar` 内可以使用根级 `noData` 及已满足父 scope，顶层/越级反例仍保持 TS2339。
+
 ## 2026-07-20：Oak Assistant 3.2.1 发布
 
 - 用户明确要求补丁版本增加 `0.0.1` 并发布，版本由 `3.2.0` 更新为 `3.2.1`。
