@@ -6,7 +6,7 @@
 
 - [completed] R1：把补丁版本从 `3.2.0` 更新为 `3.2.1`，同步 manifest、lockfile、README、CHANGELOG 和版本契约。
 - [completed] R2：编译并生成 VSIX，核对 staging manifest 和内置 Oak CLI runtime。
-- [in_progress] R3：提交推送插件，创建并推送 `v3.2.1` tag，发布 Marketplace。
+- [completed] R3：提交推送插件，创建并推送 `v3.2.1` tag，发布 Marketplace。
 
 ## 2026-07-20 Render LESS import 定义跳转修复
 

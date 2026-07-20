@@ -5,6 +5,7 @@
 - 用户明确要求补丁版本增加 `0.0.1` 并发布，版本由 `3.2.0` 更新为 `3.2.1`。
 - Oak CLI 修复提交 `72cc213` 已推送；插件 manifest、lockfile、README、CHANGELOG 和版本契约已同步，复用刚完成的最终 normal/TS7 Host 回归，不重复测试。
 - `npm run build` 通过并生成 `oak-assistant-new-3.2.1.vsix`（749 files，6.07 MB）；staging manifest 和内置 runtime 的 definition mapper、可读类型名、LESS debug 输出均已核对。
+- 插件提交 `513f451` 和注释 tag `v3.2.1` 已推送；Marketplace 已成功发布 `oak-team.oak-assistant-new v3.2.1`。
 
 ## 2026-07-20：Render LESS import 定义跳转修复
 
