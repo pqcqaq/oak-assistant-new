@@ -714,7 +714,7 @@ async function run() {
 
     const extension = vscode.extensions.getExtension(EXTENSION_ID);
     assert.ok(extension, `${EXTENSION_ID} was not loaded in the Extension Host.`);
-    assert.equal(extension.packageJSON.version, '3.2.2');
+    assert.equal(extension.packageJSON.version, '3.2.3');
     assert.equal(
         extension.packageJSON.repository?.url,
         'https://github.com/pqcqaq/oak-assistant-new'
@@ -1474,6 +1474,71 @@ async function run() {
             fs.writeFileSync(styleFileName, originalStyleSource, 'utf8');
         }
         console.log('PASS Render LESS module types diagnose, complete, hover, and navigate');
+        const selectorRenderPath = path.join(
+            workspacePath,
+            'src',
+            'components',
+            'selectorProbe',
+            'web.tsx'
+        );
+        const selectorDocument = await vscode.workspace.openTextDocument(selectorRenderPath);
+        await vscode.window.showTextDocument(selectorDocument);
+        const selectorCompletion = async (caseName, expectedLabel) => {
+            const marker = `data-case="${caseName}" className={Styles.`;
+            return waitForCompletion(selectorDocument, marker, expectedLabel);
+        };
+        assert.ok((await selectorCompletion('compound-valid', 'compoundChild')).includes('compoundChild'));
+        assert.ok((await selectorCompletion('direct-valid', 'directChild')).includes('directChild'));
+        assert.ok((await selectorCompletion('adjacent-valid', 'right')).includes('right'));
+        assert.ok((await selectorCompletion('sibling-valid', 'follower')).includes('follower'));
+        const branchCompletions = await selectorCompletion(
+            'branch-common-valid',
+            'commonChild'
+        );
+        assert.equal(branchCompletions.includes('aOnly'), false);
+        assert.equal(branchCompletions.includes('bOnly'), false);
+        assert.ok((await selectorCompletion('camel-valid', 'hyphenClass')).includes('hyphenClass'));
+        const globalCompletions = await selectorCompletion('global-child', 'noData');
+        assert.equal(globalCompletions.includes('ant-card-head'), false);
+        const selectorSource = selectorDocument.getText();
+        const selectorTokenOffset = (caseName, className) => {
+            const caseOffset = selectorSource.indexOf(`data-case="${caseName}"`);
+            return selectorSource.indexOf(`Styles.${className}`, caseOffset)
+                + 'Styles.'.length;
+        };
+        const selectorDiagnostics = await waitForTypeScriptDiagnostics(
+            selectorDocument.uri,
+            (current) => ['compound-invalid', 'direct-invalid', 'adjacent-invalid', 'branch-a-invalid']
+                .every((caseName) => current.some((diagnostic) => (
+                    String(diagnostic.code) === '2339'
+                    && selectorDocument.offsetAt(diagnostic.range.start) === selectorTokenOffset(
+                        caseName,
+                        caseName === 'branch-a-invalid'
+                            ? 'aOnly'
+                            : caseName.startsWith('compound')
+                                ? 'compoundChild'
+                                : caseName.startsWith('direct')
+                                    ? 'directChild'
+                                    : 'right'
+                    )
+                ))),
+            'render LESS selector diagnostics'
+        );
+        for (const [caseName, className] of [
+            ['compound-valid', 'compoundChild'],
+            ['direct-valid', 'directChild'],
+            ['adjacent-valid', 'right'],
+            ['sibling-valid', 'follower'],
+            ['branch-common-valid', 'commonChild'],
+            ['camel-valid', 'hyphenClass'],
+        ]) {
+            assert.equal(selectorDiagnostics.some((diagnostic) => (
+                String(diagnostic.code) === '2339'
+                && selectorDocument.offsetAt(diagnostic.range.start)
+                    === selectorTokenOffset(caseName, className)
+            )), false, `${caseName} must be accepted by the selector matcher.`);
+        }
+        console.log('PASS Render LESS compound, combinator, union, global, and camelCase selectors');
         const originalRenderSource = renderDocument.getText();
         const partialRenderSource = originalRenderSource
             .replace('streamEvents } = props.data', 'streamEv } = props.data')
@@ -2113,8 +2178,14 @@ async function run() {
             /export type OakRenderProps = import\("oak-frontend-base"\)\.WebComponentProps/u
         );
         const renderLessModuleSource = fs.readFileSync(renderLessModulePath, 'utf8');
-        assert.match(renderLessModuleSource, /export interface OakLessType_container2 \{/u);
-        assert.match(renderLessModuleSource, /export interface OakLessType_container2_list \{/u);
+        assert.match(
+            renderLessModuleSource,
+            /export interface OakLessType_container2 extends OakLessType \{/u
+        );
+        assert.match(
+            renderLessModuleSource,
+            /export interface OakLessType_container2_list extends OakLessType_container2 \{/u
+        );
         assert.doesNotMatch(renderLessModuleSource, /OakLessScope/u);
         const renderSourceMap = JSON.parse(
             fs.readFileSync(`${renderVirtualPath}.map`, 'utf8')

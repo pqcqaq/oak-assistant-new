@@ -2,6 +2,12 @@
 
 All notable changes to the "oak-assistant" extension are documented in this file.
 
+## [3.2.3] - 2026-07-21
+
+- Preserved compound selectors plus descendant, direct-child, adjacent-sibling, and general-sibling combinators in Render LESS type injection.
+- Added branch-accurate `:is`, `:where`, compound `:not`, `:local`, and `:global` handling with TypeScript interface inheritance, unions, and intersections.
+- Added Fragment-aware and conditional JSX selector matching, Vite-compatible camelCase class aliases, and precise LESS navigation for those aliases.
+
 ## [3.2.2] - 2026-07-21
 
 - Fixed nested LESS scope lookup so deep JSX descendants retain root classes and every satisfied parent selector scope.

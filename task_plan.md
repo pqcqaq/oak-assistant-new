@@ -1,5 +1,26 @@
 # 虚拟 TSX 框架类型重构计划
 
+## 2026-07-21 Oak Assistant 3.2.3 发布
+
+### 阶段
+
+- [completed] V1：把补丁版本从 `3.2.2` 更新为 `3.2.3`，同步 manifest、lockfile、README、CHANGELOG 和版本契约。
+- [completed] V2：编译并生成 VSIX，核对 staging manifest 和内置 Oak CLI selector runtime。
+- [in_progress] V3：提交推送插件，创建并推送 `v3.2.3` tag，发布 Marketplace。
+
+## 2026-07-21 Render LESS 完整 Selector IR 重构
+
+### 目标
+
+把当前只支持普通后代路径的 `string[][] classPaths` 重构为保留 compound AND、` `、`>`、`+`、`~`、`:is/:where/:not/:global/:local` 的 selector IR；虚拟 TS 使用 interface inheritance、条件 union 和同时成立 intersection，尽可能接近 LESS 编译后 CSS 与 CSS Modules 的真实行为。
+
+### 阶段
+
+- [completed] X1：建立独立真实 VS Code Host selector fixture，覆盖复合、父子、兄弟、条件分支、global/local 和 camelCase 红灯。
+- [completed] X2：扩展 Oak CLI 公共 LESS 分析结果，保留 selector compound、combinator、local/global 与正负条件。
+- [completed] X3：用 interface inheritance 生成 scope 类型，用 JSX class 状态变体生成 union/intersection receiver 类型。
+- [completed] X4：补齐 Oak CLI 正反契约、真实业务样本审计和一次最终 VS Code normal/TS7 Host 回归。
+
 ## 2026-07-21 Oak Assistant 3.2.2 发布
 
 ### 阶段

@@ -1,5 +1,19 @@
 # 虚拟 TSX 类型重构发现
 
+## 2026-07-21：Render LESS 完整 Selector IR
+
+- 真实 VS Code 1.129 Host 在修复前无法给 `.left + .right` 的目标 JSX 元素补全 `right`，等待结果超时；同一结果只包含根级类，说明问题位于 Oak CLI 生成的虚拟模块/receiver，而不是 VS Code 展示层。
+- 当前 `collectSelectorClassPaths` 把同一 compound 的多个类拆成多个独立路径，并把 `> + ~` 都当作路径分隔；这同时造成 AND 变 OR、兄弟变祖先、直接子代退化为任意后代。
+- Render 侧 `getLessScopePathsAtNode` 只遍历 JSX ancestors，无法表达前一个 sibling；条件 `className={condition ? Styles.a : Styles.b}` 又被收集成无条件交叉，导致分支专属 class 泄漏。
+- 正确中间表示必须保留 compound、combinator、`:is/:where` alternatives、`:not` negative conditions 和 local/global 标记。WXML 仍可使用兼容的全量 `classNames/classPaths`，CSS Module Render 只导出 local 类，并按真实 JSX 结构判断 selector branch 是否满足。
+- 虚拟类型应让父 scope 使用 interface `extends`，同时满足的独立条件使用 intersection，条件分支使用 union；CSS Modules 还需为连字符类生成 Vite `localsConvention: camelCase` 对齐的驼峰属性。
+- selector 的目标 compound 不能要求“候选 class 已经存在”：例如 `.root .child.active` 在满足 `.root` 的子树中应同时候选 `child` 和 `active`；只有继续匹配更深 selector 时，才要求祖先 compound 的全部 AND/negative 条件已经成立。
+- `:not(.disabled.loading)` 表示禁止两个 class 同时存在，不能错误拆成分别禁止 `disabled` 和 `loading`；IR 因此保存 forbidden class sets，而不是单一 forbidden class 数组。
+- CSS Modules 的 global class 仍可作为 selector 前置条件，通过 JSX 静态字符串匹配，但不能成为 `Styles.*` 导出；local 连字符 class 的 camelCase 属性必须保留 source-name 映射，否则 hover/definition 会指向不存在的别名。
+- className 条件需要保持状态相关性：`${root} ${condition ? a : b}` 是 `(root & a) | (root & b)`，不是 `root & a & b`。生成 receiver 采用 union-of-intersections 后，TypeScript 原生只允许各分支共有属性。
+- JSX Fragment 不产生 DOM 层级；`>` 和相邻/普通兄弟匹配必须穿透 Fragment。条件 JSX 兄弟则产生多个可能 DOM 子序列，固定 selector scope 只有在每个结构分支都成立时才暴露，避免一般兄弟 selector 的假阳性。
+- 真实 pay-business 样本表明新结构没有明显生成成本：31.61ms 完成 LESS 编译/分析，1.56ms 完成 Render 虚拟注入；同一 JSX target 的 class variants 和 scope alternatives在单次生成中缓存，多个 `Styles.*` 访问不会重复遍历。
+
 ## 2026-07-20：Render LESS CSS 向上作用域查找
 
 - 真实 VS Code 1.129 Host 红灯显示，在 `container2` 子树请求 `Styles.` completion 时连根级 `container2` 都不存在；当前 scoped receiver 只引用最深 scope interface。

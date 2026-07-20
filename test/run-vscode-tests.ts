@@ -346,6 +346,89 @@ function createTestWorkspace(options: any = {}) {
         ].join('\n'),
         'utf8'
     );
+    const selectorProbePath = path.join(
+        workspacePath,
+        'src',
+        'components',
+        'selectorProbe'
+    );
+    fs.mkdirSync(selectorProbePath, { recursive: true });
+    fs.writeFileSync(
+        path.join(selectorProbePath, 'index.ts'),
+        [
+            "import { OakComponent } from '../renderProbe/renderFramework';",
+            "type EntityDict = { selectorProbe: { Schema: { id: string } } };",
+            'type SelectorData = { condition: boolean };',
+            "export default OakComponent<false, EntityDict, 'selectorProbe', {}, {}, {}, {}, {}, SelectorData, {}, {}>({",
+            "    entity: 'selectorProbe' as const,",
+            '    isList: false as const,',
+            '    data: { condition: true },',
+            '});',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(selectorProbePath, 'web.tsx'),
+        [
+            "import Styles from './web.module.less';",
+            'export default function Render(props) {',
+            '    const { condition } = props.data;',
+            '    return <>',
+            '        <div data-case="compound-parent-valid" className={`${Styles.compoundRoot} ${Styles.compoundActive}`}>',
+            '            <span data-case="compound-valid" className={Styles.compoundChild} />',
+            '        </div>',
+            '        <div data-case="compound-parent-invalid" className={Styles.compoundRoot}>',
+            '            <span data-case="compound-invalid" className={Styles.compoundChild} />',
+            '        </div>',
+            '        <div data-case="direct-parent" className={Styles.directRoot}>',
+            '            <span data-case="direct-valid" className={Styles.directChild} />',
+            '            <div><span data-case="direct-invalid" className={Styles.directChild} /></div>',
+            '        </div>',
+            '        <div data-case="adjacent-parent-valid">',
+            '            <span className={Styles.left} />',
+            '            <span data-case="adjacent-valid" className={Styles.right} />',
+            '        </div>',
+            '        <div data-case="adjacent-parent-invalid">',
+            '            <span className={Styles.left} />',
+            '            <span />',
+            '            <span data-case="adjacent-invalid" className={Styles.right} />',
+            '        </div>',
+            '        <div data-case="sibling-parent">',
+            '            <span className={Styles.lead} />',
+            '            <span />',
+            '            <span data-case="sibling-valid" className={Styles.follower} />',
+            '        </div>',
+            '        <div data-case="branch-parent" className={condition ? Styles.branchA : Styles.branchB}>',
+            '            <span data-case="branch-common-valid" className={Styles.commonChild} />',
+            '            <span data-case="branch-a-invalid" className={Styles.aOnly} />',
+            '        </div>',
+            '        <div data-case="global-parent" className={Styles.card}>',
+            '            <span data-case="global-child" className={Styles.noData} />',
+            '        </div>',
+            '        <span data-case="camel-valid" className={Styles.hyphenClass} />',
+            '    </>;',
+            '}',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(selectorProbePath, 'web.module.less'),
+        [
+            '.compoundRoot.compoundActive { .compoundChild { color: red; } }',
+            '.directRoot { > .directChild { color: blue; } }',
+            '.left + .right { color: green; }',
+            '.lead ~ .follower { color: purple; }',
+            '.branchA { .commonChild { display: block; } .aOnly { display: block; } }',
+            '.branchB { .commonChild { display: block; } .bOnly { display: block; } }',
+            '.card :global(.ant-card-head) { min-height: 40px; }',
+            '.hyphen-class { display: inline-flex; }',
+            '.noData { margin-bottom: 10px; }',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
     fs.writeFileSync(
         path.join(pagePath, 'index.less'),
         '@import "./shared.less";\n.declaredClass { color: green; }\n',

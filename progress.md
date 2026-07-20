@@ -1,5 +1,24 @@
 # oak-assistant 进度记录
 
+## 2026-07-21：Oak Assistant 3.2.3 发布
+
+- 用户要求提交并发布补丁版本，版本由 `3.2.2` 更新为 `3.2.3`。
+- Oak CLI 完整 selector IR 提交 `c51abcf` 已推送；插件 manifest、lockfile、README、CHANGELOG 和版本契约已同步，复用刚完成的 normal/TS7 Host 与 95% 覆盖率门禁，不重复重型测试。
+- `npm run build` 和 Marketplace 身份/版本契约 4/4 通过；已生成 `oak-assistant-new-3.2.3.vsix`（749 files，6.07 MB），包内 manifest 与 Oak CLI selector/DOM sequence/camelCase runtime 已直接解包核对。
+
+## 2026-07-21：Render LESS 完整 Selector IR 重构
+
+- 审计确认当前实现只正确覆盖普通后代嵌套；compound AND 被拆成 OR，所有 combinator 被压成祖先链，`:is()` 条件丢失，`:global()` 被错误纳入模块 class，JSX 条件分支被无条件交叉合并。
+- 开始建立独立真实 Host selector fixture，先锁定 `.root.active .child`、`>`、`+`、`~`、条件 union、CSS Module global/camelCase 的红灯。
+- 真实 VS Code 1.129 Extension Host 红灯已完成：在 selector fixture 请求 `right` 等候选时超时，实际候选只有根级 `branchA/branchB/card/compoundRoot/directRoot/hyphen-class/lead/left/noData` 等，证明组合条件、父子/兄弟 combinator 和 camelCase 映射尚未进入真实 TypeScript scope。
+- X1 完成，开始在 Oak CLI 公共 LESS 分析结果中加入保留 selector 结构的 IR；旧 `classNames/classPaths` 仅继续兼容 WXML，Render 不再以扁平路径作为语义真相。
+- Oak CLI 共享 LESS 分析现输出 `localClassNames` 和 selector IR，保留 compound AND、空格/`>`/`+`/`~`、`:is/:where` alternatives、复合 `:not` 禁止集合以及 functional/bare `:local/:global`；WXML 原 `classNames/classPaths` 行为保持兼容。
+- LESS 虚拟模块改为按 selector 前缀生成 interface，普通后代链使用 `extends`；连字符类同时输出原名和 Vite camelCase 别名，别名 definition/source map 仍精确回到原始 LESS class。
+- Render JSX 匹配器会展开 template、conditional、`+`、`&&/||/??`、数组、对象、`join`、`classnames/clsx/cx` 的 class 状态；同一状态的 scope 用 intersection，条件状态用 union。Fragment 透明，条件兄弟展开为可能 DOM 序列，避免把互斥兄弟误当成同时存在。
+- Oak CLI selector 正反契约和旧后代 scope 回归通过；最终 LESS Module/virtualRender 定向覆盖率为行 95.93%、函数 98.11%，其中 `virtualRender` 单文件行 96.21%、函数 97.98%。完整 Render 门禁首次 56/57 功能项通过，唯一旧 debug regex 已按新的 `extends` 输出修正；最终定向门禁与真实 Host 均全绿。
+- 只读真实 `oak-pay-business/withdrawAccount/list/web.pc.tsx` 审计：6 branches、7 scopes、虚拟 LESS 1311 bytes；LESS 分析 31.61ms，JSX 注入 1.56ms，输出继承关系正确，业务仓库无修改。
+- 首次最终 Host 中新增 selector 能力已经全部 PASS，随后只因旧 debug regex 未接受 `extends` 退出 1；更新断言为具体继承链后重跑，真实 VS Code 1.129 normal Host 与 TS7 fallback Host 均退出 0，X4 完成。
+
 ## 2026-07-21：Oak Assistant 3.2.2 发布
 
 - 用户要求发布新版本，按连续补丁版本从 `3.2.1` 更新为 `3.2.2`。
