@@ -1,5 +1,19 @@
 # 虚拟 TSX 类型重构发现
 
+## 2026-07-20：统一 Render 合同与内置 Oak CLI runtime
+
+- 用户明确要求普通注入和 emit 共用统一 Render 合同；任何只在 emit 生效的 portable contract 分支都不应引入。本轮尝试已撤回，`oak-cli` 工作区无改动。
+- 插件原 resolver 会依次读取 configured search paths、`OAK_CLI_ROOT`、当前工作目录、同级 `../oak-cli` 和项目根，导致用户项目版本可以覆盖 VSIX 快照。
+- 运行时已收口为 `extensionPath/node_modules/@xuchangzju/oak-cli`，并缓存固定根目录检查和 package `require`。`configureOakCliSearchPaths` 仅保留兼容 no-op，旧调用不会改变加载位置。
+- 打包阶段仍允许从同级 `oak-cli` 或 `OAK_CLI_ROOT` 选择源码，之后会把 `lib/vscode/{wechatMpTypeScript,wechatMpShared,renderTypeScript}` 复制到 staging；运行时不继承该选择过程。
+- 真实 VS Code fixture 内放入会抛错的伪造工作区 Oak CLI，1.129 normal 与 TS7 fallback 均成功，证明插件未加载工作区副本。
+
+## 2026-07-20 Emit 性能隔离与内置 Oak CLI
+
+- `oak-cli/src/vscode/renderTypeScript/renderContract.ts` 的实体 Schema、RowWithActions 和 formData 当前行压缩位于共享 `createOakRenderContract`，普通 compiler diagnostics 与 tsserver 都会执行；`emitInjectionTypes` 只在 declaration writer 中控制最终 `.d.ts` 替换。
+- Oak Assistant 的 VSIX staging 已把 `oak-cli/lib/vscode/{wechatMpTypeScript,wechatMpShared,renderTypeScript}` 复制到 `node_modules/@xuchangzju/oak-cli`，但 `oak-cli-resolver.ts` 与 bootstrap 仍优先加入工作区、同级仓库和 `OAK_CLI_ROOT` 搜索路径。
+- `package.json` 仍把 `@xuchangzju/oak-cli >=5.0.4` 声明为 optional peer dependency，README 也明确描述项目依赖优先、VSIX 快照回退；这与固定内置版本目标相反。
+
 ## Render i18n 编辑器诊断审计
 
 - `oak-domain/src/compiler/customChecks/i18n.ts` 是 tscBuilder 规则参考，诊断码覆盖缺 key、缺 local locale、无法静态确定的 key 类型以及 placeholder 参数问题；编辑器实现必须独立留在 Oak CLI 公共插件中，不能依赖 oak-domain 私有编译路径。

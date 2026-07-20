@@ -1,5 +1,17 @@
 # oak-assistant 进度记录
 
+## 2026-07-20：Emit 性能隔离与 Oak CLI 内置运行时
+
+- 已读取 Oak/文件规划规则并同步 oak-skills，`oak-cli` 与 `oak-assistant-new` 初始工作区干净。
+- 已确认普通 tsserver/diagnostics 和 emit 共用压缩后的 Render 合同；开始 R1 双路径测试与性能基线。
+- 已确认 VSIX 虽含 Oak CLI runtime 快照，但运行时仍动态选择用户项目/本地 Oak CLI；后续 R3 将改为扩展内置路径独占加载。
+- 根据用户最新要求，Render 类型生成保持统一逻辑；已撤回双合同拆分改动，`oak-cli` 源码与 `lib` 均恢复干净。
+- resolver 现在固定解析扩展根目录下的 `node_modules/@xuchangzju/oak-cli`，并缓存根目录校验与 `createRequire`；工作区、同级仓库和 `OAK_CLI_ROOT` 不再参与运行时选择。
+- 插件最初改为本地 `file:../oak-cli` 依赖以验证打包边界，VSIX staging 会删除开发副本后写入编译 runtime 快照；契约测试 7/7 与真实 VS Code 1.129 正常/TS7 Host 全部通过。
+- 随后将该依赖调整为开发依赖，发布 staging 显式写入 Oak CLI 编译版本；增加 staging 过滤器，避免打包前递归复制整个本地 `oak-cli` checkout。
+- `npm run package:vsix` 生成 `oak-assistant-new-3.1.1.vsix`；解包后的 VSIX 在真实 VS Code 1.129 正常/TS7 Host 通过，Oak CLI public exports 均来自 VSIX 内置 `lib`。
+- 最终契约测试 176/176 通过；源码 Extension Host 和解包 VSIX Extension Host 各自的正常 TypeScript/TS7 fallback 均通过，准备提交推送。
+
 最后更新：2026-07-20
 当前扩展版本：`3.1.1`
 当前仓库基线提交：`caebc20 feat: initialize Oak WeChat MP XML extension`；后续迭代以本文件和 Git 历史追踪。

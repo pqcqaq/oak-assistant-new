@@ -66,6 +66,37 @@ function createTestWorkspace(options: any = {}) {
     const workspacePath = fs.mkdtempSync(
         path.join(os.tmpdir(), 'oak-mp-xml-vscode-test-')
     );
+    const fakeOakCliRoot = path.join(
+        workspacePath,
+        'node_modules',
+        '@xuchangzju',
+        'oak-cli'
+    );
+    fs.mkdirSync(
+        path.join(fakeOakCliRoot, 'lib', 'vscode', 'wechatMpTypeScript'),
+        { recursive: true }
+    );
+    fs.mkdirSync(
+        path.join(fakeOakCliRoot, 'lib', 'vscode', 'wechatMpShared'),
+        { recursive: true }
+    );
+    fs.writeFileSync(
+        path.join(fakeOakCliRoot, 'package.json'),
+        JSON.stringify({
+            name: '@xuchangzju/oak-cli',
+            version: '0.0.0-incompatible-workspace-fixture',
+            exports: {
+                './package.json': './package.json',
+                './wechat-mp/runtime': './lib/vscode/wechatMpTypeScript/index.js',
+            },
+        }, null, 2),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(fakeOakCliRoot, 'lib', 'vscode', 'wechatMpTypeScript', 'index.js'),
+        'throw new Error("workspace Oak CLI runtime must not be loaded");\n',
+        'utf8'
+    );
     const pagePath = path.join(
         workspacePath,
         'src',
@@ -492,16 +523,6 @@ function createTestWorkspace(options: any = {}) {
                     'utf8'
                 );
             }
-            if (options.rootProjectOnly && options.oakCliRoot) {
-                const projectOakCliLink = path.join(
-                    projectRoot,
-                    'node_modules',
-                    '@xuchangzju',
-                    'oak-cli'
-                );
-                fs.mkdirSync(path.dirname(projectOakCliLink), { recursive: true });
-                fs.symlinkSync(options.oakCliRoot, projectOakCliLink, 'junction');
-            }
             const projectPagePath = path.join(
                 projectRoot,
                 'src',
@@ -689,25 +710,11 @@ function createTestWorkspace(options: any = {}) {
         ].join('\n'),
         'utf8'
     );
-    if (options.oakCliRoot && !options.rootProjectOnly) {
-        const oakCliLink = path.join(
-            workspacePath,
-            'node_modules',
-            '@xuchangzju',
-            'oak-cli'
-        );
-        fs.mkdirSync(path.dirname(oakCliLink), { recursive: true });
-        fs.symlinkSync(options.oakCliRoot, oakCliLink, 'junction');
-    }
     return workspacePath;
 }
 
 async function main() {
     const projectRoot = path.resolve(__dirname, '..', '..');
-    const bundledRuntime = process.env.OAK_MP_XML_TEST_BUNDLED_RUNTIME === '1';
-    const oakCliRoot = path.resolve(
-        process.env.OAK_CLI_ROOT || path.join(projectRoot, '..', 'oak-cli')
-    );
     const extensionDevelopmentPath = path.resolve(
         process.env.OAK_MP_XML_EXTENSION_PATH || projectRoot
     );
@@ -750,7 +757,6 @@ async function main() {
         : performance
             ? [{
                 path: createTestWorkspace({
-                    oakCliRoot: bundledRuntime ? undefined : oakCliRoot,
                     rootProjectOnly: true,
                     multipleProjects: true,
                     performance: true,
@@ -761,7 +767,6 @@ async function main() {
             : [
             {
                 path: createTestWorkspace({
-                    oakCliRoot: bundledRuntime ? undefined : oakCliRoot,
                     rootProjectOnly: true,
                     multipleProjects: true,
                 }),
@@ -770,7 +775,6 @@ async function main() {
             },
             {
                 path: createTestWorkspace({
-                    oakCliRoot: bundledRuntime ? undefined : oakCliRoot,
                     typeScriptFallback: true,
                     multipleProjects: false,
                 }),
@@ -785,9 +789,6 @@ async function main() {
                 extensionDevelopmentPath,
                 extensionTestsPath,
                 extensionTestsEnv: {
-                    ...(process.env.OAK_CLI_ROOT && !bundledRuntime
-                        ? { OAK_CLI_ROOT: process.env.OAK_CLI_ROOT }
-                        : {}),
                     OAK_MP_XML_TEST_WORKSPACE: workspace.path,
                     OAK_MP_XML_TEST_MULTI_PROJECT: workspace.multipleProjects ? '1' : '',
                     OAK_MP_XML_TEST_DOCUMENT: process.env.OAK_MP_XML_TEST_DOCUMENT,

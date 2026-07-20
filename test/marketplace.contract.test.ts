@@ -26,7 +26,7 @@ test('uses the official oak-assistant marketplace identity', () => {
     assert.equal(manifest.engines.vscode, '^1.94.0');
     assert.ok(manifest.activationEvents.includes('workspaceContains:oak.config.json'));
     assert.equal(manifest.publishConfig.registry, 'https://registry.npmjs.org/');
-    assert.equal(manifest.peerDependencies['@xuchangzju/oak-cli'], '>=5.0.4');
+    assert.equal(manifest.devDependencies['@xuchangzju/oak-cli'], 'file:../oak-cli');
     assert.equal(lock.name, manifest.name);
     assert.equal(lock.version, manifest.version);
     assert.equal(lock.packages[''].name, manifest.name);
@@ -56,6 +56,13 @@ test('publishes commands and settings under the oak-assistant namespace', () => 
         manifest.scripts['publish:marketplace'],
         /package-vsix\.js --publish/u
     );
+    const stagingScript = fs.readFileSync(
+        path.join(projectRoot, 'scripts', 'package-vsix.ts'),
+        'utf8'
+    );
+    assert.match(stagingScript, /'@xuchangzju\/oak-cli': oakCliManifest\.version/u);
+    assert.match(stagingScript, /fs\.rmSync\(packageRoot/u);
+    assert.match(stagingScript, /name !== '@xuchangzju\/oak-cli'/u);
 });
 
 test('keeps internal Oak TypeScript runtime identifiers stable', () => {

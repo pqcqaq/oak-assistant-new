@@ -1,5 +1,26 @@
 # 虚拟 TSX 框架类型重构计划
 
+## 2026-07-20 Emit 性能隔离与 Oak CLI 内置运行时
+
+### 目标
+
+先确认 Render 类型注入继续使用统一合同，不拆分普通注入与 emit 路径；仅优化不改变类型结果的共享缓存，然后让 Oak Assistant 只加载 VSIX 随包携带的固定 Oak CLI runtime，不再读取工作区、全局安装、同级仓库或 `OAK_CLI_ROOT`。
+
+### 阶段
+
+- [completed] R1：确认普通注入与 emit 必须共用统一合同，撤回不符合要求的双合同拆分尝试。
+- [completed] R2：仅缓存固定 runtime 根目录校验和 `createRequire`，不改变 Render 类型结果。
+- [completed] R3：补 VSIX 内置 runtime 独占加载红灯，移除运行时 Oak CLI 搜索和 peer dependency。
+- [completed] R4：调整 VSIX staging、TypeScript server plugin 与文档，真实 Extension Host 在带伪造项目 Oak CLI 的 fixture 中通过。
+- [completed] R5：完整回归、版本审计、提交推送并确认所有相关工作区干净。
+
+### 约束
+
+- 普通 Render hover、completion、definition、diagnostics 与 declaration emit 继续使用同一套 Render 合同。
+- 性能优化不得改变合同内容或引入额外的类型推导分支。
+- 扩展运行时只允许从 `extensionPath/node_modules/@xuchangzju/oak-cli` 加载随包快照；用户项目版本不得参与选择。
+- Oak CLI 仍是源码/API 唯一所有者，插件不复制手写实现。
+
 ## 目标
 
 让 WXML 虚拟 TSX 直接复用 Oak/TypeScript 框架类型定义，移除手写的框架运行时类型副本，并保留 XML/WXML 原始表达式、变量、函数和组件属性的 source map 能力。

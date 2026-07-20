@@ -13,7 +13,7 @@ oak-assistant 是面向 Oak 小程序项目的 VS Code 编辑器扩展。它为 
 | Oak CLI | 小程序编译期 WXML/XML 检查、原生组件属性数据、模板符号 metadata、虚拟 TSX、TypeScript build diagnostics、共享 LESS/WXML 分析器 | `oak-cli` 构建流程 |
 | oak-assistant | VS Code 语言服务、编辑器诊断、补全、悬浮、跳转、格式化、语义着色、Rainbow Tags、tsserver plugin 接入 | VS Code Extension Host |
 
-扩展把 `@xuchangzju/oak-cli` 声明为 peer dependency，开发时优先从当前 Oak 项目的 `node_modules/@xuchangzju/oak-cli` 读取公开的 `wechat-mp/runtime` 与 `wechat-mp/shared/*` 导出；找不到项目依赖时，VSIX 自身会提供同名的精简公共 runtime 快照。快照只包含编辑器所需的虚拟 TSX、WXML/LESS 分析器和原生组件数据，不包含完整 CLI 命令行实现。本地联调时也可以使用同级 `../oak-cli`，非常规目录通过 `OAK_CLI_ROOT` 指定。
+扩展把构建时选定的 `@xuchangzju/oak-cli` runtime 直接打包进 VSIX，并且运行时只从扩展自身的 `node_modules/@xuchangzju/oak-cli` 读取公开导出；不会读取用户项目、同级 checkout、全局安装或 `OAK_CLI_ROOT`。VSIX 中的快照只包含编辑器所需的虚拟 TSX、WXML/LESS 分析器和原生组件数据，不包含完整 CLI 命令行实现。
 
 ## 支持范围
 
@@ -129,10 +129,10 @@ oak/
 npm install
 ```
 
-正常使用时，打开的 Oak 项目应当已经依赖 `@xuchangzju/oak-cli`。本地开发默认也会查找同级 `../oak-cli`；如果 oak-cli 不在同级目录，可设置：
+本地开发时，插件的开发依赖通过 `file:../oak-cli` 安装，打包脚本会把同级 Oak CLI 的编译产物复制为 VSIX 内置 runtime：
 
 ```powershell
-$env:OAK_CLI_ROOT = 'D:\Develop\Projects\oak\oak-cli'
+npm install
 npm test
 ```
 
@@ -176,7 +176,7 @@ code --install-extension .\oak-assistant-new-3.1.1.vsix --force
 
 发布到 VS Code Marketplace 前配置 `VSCE_PAT`，然后执行 `npm run publish:marketplace`。该命令复用与本地打包相同的 staging 流程，先生成完整 VSIX，再以 `oak-team.oak-assistant-new` 身份发布。
 
-VSIX 使用临时 staging 目录，包含扩展运行文件、生产依赖、`@xuchangzju/oak-cli` 公共 WXML runtime 快照、语法文件和语言包；完整 Oak CLI、测试、`.vscode-test`、`package-lock.json`、构建脚本和项目进度文档不会进入安装包。这样在一个上级目录中打开多个 Oak 项目时，每个项目仍优先读取自己的 `node_modules`，没有本地依赖时则回退到 VSIX 快照。
+VSIX 使用临时 staging 目录，包含扩展运行文件、生产依赖、`@xuchangzju/oak-cli` 公共 WXML/runtime 快照、语法文件和语言包；完整 Oak CLI、测试、`.vscode-test`、`package-lock.json`、构建脚本和项目进度文档不会进入安装包。无论工作区如何组织，运行时都固定使用该 VSIX 内置版本。
 
 ## 故障排查
 
@@ -196,7 +196,7 @@ TypeScript 7/tsgo 当前不能加载 VS Code TypeScript server plugin。请在 T
 
 确认：
 
-1. 当前 Oak 项目已安装 `@xuchangzju/oak-cli`，并包含 `wechat-mp/runtime` 和 `wechat-mp/shared/*` 导出；没有安装时 VSIX 应回退到内置 runtime，本地源码联调可改用 `OAK_CLI_ROOT`。
+1. VSIX 内置的 `@xuchangzju/oak-cli` runtime 必须存在并包含 `wechat-mp/runtime` 和 `wechat-mp/shared/*` 导出；用户项目中的同名依赖不会被读取。
 2. 没有 metadata 时，组件所在目录应存在静态 `index.config.ts/js` 或 `index.json`，并在 `mp.usingComponents`/`usingComponents` 中声明普通组件，或在 `mp.componentGenerics`/`componentGenerics` 中声明抽象节点；插件会直接解析相对路径、`@project` 和 `@oak-*` 包别名。
 3. 当前组件出现在模板 metadata/config 的 `usingComponents` 中，或属于当前 `componentGenerics`；抽象节点有 `default` 时会导入默认组件类型，没有 default 时只保留抽象标签识别和通用 WXML 能力。
 4. OakComponent 类型能从同级 `index.ts` 和组件相对路径解析；若组件只有 WeChat `Component` 的 JS 实现，则至少需要可解析的组件来源或构建 metadata 才能显示完整属性表。
@@ -209,7 +209,7 @@ TypeScript 7/tsgo 当前不能加载 VS Code TypeScript server plugin。请在 T
 
 ```text
 extension.ts                          # VS Code 激活入口和 provider 注册
-oak-cli-resolver.ts                   # 从工作区 peer dependency 解析 Oak CLI 公开导出
+oak-cli-resolver.ts                   # 从 VSIX 内置 runtime 解析 Oak CLI 公开导出
 src/analysis/                         # WXML、LESS、资源和 Oak 模板分析（TypeScript）
 src/metadata/                         # oak-cli metadata 读取、缓存和作用域筛选
 src/providers/                        # 补全、悬浮、跳转、诊断、格式化、Rainbow Tags、TS

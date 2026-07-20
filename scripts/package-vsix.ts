@@ -10,12 +10,18 @@ type PackageManifest = {
     name: string;
     version: string;
     dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
     [key: string]: unknown;
 };
 
 type OakCliPackageManifest = {
     name: string;
     version: string;
+};
+
+type CopyEntryOptions = {
+    dereference?: boolean;
+    filter?: (source: string, destination: string) => boolean;
 };
 
 const projectRoot = path.resolve(__dirname, '../..');
@@ -42,11 +48,12 @@ const projectEntries = [
     'syntaxes',
 ];
 
-function copyEntry(relativePath: string, options: { dereference?: boolean } = {}) {
+function copyEntry(relativePath: string, options: CopyEntryOptions = {}) {
     const source = path.join(projectRoot, relativePath);
     const target = path.join(stagingRoot, relativePath);
     fs.cpSync(source, target, {
         dereference: options.dereference === true,
+        filter: options.filter,
         recursive: fs.statSync(source).isDirectory(),
     });
 }
@@ -118,6 +125,9 @@ function stageOakCliRuntime(): OakCliPackageManifest {
         '@xuchangzju',
         'oak-cli'
     );
+    // Replace any development dependency copy with the exact compiled runtime
+    // snapshot selected for this VSIX.
+    fs.rmSync(packageRoot, { force: true, recursive: true });
     fs.mkdirSync(packageRoot, { recursive: true });
     fs.cpSync(
         path.join(oakCliRoot, 'lib', 'vscode', 'wechatMpTypeScript'),
@@ -160,7 +170,19 @@ function stageOakCliRuntime(): OakCliPackageManifest {
 
 try {
     projectEntries.forEach((entry) => copyEntry(entry));
-    copyEntry('node_modules', { dereference: true });
+    const developmentOakCliRoot = path.join(
+        projectRoot,
+        'node_modules',
+        '@xuchangzju',
+        'oak-cli'
+    );
+    copyEntry('node_modules', {
+        dereference: true,
+        filter: (source) => (
+            source !== developmentOakCliRoot
+            && !source.startsWith(`${developmentOakCliRoot}${path.sep}`)
+        ),
+    });
     stageTypeScriptServerPlugin();
     const oakCliManifest = stageOakCliRuntime();
 
@@ -172,6 +194,10 @@ try {
     const stagingManifest = {
         ...packageJson,
         scripts: stagingScripts,
+        devDependencies: Object.fromEntries(
+            Object.entries(packageJson.devDependencies || {})
+                .filter(([name]) => name !== '@xuchangzju/oak-cli')
+        ),
         dependencies: {
             ...packageJson.dependencies,
             // The compiled local plugin is staged as an ordinary dependency so

@@ -7,11 +7,10 @@ import test from 'node:test';
 import {
     configureOakCliSearchPaths,
     findOakCliRoot,
+    getSearchPaths,
     requireOakCliExport,
     resolvePackageRoot,
 } from '../oak-cli-resolver';
-import { collectOakCliSearchPaths } from '../src/support/bootstrap';
-import type { VscodeApi } from '../src/types';
 
 const runtimeRequire = createRequire(__filename);
 
@@ -20,7 +19,7 @@ function writeFile(filePath, source) {
     fs.writeFileSync(filePath, source, 'utf8');
 }
 
-test('resolves Oak CLI language exports from the current workspace dependency', () => {
+test('always resolves the Oak CLI runtime bundled with the extension', () => {
     const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'oak-assistant-peer-'));
     const packageRoot = path.join(
         workspace,
@@ -59,57 +58,32 @@ test('resolves Oak CLI language exports from the current workspace dependency', 
             'module.exports = { source: "workspace-shared" };\n'
         );
 
+        process.env.OAK_CLI_ROOT = workspace;
         configureOakCliSearchPaths([workspace]);
-        assert.equal(resolvePackageRoot(workspace), packageRoot);
-        assert.equal(findOakCliRoot(), packageRoot);
-        assert.equal(
-            requireOakCliExport('wechat-mp/runtime').source,
-            'workspace-runtime'
+        const bundledRoot = path.resolve(
+            __dirname,
+            '..',
+            '..',
+            'node_modules',
+            '@xuchangzju',
+            'oak-cli'
         );
+        assert.equal(resolvePackageRoot(workspace), bundledRoot);
+        assert.equal(findOakCliRoot(), bundledRoot);
+        assert.deepEqual(getSearchPaths([workspace]), [bundledRoot]);
+        assert.notEqual(findOakCliRoot(), packageRoot);
         assert.equal(
-            requireOakCliExport('wechat-mp/shared/native-components').source,
-            'workspace-shared'
+            typeof requireOakCliExport('wechat-mp/runtime').createOakVirtualTsx,
+            'function'
         );
     } finally {
+        delete process.env.OAK_CLI_ROOT;
         configureOakCliSearchPaths([]);
         fs.rmSync(workspace, { recursive: true, force: true });
     }
 });
 
-test('collects nested project document directories for Oak CLI resolution', () => {
-    const vscode = {
-        window: {
-            activeTextEditor: {
-                document: {
-                    uri: {
-                        fsPath: 'D:/workspace/TripSlayer/src/pages/demo/index.xml',
-                        scheme: 'file',
-                    },
-                },
-            },
-        },
-        workspace: {
-            textDocuments: [{
-                uri: {
-                    fsPath: 'D:/workspace/TripSlayer/src/pages/demo/index.xml',
-                    scheme: 'file',
-                },
-            }],
-            workspaceFolders: [{
-                uri: {
-                    fsPath: 'D:/workspace',
-                },
-            }],
-        },
-    } as unknown as VscodeApi;
-
-    assert.deepEqual(collectOakCliSearchPaths(vscode), [
-        'D:/workspace',
-        'D:/workspace/TripSlayer/src/pages/demo',
-    ]);
-});
-
-test('loads the checked-out Oak CLI through its public language exports', () => {
+test('loads the bundled Oak CLI through its public language exports', () => {
     const runtime = requireOakCliExport('wechat-mp/runtime');
     const shared = requireOakCliExport('wechat-mp/shared/native-components');
     assert.equal(typeof runtime.createOakVirtualTsx, 'function');
@@ -130,6 +104,12 @@ test('loads the compiled TypeScript server plugin from the installed VSIX layout
         'dist',
         'oak-cli-resolver.js'
     );
+    const bundledOakCliRoot = path.join(
+        extensionRoot,
+        'node_modules',
+        '@xuchangzju',
+        'oak-cli'
+    );
     const pluginPath = path.join(pluginRoot, 'index.js');
     try {
         fs.mkdirSync(pluginRoot, { recursive: true });
@@ -142,8 +122,25 @@ test('loads the compiled TypeScript server plugin from the installed VSIX layout
             path.resolve(__dirname, '..', 'oak-cli-resolver.js'),
             resolverPath
         );
+        writeFile(
+            path.join(bundledOakCliRoot, 'package.json'),
+            `${JSON.stringify({
+                name: '@xuchangzju/oak-cli',
+                version: '1.0.0-test',
+            })}\n`
+        );
+        fs.mkdirSync(
+            path.join(bundledOakCliRoot, 'lib', 'vscode', 'wechatMpTypeScript'),
+            { recursive: true }
+        );
+        fs.mkdirSync(
+            path.join(bundledOakCliRoot, 'lib', 'vscode', 'wechatMpShared'),
+            { recursive: true }
+        );
 
         assert.equal(typeof runtimeRequire(pluginPath), 'function');
+        const installedResolver = runtimeRequire(resolverPath) as typeof import('../oak-cli-resolver');
+        assert.equal(installedResolver.findOakCliRoot(), bundledOakCliRoot);
     } finally {
         delete runtimeRequire.cache[pluginPath];
         delete runtimeRequire.cache[resolverPath];

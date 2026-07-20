@@ -20,18 +20,11 @@
         "Other"
     ],
     "devDependencies": {
+        "@xuchangzju/oak-cli": "file:../oak-cli",
         "@types/node": "^26.1.1",
         "@types/vscode": "^1.80.0",
         "@vscode/test-electron": "^2.5.2",
         "@vscode/vsce": "^3.9.2"
-    },
-    "peerDependencies": {
-        "@xuchangzju/oak-cli": ">=5.0.4"
-    },
-    "peerDependenciesMeta": {
-        "@xuchangzju/oak-cli": {
-            "optional": true
-        }
     },
     "dependencies": {
         "@jridgewell/gen-mapping": "^0.3.13",

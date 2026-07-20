@@ -723,12 +723,7 @@ async function run() {
     await extension.activate();
     const activationDuration = performance.now() - activationStartedAt;
     assert.equal(extension.isActive, true);
-    const oakCliSearchPaths = [
-        workspacePath,
-        ...(process.env.OAK_MP_XML_TEST_MULTI_PROJECT === '1'
-            ? [path.join(workspacePath, 'projects', 'alpha')]
-            : []),
-    ];
+    const oakCliSearchPaths = [extension.extensionPath];
     const oakCliPublicExports = [
         'render-types/runtime',
         'render-types/runtime/tsserverPlugin',

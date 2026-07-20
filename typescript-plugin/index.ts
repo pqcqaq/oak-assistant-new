@@ -35,12 +35,10 @@ function oakWechatMpTypeScriptPlugin(modules: PluginModules): ts.server.PluginMo
     return {
         create(info: ts.server.PluginCreateInfo): ts.LanguageService {
             const wxmlPlugin = requireOakCliExport<OakTypeScriptPluginFactory>(
-                'wechat-mp/runtime/tsserverPlugin',
-                { searchPaths: [info.project.getCurrentDirectory()] }
+                'wechat-mp/runtime/tsserverPlugin'
             )(modules);
             const renderPlugin = requireOakCliExport<OakTypeScriptPluginFactory>(
-                'render-types/runtime/tsserverPlugin',
-                { searchPaths: [info.project.getCurrentDirectory()] }
+                'render-types/runtime/tsserverPlugin'
             )(modules);
             childPlugins.add(wxmlPlugin);
             childPlugins.add(renderPlugin);

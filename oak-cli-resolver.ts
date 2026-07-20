@@ -15,14 +15,16 @@ const OAK_CLI_PACKAGE = '@xuchangzju/oak-cli';
 const projectRoot = path.basename(__dirname) === 'dist'
     ? path.resolve(__dirname, '..')
     : path.resolve(__dirname);
-let configuredSearchPaths: string[] = [];
-
+const bundledOakCliRoot = path.join(
+    projectRoot,
+    'node_modules',
+    '@xuchangzju',
+    'oak-cli'
+);
+let bundledPackageRequire: NodeRequire | undefined;
+let resolvedBundledRoot: string | null | undefined;
 interface FindOakCliRootOptions {
     searchPaths?: string[];
-}
-
-function isString(value: string | undefined): value is string {
-    return typeof value === 'string';
 }
 
 function hasErrorCode(error: unknown, code: string): boolean {
@@ -31,34 +33,16 @@ function hasErrorCode(error: unknown, code: string): boolean {
         error.code === code;
 }
 
-function normalizeSearchPath(value: string | undefined): string | undefined {
-    if (!value) {
-        return undefined;
-    }
-    try {
-        return path.resolve(String(value));
-    } catch (_error) {
-        return undefined;
-    }
+function configureOakCliSearchPaths(_paths: string[] = []): void {
+    // Kept as a no-op for callers compiled against older extension versions.
 }
 
-function configureOakCliSearchPaths(paths: string[] = []): void {
-    configuredSearchPaths = Array.from(new Set(
-        Array.from(paths || [])
-            .map(normalizeSearchPath)
-            .filter(isString)
-    ));
+function getBundledOakCliRoot(): string {
+    return bundledOakCliRoot;
 }
 
-function getSearchPaths(extraPaths: string[] = []): string[] {
-    return Array.from(new Set([
-        ...configuredSearchPaths,
-        ...Array.from(extraPaths || []).map(normalizeSearchPath).filter(isString),
-        normalizeSearchPath(process.env.OAK_CLI_ROOT),
-        normalizeSearchPath(process.cwd()),
-        path.resolve(projectRoot, '..', 'oak-cli'),
-        projectRoot,
-    ].filter(isString)));
+function getSearchPaths(_extraPaths: string[] = []): string[] {
+    return [getBundledOakCliRoot()];
 }
 
 function isOakCliRoot(directory: string | undefined): boolean {
@@ -77,37 +61,17 @@ function isOakCliRoot(directory: string | undefined): boolean {
     }
 }
 
-function resolvePackageRoot(searchPath: string): string | undefined {
-    if (isOakCliRoot(searchPath)) {
-        return searchPath;
+function resolvePackageRoot(_searchPath: string): string | undefined {
+    if (resolvedBundledRoot === undefined) {
+        resolvedBundledRoot = isOakCliRoot(bundledOakCliRoot)
+            ? bundledOakCliRoot
+            : null;
     }
-
-    try {
-        const packageJsonPath = projectRequire.resolve(
-            `${OAK_CLI_PACKAGE}/package.json`,
-            { paths: [searchPath] }
-        );
-        const packageRoot = path.dirname(packageJsonPath);
-        return isOakCliRoot(packageRoot) ? packageRoot : undefined;
-    } catch (_error) {
-        const packageRoot = path.join(
-            searchPath,
-            'node_modules',
-            '@xuchangzju',
-            'oak-cli'
-        );
-        return isOakCliRoot(packageRoot) ? packageRoot : undefined;
-    }
+    return resolvedBundledRoot || undefined;
 }
 
 function findOakCliRoot(options: FindOakCliRootOptions = {}): string | undefined {
-    for (const searchPath of getSearchPaths(options.searchPaths)) {
-        const root = resolvePackageRoot(searchPath);
-        if (root) {
-            return root;
-        }
-    }
-    return undefined;
+    return resolvePackageRoot(getSearchPaths(options.searchPaths)[0]);
 }
 
 function requireOakCliExport(
@@ -142,19 +106,19 @@ function requireOakCliExport(
     if (!root) {
         throw new Error(
             `Cannot resolve ${OAK_CLI_PACKAGE}. ` +
-            'Install it in the Oak workspace or set OAK_CLI_ROOT.'
+            'The bundled Oak CLI runtime is missing from this extension.'
         );
     }
 
-    const packageRequire = createRequire(path.join(root, 'package.json'));
+    bundledPackageRequire ||= createRequire(path.join(root, 'package.json'));
     try {
-        return packageRequire(`${OAK_CLI_PACKAGE}/${exportPath}`);
+        return bundledPackageRequire(`${OAK_CLI_PACKAGE}/${exportPath}`);
     } catch (error) {
         if (!hasErrorCode(error, 'ERR_PACKAGE_PATH_NOT_EXPORTED')) {
             throw error;
         }
-        // Keep local development compatible with an older checked-out oak-cli
-        // while the package export is being adopted by published versions.
+        // The fallback remains inside the bundled package and supports runtime
+        // snapshots created before every public export was declared.
         const fallbackPath = exportPath === 'wechat-mp/runtime'
             ? path.join(root, 'lib', 'vscode', 'wechatMpTypeScript', 'index.js')
             : exportPath.startsWith('wechat-mp/runtime/')
