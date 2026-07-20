@@ -2,6 +2,12 @@
 
 All notable changes to the "oak-assistant" extension are documented in this file.
 
+## [3.1.2] - 2026-07-20
+
+- Added clickable locale JSON definitions, Ctrl+click navigation, and solid underlines for static `t(...)` calls.
+- Added i18n diagnostics, hover links, definitions, and underlines for `this.t(...)` in OakComponent index files.
+- Cached OakComponent detection by TypeScript project version to avoid repeated editor analysis.
+
 ## [3.1.1] - 2026-07-20
 
 - Reduced repeated Render contract analysis across Web, Web PC, and Native platforms.

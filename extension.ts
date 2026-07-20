@@ -43,6 +43,11 @@ import {
     provideHover,
     toggleComponentTagHover,
 } from './src/providers/hover';
+import {
+    collectI18nCallRanges,
+    createI18nLinkRanges,
+    I18nLinksController,
+} from './src/providers/i18n-links';
 import { RainbowTagsController } from './src/providers/rainbow-tags';
 import {
     createSemanticTokensBuilder,
@@ -459,6 +464,7 @@ async function activate(context: ExtensionContext): Promise<void> {
     });
     const rainbowTagsController = new RainbowTagsController(vscode);
     const styleLinksController = new StyleLinksController(vscode, metadataStore);
+    const i18nLinksController = new I18nLinksController(vscode);
     const diagnosticsCollection = vscode.languages.createDiagnosticCollection('oak-assistant');
     const typeScriptDiagnosticsCollection = vscode.languages.createDiagnosticCollection(
         'oak-wechat-mp-typescript'
@@ -517,6 +523,7 @@ async function activate(context: ExtensionContext): Promise<void> {
     context.subscriptions.push(typeScriptService);
     context.subscriptions.push(rainbowTagsController);
     context.subscriptions.push(styleLinksController);
+    context.subscriptions.push(i18nLinksController);
 
     metadataStore.onDidReload = () => {
         typeScriptService.clear();
@@ -537,6 +544,7 @@ async function activate(context: ExtensionContext): Promise<void> {
         semanticLegend,
         styleLinksController
     );
+    i18nLinksController.refreshVisibleEditors();
 
     vscode.workspace.textDocuments.forEach((document) => {
         safeUpdateDiagnostics(metadataStore, diagnosticsCollection, document);
@@ -557,11 +565,13 @@ const __test = {
     analyzeDocument,
     createBuiltinAttributeProp,
     createComponentAliases,
+    collectI18nCallRanges,
     createPropAliases,
     createPropCompletionNames,
     createSemanticTokensBuilder,
     createStyleLinkDecorationOptions,
     createStyleLinkRanges,
+    createI18nLinkRanges,
     detectTypeScriptCompatibility,
     getLocale,
     initializeI18n,

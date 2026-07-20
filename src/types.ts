@@ -453,6 +453,12 @@ export interface TypeScriptHoverResponse {
     displayParts?: TypeScriptDisplayPart[];
     documentation?: TypeScriptDisplayPart[];
     tags?: TypeScriptTag[];
+    i18nDefinitions?: TypeScriptI18nDefinition[];
+}
+
+export interface TypeScriptI18nDefinition extends TypeScriptDefinition {
+    locale: string;
+    value: string;
 }
 
 export interface TypeScriptDefinition {

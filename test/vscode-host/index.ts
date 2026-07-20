@@ -714,7 +714,7 @@ async function run() {
 
     const extension = vscode.extensions.getExtension(EXTENSION_ID);
     assert.ok(extension, `${EXTENSION_ID} was not loaded in the Extension Host.`);
-    assert.equal(extension.packageJSON.version, '3.1.1');
+    assert.equal(extension.packageJSON.version, '3.1.2');
     assert.equal(
         extension.packageJSON.repository?.url,
         'https://github.com/pqcqaq/oak-assistant-new'
@@ -916,6 +916,90 @@ async function run() {
             );
             assert.match(sharedHover, /zh_CN:/u);
             assert.match(sharedHover, /en_US:/u);
+            assert.match(
+                sharedHover,
+                /\[(?:zh_CN|en_US):[^\]]+\]\((?:file|command):/u
+            );
+            if (project === 'alpha') {
+                const componentDocument = await vscode.workspace.openTextDocument(
+                    vscode.Uri.file(path.join(
+                        workspacePath,
+                        'projects',
+                        project,
+                        'src',
+                        'components',
+                        'renderProbe',
+                        'index.ts'
+                    ))
+                );
+                await vscode.window.showTextDocument(componentDocument, { preview: false });
+                const componentTranslationOffset = componentDocument.getText()
+                    .indexOf("this.t('shared')") + 'this.'.length;
+                const componentTranslationHover = await waitForHoverText(
+                    componentDocument,
+                    componentTranslationOffset,
+                    (text) => /\[(?:zh_CN|en_US):[^\]]+\]\((?:file|command):/u.test(text),
+                    'OakComponent this.t i18n hover'
+                );
+                assert.match(
+                    componentTranslationHover,
+                    /\[(?:zh_CN|en_US):[^\]]+\]\((?:file|command):/u
+                );
+                const componentTranslationDefinitions = await vscode.commands.executeCommand(
+                    'vscode.executeDefinitionProvider',
+                    componentDocument.uri,
+                    componentDocument.positionAt(componentTranslationOffset)
+                );
+                assert.ok(
+                    (componentTranslationDefinitions || []).some((definition) => (
+                        getDefinitionTarget(definition).uri.fsPath.toLowerCase().endsWith(
+                            path.join('renderProbe', 'locales', 'zh_CN.json')
+                                .toLowerCase()
+                        )
+                    )),
+                    'Expected OakComponent this.t definition to target the locale JSON field.'
+                );
+                const componentTranslationLinkRanges = await extensionApi.createI18nLinkRanges(
+                    vscode,
+                    componentDocument
+                );
+                assert.ok(
+                    componentTranslationLinkRanges.some((range) => (
+                        componentDocument.getText(range) === 't'
+                        && componentDocument.offsetAt(range.start) === componentTranslationOffset
+                    )),
+                    'Expected OakComponent this.t to receive the default link underline range.'
+                );
+                const sharedOffset = nestedRenderDocument.getText().indexOf("t('shared')") + 1;
+                const sharedDefinitions = await vscode.commands.executeCommand(
+                    'vscode.executeDefinitionProvider',
+                    nestedRenderDocument.uri,
+                    nestedRenderDocument.positionAt(sharedOffset)
+                );
+                assert.ok(
+                    (sharedDefinitions || []).some((definition) => (
+                        getDefinitionTarget(definition).uri.fsPath.toLowerCase().endsWith(
+                            path.join('renderProbe', 'locales', 'zh_CN.json')
+                                .toLowerCase()
+                        )
+                        && getDefinitionTarget(definition).range
+                    )),
+                    `Expected render i18n hover definition to target the locale JSON field: ${(
+                        sharedDefinitions || []
+                    ).map((definition) => getDefinitionTarget(definition).uri.fsPath).join(', ')}`
+                );
+                const sharedLinkRanges = await extensionApi.createI18nLinkRanges(
+                    vscode,
+                    nestedRenderDocument
+                );
+                assert.ok(
+                    sharedLinkRanges.some((range) => (
+                        nestedRenderDocument.getText(range) === 't'
+                        && nestedRenderDocument.offsetAt(range.start) === sharedOffset - 1
+                    )),
+                    'Expected render i18n call to receive the default link underline range.'
+                );
+            }
             if (project === 'alpha') {
                 const localePath = path.join(
                     workspacePath,
@@ -1908,6 +1992,32 @@ async function run() {
     );
     assert.match(xmlI18nHover, /zh_CN:\s*标题/u);
     assert.match(xmlI18nHover, /en_US:\s*Title/u);
+    assert.match(
+        xmlI18nHover,
+        /\[(?:zh_CN|en_US):[^\]]+\]\((?:file|command):/u
+    );
+    const xmlI18nDefinitions = await vscode.commands.executeCommand(
+        'vscode.executeDefinitionProvider',
+        document.uri,
+        document.positionAt(document.getText().indexOf("t('title')") + 1)
+    );
+    assert.ok(
+        (xmlI18nDefinitions || []).some((definition) => (
+            getDefinitionTarget(definition).uri.fsPath.toLowerCase().endsWith(
+                path.join('diagnostics', 'locales', 'zh_CN.json').toLowerCase()
+            )
+            && getDefinitionTarget(definition).range
+        )),
+        'Expected XML i18n definition to target the locale JSON field.'
+    );
+    const xmlI18nLinkRanges = await extensionApi.createI18nLinkRanges(
+        vscode,
+        document
+    );
+    assert.ok(
+        xmlI18nLinkRanges.some((range) => document.getText(range) === 't'),
+        'Expected XML i18n call to receive the default link underline range.'
+    );
     console.log('PASS WXML render i18n diagnostics and hover');
 
     const wxmlDocument = await vscode.workspace.openTextDocument(
@@ -1944,6 +2054,10 @@ async function run() {
     );
     assert.match(wxmlHover, /zh_CN:\s*WXML 标题/u);
     assert.match(wxmlHover, /en_US:\s*WXML Title/u);
+    assert.match(
+        wxmlHover,
+        /\[(?:zh_CN|en_US):[^\]]+\]\((?:file|command):/u
+    );
     console.log('PASS WXML extension render i18n diagnostics and hover');
 
     try {

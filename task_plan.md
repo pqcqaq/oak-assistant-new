@@ -1,5 +1,25 @@
 # 虚拟 TSX 框架类型重构计划
 
+## 2026-07-20 i18n Hover 可点击定义与链接样式
+
+### 目标
+
+让标准 Render TSX、XML/WXML 和 OakComponent `index.ts` 中可静态解析的 `t(...)`/`this.t(...)` 在 hover 中显示可点击的各语言 JSON 定义链接，Ctrl+点击跳转到对应 JSON 字段，并默认使用与 LESS class 相同的实线下划线。
+
+### 阶段
+
+- [completed] I1：在真实 VS Code Extension Host 中补 Render/XML/WXML hover 链接、definition 和默认装饰红灯。
+- [completed] I2：在 Oak CLI i18n cache 中生成带 JSON 精确 span 的结构化 hover/definition 数据，接入 Render 与 WXML tsserver。
+- [completed] I3：在 oak-assistant 中渲染 Markdown 文件链接并增加统一 i18n link decoration controller。
+- [completed] I4：运行 Oak CLI 专项覆盖、插件契约和一次最终真实 Host 回归，并更新追踪文档。
+- [completed] I5：将组件 `index.ts` 的 `this.t(...)` 接入同一缓存、hover、definition、诊断与下划线链路，并用真实 Host 验证。
+
+### 约束
+
+- JSON 字段位置必须通过 TypeScript JSON AST 定位，不使用正则猜测嵌套 key。
+- hover、Ctrl+点击和下划线只能对存在定义的静态单值 key 生效；动态联合 key 不伪造链接。
+- locale 解析、common/entity/local namespace 和缓存继续由 Oak CLI 统一所有，插件不复制规则。
+
 ## 2026-07-20 Emit 性能隔离与 Oak CLI 内置运行时
 
 ### 目标
@@ -177,6 +197,7 @@
 | PowerShell 中用 `|| exit 0` 忽略空搜索结果失败 | 1 | 不再混用该写法，后续直接读取完整 `git status` 或让 `rg` 独立执行 |
 | 公共 API 烟测先猜错 compiler environment 导出名并遇到短超时 | 2 | 先枚举 `lib` 实际导出，再用正确的 `createOakRenderCompilerEnvironment` 和 60 秒超时验证 |
 | 首次添加 M14 记录和红灯测试时 findings 标题上下文不匹配 | 1 | 读取文件真实标题后拆成更小补丁，不重复原补丁 |
+| i18n 链接完成后的 `npm run test:render-types` 在 300 秒内无输出并超时 | 1 | 保留专项 6/6 与真实 Host 结果，拆分合同测试和覆盖率摘要，不原样重跑 |
 | Oak CLI 增加 gen-mapping 直接依赖时 npm 被现有 Vite/esbuild peer 冲突阻止 | 1 | 不改动现有依赖版本，按 npm 提示改用 `--legacy-peer-deps` 只更新声明和 lockfile |
 | 首次修复后真实 Host 的 Source Map 路径断言受 Windows 盘符大小写影响 | 1 | 四个产物均已写出；测试改为统一斜杠和小写后比较，不改变真实文件路径 |
 | 嵌套项目 render debug fixture 没有子项目 tsconfig，index.ts 未进入 inferred Program | 1 | 为 alpha/beta 增加真实 `tsconfig.json`，让 render 与 sibling index 进入同一 TypeScript 项目后再验证 cache 归属 |

@@ -21,6 +21,7 @@ import type {
     TypeScriptDiagnostic,
     TypeScriptDisplayPart,
     TypeScriptHoverResponse,
+    TypeScriptI18nDefinition,
     TypeScriptResponse,
     OakTypeScriptRuntime,
     VirtualTemplate,
@@ -37,6 +38,7 @@ interface TemplateResponseBody {
     tags?: Array<{ name: string; text?: string | TypeScriptDisplayPart[] }>;
     diagnostics?: TypeScriptDiagnostic[];
     virtualCode?: string;
+    i18nDefinitions?: TypeScriptI18nDefinition[];
 }
 
 interface TemplateRequestResult {
@@ -157,6 +159,34 @@ function displayPartsToString(
     return (Array.from(parts || []))
         .map((part) => part.text || '')
         .join('');
+}
+
+function escapeMarkdownLabel(value: string): string {
+    return value.replace(/[\\\[\]]/gu, '\\$&');
+}
+
+async function appendI18nDefinitions(
+    vscodeApi: typeof vscode,
+    markdown: vscode.MarkdownString,
+    definitions: TypeScriptI18nDefinition[] | undefined
+): Promise<void> {
+    for (const definition of definitions || []) {
+        try {
+            const uri = vscodeApi.Uri.file(definition.fileName);
+            const targetDocument = await vscodeApi.workspace.openTextDocument(uri);
+            const targetPosition = targetDocument.positionAt(definition.textSpan.start);
+            const link = uri.with({
+                fragment: `L${targetPosition.line + 1},${targetPosition.character + 1}`,
+            });
+            markdown.appendMarkdown(
+                `[${escapeMarkdownLabel(`${definition.locale}: ${definition.value}`)}](${link.toString()})\n`
+            );
+        } catch (_error) {
+            markdown.appendMarkdown(
+                `${definition.locale}: ${definition.value}\n`
+            );
+        }
+    }
 }
 
 function responseBody(
@@ -589,6 +619,7 @@ class OakTypeScriptTemplateService {
         if (documentation) {
             markdown.appendMarkdown(`\n${documentation}`);
         }
+        await appendI18nDefinitions(vscode, markdown, body.i18nDefinitions);
         (body.tags || []).forEach((tag) => {
             const text = typeof tag.text === 'string'
                 ? tag.text

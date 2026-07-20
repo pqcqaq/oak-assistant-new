@@ -1265,3 +1265,45 @@ test('keeps the theme syntax color for declared LESS class links', () => {
     assert.equal(options.textDecoration, 'underline solid');
     assert.equal(Object.hasOwn(options, 'color'), false);
 });
+
+test('collects standalone i18n calls for the shared link decoration path', () => {
+    const source = "{{t('title')}} {{helper.t('ignored')}} t('other')";
+    const document = createDocument(source);
+    const ranges = __test.collectI18nCallRanges(vscodeStub, document);
+
+    assert.equal(ranges.length, 2);
+    assert.equal(ranges[0].start.character, source.indexOf('t('));
+    assert.equal(
+        ranges[1].start.character,
+        source.lastIndexOf('t(')
+    );
+    assert.equal(
+        __test.createStyleLinkDecorationOptions(vscodeStub).textDecoration,
+        'underline solid'
+    );
+});
+
+test('collects only this.t calls from OakComponent index files', () => {
+    const source = [
+        'export default OakComponent({',
+        '    methods: {',
+        "        run() { this.t('title'); helper.t('ignored'); },",
+        '    },',
+        '});',
+    ].join('\n');
+    const document = createDocument(source, {
+        fsPath: path.join(process.cwd(), 'src', 'components', 'probe', 'index.ts'),
+        languageId: 'typescript',
+    });
+    const ranges = __test.collectI18nCallRanges(vscodeStub, document);
+
+    assert.equal(ranges.length, 1);
+    assert.equal(
+        source.slice(
+            document.offsetAt(ranges[0].start),
+            document.offsetAt(ranges[0].end)
+        ),
+        't'
+    );
+    assert.equal(document.offsetAt(ranges[0].start), source.indexOf("t('title')"));
+});

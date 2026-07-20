@@ -1,5 +1,19 @@
 # oak-assistant 进度记录
 
+## 2026-07-20：i18n Hover 可点击定义与链接样式
+
+- 已同步 oak-skills 并读取 Oak frontend i18n、规划规则；开始 I1 真实 Extension Host 红灯。
+- 当前 hover 只有 `zh_CN: value`/`en_US: value` 纯文本，Render/WXML definition 请求也没有优先返回 locale JSON 字段。
+- 修复前真实 VS Code Host 的 Render hover 只有纯文本代码块，新增链接断言按预期失败；随后确认 TypeScript 自带 JSDoc link target 会在 WXML 自定义协议序列化中丢失。
+- Oak CLI 现在使用 JSON AST 定位 local/common/entity locale 的精确属性名 span；Render 与 WXML definition 都返回各语言 JSON 字段，WXML hover 通过显式 `i18nDefinitions` 协议传输。
+- 插件新增 i18n link controller：标准 Render 使用补充 hover，XML/WXML 使用 TypeScript provider hover；静态有效 key 通过真实 definition 筛选后添加 `underline solid`。
+- 最终真实 VS Code 1.129 normal 与 TS7 fallback Host 通过，包含 Render/XML/WXML hover 文件链接、JSON definition 和下划线范围。
+- Oak CLI `npm run test:render-types` 首次最终门禁在 300 秒内无输出并被工具超时终止；不重复同一命令，改为分别运行既有合同测试和覆盖率摘要。
+- 最终清理掉失效的 JSDoc target 中间协议后，`oak-cli npm run build`、i18n 专项 6/6、`oak-assistant npm run build` 与插件契约 177/177 全部通过。
+- `renderI18n.js` 专项覆盖率为行 95.27%、函数 100%、分支 86.38%，满足本能力 95% 行/函数门禁。
+- 新增 OakComponent `index.ts` 的 `this.t(...)` 支持：tsserver 只对可解析为直接 `OakComponent(...)` 的打开文件启用 component receiver，普通对象 `.t(...)` 不匹配。
+- 真实 VS Code 1.129 先复现 hover 只有原生 `(method) t(...)` 签名，修复后验证 hover JSON 链接、Ctrl+定义和实线下划线；Oak CLI 专项 7/7、插件契约 178/178、正常与 TS7 fallback Host 全绿。
+
 ## 2026-07-20：Emit 性能隔离与 Oak CLI 内置运行时
 
 - 已读取 Oak/文件规划规则并同步 oak-skills，`oak-cli` 与 `oak-assistant-new` 初始工作区干净。
@@ -52,7 +66,7 @@
 ## 2026-07-19 多项目根目录排查
 
 - 新增 root-only 多项目真实 Host fixture：父根 tsconfig 包含 alpha/beta，父根无 Oak CLI，子项目各自安装 Oak CLI；Host 通过，未发现根目录 Project 隔离缺陷。
-- 审计当前 TripSlayer：没有 `web*.tsx`/`render*.tsx` 文件，用户打开的 `src/pages/frontend/tripResult/list/index.xml` 不属于 render i18n 检查范围；该能力不会检查 XML 或 `index.ts` 的 `this.t(...)`。
+- 该阶段的旧结论已被后续需求覆盖：XML/WXML 已接入 `ctx.t(...)`，OakComponent `index.ts` 也已接入 `this.t(...)`；三类输入都复用 Oak CLI i18n cache。
 
 ## 2026-07-19 3.0.1 / Oak CLI 5.0.4 补丁发布
 

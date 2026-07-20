@@ -1,5 +1,16 @@
 # 虚拟 TSX 类型重构发现
 
+## 2026-07-20：i18n Hover 定义链接
+
+- `OakRenderI18nCache.getHover()` 已统一解析 local/common/entity key 并缓存所有语言值，但返回值只有合并文本和 `t` 的 span，没有 locale 文件名或 JSON 字段 span。
+- Render tsserver 的 `getQuickInfoAtPosition` 直接把文本放进 `displayParts`；definition 仍转发虚拟 Render 定义。WXML protocol 同样只返回纯文本 hover，definition 未询问 i18n cache。
+- TypeScript 类型允许 `JSDocLinkDisplayPart` 携带 `target: DocumentSpan`，但 VS Code/tsserver 实际链路会把插件 QuickInfo 中的 target 压成纯文本，WXML 自定义协议也不会保留该字段；因此不能把它作为公开跳转协议。
+- LESS class 默认下划线由 `StyleLinksController` 的 `textDecoration: underline solid` 提供；i18n 应复用同一装饰选项，而不是修改语义 token 颜色。
+- VS Code 可以展示源码中正常的 JSDoc 链接，但 Oak 插件 QuickInfo 和 WXML `typescript.tsserverRequest` 都不能可靠保留自定义 target；公共 WXML protocol 因此需要显式 `i18nDefinitions` 字段。
+- 最终实现由 Oak CLI 对 Render/WXML definition 统一返回 locale JSON 字段，并给 WXML hover 返回显式 `i18nDefinitions`；插件的 Render hover provider 复用 definition 结果生成 Markdown 文件链接，避免复制 key 解析规则。
+- 下划线控制器先轻量扫描独立 `t(`，再通过 definition provider 验证至少存在一个 JSON target；这避免给 `helper.t(...)`、动态 key 和缺失 key 画链接样式。
+- OakComponent `index.ts` 需要独立的 component receiver：Oak CLI 通过 `analyzeOakComponent` 确认文件所有权后只匹配 `this.t(...)`，插件也只扫描该调用形态；这避免把任意类或普通对象的 `.t(...)` 当作 Oak i18n。
+
 ## 2026-07-20：统一 Render 合同与内置 Oak CLI runtime
 
 - 用户明确要求普通注入和 emit 共用统一 Render 合同；任何只在 emit 生效的 portable contract 分支都不应引入。本轮尝试已撤回，`oak-cli` 工作区无改动。
