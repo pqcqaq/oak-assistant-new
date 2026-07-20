@@ -6,7 +6,7 @@
 
 - [completed] V1：把补丁版本从 `3.2.2` 更新为 `3.2.3`，同步 manifest、lockfile、README、CHANGELOG 和版本契约。
 - [completed] V2：编译并生成 VSIX，核对 staging manifest 和内置 Oak CLI selector runtime。
-- [in_progress] V3：提交推送插件，创建并推送 `v3.2.3` tag，发布 Marketplace。
+- [completed] V3：提交推送插件，创建并推送 `v3.2.3` tag，发布 Marketplace。
 
 ## 2026-07-21 Render LESS 完整 Selector IR 重构
 

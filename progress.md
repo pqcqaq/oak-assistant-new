@@ -5,6 +5,7 @@
 - 用户要求提交并发布补丁版本，版本由 `3.2.2` 更新为 `3.2.3`。
 - Oak CLI 完整 selector IR 提交 `c51abcf` 已推送；插件 manifest、lockfile、README、CHANGELOG 和版本契约已同步，复用刚完成的 normal/TS7 Host 与 95% 覆盖率门禁，不重复重型测试。
 - `npm run build` 和 Marketplace 身份/版本契约 4/4 通过；已生成 `oak-assistant-new-3.2.3.vsix`（749 files，6.07 MB），包内 manifest 与 Oak CLI selector/DOM sequence/camelCase runtime 已直接解包核对。
+- 插件提交 `fd4821e` 和注释 tag `v3.2.3` 已推送；Marketplace 已成功发布 `oak-team.oak-assistant-new v3.2.3`。
 
 ## 2026-07-21：Render LESS 完整 Selector IR 重构
 
