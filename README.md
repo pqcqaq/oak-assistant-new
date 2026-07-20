@@ -2,7 +2,7 @@
 
 oak-assistant 是面向 Oak 小程序项目的 VS Code 编辑器扩展。它为 `index.xml`、`index.wxml` 以及 Oak 页面/组件目录中的 WXML 模板提供语法高亮、诊断、补全、悬浮、跳转、格式化和 TypeScript 级别的模板智能提示。
 
-当前项目是从 `oak-cli/tooling/vscode/oak-wechat-mp-xml` 拆出的独立插件项目，仓库目录保持为 `oak-assistant-new`，扩展市场 ID 为 `oak-team.oak-assistant-new`，用户显示名为 `Oak Assistant (oak-team)`，当前版本为 `3.1.3`。编辑器能力独立演进，但仍复用 Oak CLI 生成的 metadata、共享 WXML 分析器和虚拟 TSX runtime。
+当前项目是从 `oak-cli/tooling/vscode/oak-wechat-mp-xml` 拆出的独立插件项目，仓库目录保持为 `oak-assistant-new`，扩展市场 ID 为 `oak-team.oak-assistant-new`，用户显示名为 `Oak Assistant (oak-team)`，当前版本为 `3.2.0`。编辑器能力独立演进，但仍复用 Oak CLI 生成的 metadata、共享 WXML 分析器和虚拟 TSX runtime。
 
 ## 能力边界
 
@@ -61,6 +61,7 @@ oak-assistant 是面向 Oak 小程序项目的 VS Code 编辑器扩展。它为 
 - `bindchange="onHotelChange"` 等事件处理器会按函数语义处理，不再显示成普通字符串；事件函数和数据字段都映射回原始 TypeScript 范围。
 - 虚拟 TSX 保留嵌套 `wx:for` 作用域、默认 `item`/`index`、`wx:key` 字段访问、Oak 注入的 `t` 和模板全局变量。
 - 虚拟 TSX 使用源映射将 tsserver 的补全、悬浮、定义和诊断精确映射回 WXML。
+- 标准 Oak Render 中默认导入的 `*.less` 会注入为精确 CSS Module 类型；`Styles.container` 支持 TypeScript 原生补全、hover、缺失 class 诊断和 Ctrl+点击跳转到 LESS 定义，hover 同时显示首个定义的声明内容。嵌套 LESS class 按 JSX 祖先逐级可见，例如 `container2 -> list -> name`，不会把 `list`/`name` 平铺到根 `Styles`。
 - TypeScript 6 及以下启用 Oak tsserver plugin；TypeScript 7 或 tsgo 显示本地化警告并保留 metadata/native fallback，避免整个编辑器功能失效。
 
 ### Render i18n 检查
@@ -80,6 +81,7 @@ Oak CLI 在构建小程序时会复用同一套模型：
 - 输出组件属性和模板符号 metadata 到 `node_modules/.cache/oak-cli-wechat-mp-props/wechat-mp-component-props.json`。
 - 对 XML/WXML 做原生组件属性、标签结构、循环作用域、`wx:key`、LESS 类名、资源引用和模板关系检查。
 - 生成虚拟 TSX 并运行 TypeScript diagnostics，将错误按 tscBuilder 风格映射回 XML/WXML。
+- `oak-cli build ... --check-style-less` 可在 tscBuilder/Vite diagnostics 中启用与编辑器一致的 Render LESS Module class 及嵌套 JSX 作用域检查；默认构建不新增该诊断。
 - 共享 WXML/LESS 源码位于 `oak-cli/src/vscode/wechatMpShared`，由 Oak CLI 构建到 `lib/vscode/wechatMpShared`；VS Code 和编译器均通过四个明确的 `@xuchangzju/oak-cli/wechat-mp/shared/*` 公共入口复用编译产物，内部模块不对外导出。
 
 ## 配置
@@ -162,7 +164,7 @@ npm run package:vsix
 Extension Host 测试默认使用 VS Code `1.129.0`。可以通过 `OAK_VSCODE_EXECUTABLE` 指定本机 Code.exe；如果已经安装了打包后的扩展，可以通过 `OAK_MP_XML_EXTENSION_PATH` 让测试直接加载安装目录：
 
 ```powershell
-$env:OAK_MP_XML_EXTENSION_PATH = "$env:USERPROFILE\.vscode\extensions\oak-team.oak-assistant-new-3.1.3"
+$env:OAK_MP_XML_EXTENSION_PATH = "$env:USERPROFILE\.vscode\extensions\oak-team.oak-assistant-new-3.2.0"
 $env:OAK_VSCODE_EXECUTABLE = 'D:\Develop\Projects\oak\oak-cli\.vscode-test\vscode-win32-x64-archive-1.129.0\Code.exe'
 npm run test:vscode
 ```
@@ -173,7 +175,7 @@ npm run test:vscode
 
 ```powershell
 npm run package:vsix
-code --install-extension .\oak-assistant-new-3.1.3.vsix --force
+code --install-extension .\oak-assistant-new-3.2.0.vsix --force
 ```
 
 发布到 VS Code Marketplace 前配置 `VSCE_PAT`，然后执行 `npm run publish:marketplace`。该命令复用与本地打包相同的 staging 流程，先生成完整 VSIX，再以 `oak-team.oak-assistant-new` 身份发布。

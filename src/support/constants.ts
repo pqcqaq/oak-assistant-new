@@ -47,7 +47,9 @@ const OAK_RUNTIME_PROPS = [
     },
 ].map((prop) => ({
     ...prop,
-    source: t('source.oakRuntime'),
+    get source() {
+        return t('source.oakRuntime');
+    },
 }));
 
 const OAK_TEMPLATE_GLOBALS = [
@@ -95,31 +97,38 @@ function appendDocumentationUrl(
 
 function createNativeAttribute(
     attribute: NativeAttributeDefinition,
-    tagName: string
+    tagName: string,
+    getDetail: () => string = () => t('native.attributeDetail', { tag: tagName })
 ): ComponentProp {
     return {
         name: attribute.name,
         type: attribute.type,
-        detail: t('native.attributeDetail', { tag: tagName }),
-        documentation: appendDocumentationUrl(
-            localizeExternalText(
-                attribute.documentation,
-                'native.attributeDocumentation',
-                { attribute: attribute.name, tag: tagName }
-            ),
-            attribute.documentationUrl
-        ),
-        values: (attribute.values || []).map((value) => ({
-            ...value,
-            documentation: localizeExternalText(
-                value.documentation,
-                'native.valueDocumentation',
-                {
-                    attribute: attribute.name,
-                    value: value.name,
-                }
-            ),
-        })),
+        get detail() {
+            return getDetail();
+        },
+        get documentation() {
+            return appendDocumentationUrl(
+                localizeExternalText(
+                    attribute.documentation,
+                    'native.attributeDocumentation',
+                    { attribute: attribute.name, tag: tagName }
+                ),
+                attribute.documentationUrl
+            );
+        },
+        get values() {
+            return (attribute.values || []).map((value) => ({
+                ...value,
+                documentation: localizeExternalText(
+                    value.documentation,
+                    'native.valueDocumentation',
+                    {
+                        attribute: attribute.name,
+                        value: value.name,
+                    }
+                ),
+            }));
+        },
         snippet: attribute.type === 'boolean'
             ? `${attribute.name}="{{\${1:true}}}"`
             : `${attribute.name}="\${1}"`,
@@ -128,73 +137,80 @@ function createNativeAttribute(
 
 const BUILTIN_TAGS = WECHAT_NATIVE_COMPONENTS.map((component) => ({
     name: component.name,
-    detail: t('native.componentDetail'),
-    documentation: appendDocumentationUrl(
-        localizeExternalText(
-            component.documentation,
-            'native.componentDocumentation',
-            { tag: component.name }
-        ),
-        component.documentationUrl
-    ),
+    get detail() {
+        return t('native.componentDetail');
+    },
+    get documentation() {
+        return appendDocumentationUrl(
+            localizeExternalText(
+                component.documentation,
+                'native.componentDocumentation',
+                { tag: component.name }
+            ),
+            component.documentationUrl
+        );
+    },
     documentationUrl: component.documentationUrl,
     attributes: component.attributes.map((attribute) => (
         createNativeAttribute(attribute, component.name)
     )),
 }));
 
-const WXML_COMMON_ATTRIBUTES = WECHAT_COMMON_ATTRIBUTES.map((attribute) => ({
-    ...createNativeAttribute(attribute, 'common'),
-    detail: t('source.wxmlBuiltin'),
-}));
+const WXML_COMMON_ATTRIBUTES = WECHAT_COMMON_ATTRIBUTES.map((attribute) => (
+    createNativeAttribute(
+        attribute,
+        'common',
+        () => t('source.wxmlBuiltin')
+    )
+));
 
 const WXML_DIRECTIVE_ATTRIBUTES = [
     {
         name: 'wx:if',
-        detail: t('directive.conditionalDetail'),
-        documentation: t('directive.ifDocumentation'),
+        get detail() { return t('directive.conditionalDetail'); },
+        get documentation() { return t('directive.ifDocumentation'); },
         snippet: 'wx:if="{{${1:condition}}}"',
     },
     {
         name: 'wx:elif',
-        detail: t('directive.conditionalDetail'),
-        documentation: t('directive.elifDocumentation'),
+        get detail() { return t('directive.conditionalDetail'); },
+        get documentation() { return t('directive.elifDocumentation'); },
         snippet: 'wx:elif="{{${1:condition}}}"',
     },
     {
         name: 'wx:else',
-        detail: t('directive.conditionalDetail'),
-        documentation: t('directive.elseDocumentation'),
+        get detail() { return t('directive.conditionalDetail'); },
+        get documentation() { return t('directive.elseDocumentation'); },
         snippet: 'wx:else',
     },
     {
         name: 'hidden',
-        detail: t('directive.visibilityDetail'),
-        documentation: t('directive.hiddenDocumentation'),
+        get detail() { return t('directive.visibilityDetail'); },
+        get documentation() { return t('directive.hiddenDocumentation'); },
         snippet: 'hidden="{{${1:condition}}}"',
     },
     {
         name: 'wx:for',
-        detail: t('directive.listDetail'),
-        documentation: t('directive.forDocumentation'),
+        get detail() { return t('directive.listDetail'); },
+        get documentation() { return t('directive.forDocumentation'); },
         snippet: 'wx:for="{{${1:list}}}"',
     },
     {
         name: 'wx:for-item',
-        detail: t('directive.itemDetail'),
-        documentation: t('directive.itemDocumentation'),
+        get detail() { return t('directive.itemDetail'); },
+        get documentation() { return t('directive.itemDocumentation'); },
         snippet: 'wx:for-item="${1:item}"',
     },
     {
         name: 'wx:for-index',
-        detail: t('directive.indexDetail'),
-        documentation: t('directive.indexDocumentation'),
+        get detail() { return t('directive.indexDetail'); },
+        get documentation() { return t('directive.indexDocumentation'); },
         snippet: 'wx:for-index="${1:index}"',
     },
     {
         name: 'wx:key',
-        detail: t('directive.keyDetail'),
-        documentation: t('directive.keyDocumentation'),
+        get detail() { return t('directive.keyDetail'); },
+        get documentation() { return t('directive.keyDocumentation'); },
         snippet: 'wx:key="${1:id}"',
     },
 ];
@@ -202,36 +218,36 @@ const WXML_DIRECTIVE_ATTRIBUTES = [
 const TEMPLATE_AND_IMPORT_ATTRIBUTES = [
     {
         name: 'name',
-        detail: t('template.declarationDetail'),
-        documentation: t('template.declarationDocumentation'),
+        get detail() { return t('template.declarationDetail'); },
+        get documentation() { return t('template.declarationDocumentation'); },
         snippet: 'name="${1:templateName}"',
         tags: ['template'],
     },
     {
         name: 'is',
-        detail: t('template.usageDetail'),
-        documentation: t('template.usageDocumentation'),
+        get detail() { return t('template.usageDetail'); },
+        get documentation() { return t('template.usageDocumentation'); },
         snippet: 'is="${1:templateName}"',
         tags: ['template'],
     },
     {
         name: 'data',
-        detail: t('template.dataDetail'),
-        documentation: t('template.dataDocumentation'),
+        get detail() { return t('template.dataDetail'); },
+        get documentation() { return t('template.dataDocumentation'); },
         snippet: 'data="{{${1:...item}}}"',
         tags: ['template'],
     },
     {
         name: 'src',
-        detail: t('template.sourceDetail'),
-        documentation: t('template.sourceDocumentation'),
+        get detail() { return t('template.sourceDetail'); },
+        get documentation() { return t('template.sourceDocumentation'); },
         snippet: 'src="${1:path/to/file.wxml}"',
         tags: ['import', 'include', 'wxs'],
     },
     {
         name: 'module',
-        detail: t('template.moduleDetail'),
-        documentation: t('template.moduleDocumentation'),
+        get detail() { return t('template.moduleDetail'); },
+        get documentation() { return t('template.moduleDocumentation'); },
         snippet: 'module="${1:utils}"',
         tags: ['wxs'],
     },
@@ -271,50 +287,50 @@ const WXML_EVENT_PREFIXES = [
     {
         prefix: 'bind',
         separator: '',
-        detail: t('event.bubbleDetail'),
-        documentation: t('event.bubbleDocumentation'),
+        get detail() { return t('event.bubbleDetail'); },
+        get documentation() { return t('event.bubbleDocumentation'); },
         events: WXML_BUBBLING_EVENTS,
     },
     {
         prefix: 'bind',
         separator: ':',
-        detail: t('event.bubbleDetail'),
-        documentation: t('event.bubbleColonDocumentation'),
+        get detail() { return t('event.bubbleDetail'); },
+        get documentation() { return t('event.bubbleColonDocumentation'); },
         events: WXML_BUBBLING_EVENTS,
     },
     {
         prefix: 'catch',
         separator: '',
-        detail: t('event.catchDetail'),
-        documentation: t('event.catchDocumentation'),
+        get detail() { return t('event.catchDetail'); },
+        get documentation() { return t('event.catchDocumentation'); },
         events: WXML_BUBBLING_EVENTS,
     },
     {
         prefix: 'catch',
         separator: ':',
-        detail: t('event.catchDetail'),
-        documentation: t('event.catchColonDocumentation'),
+        get detail() { return t('event.catchDetail'); },
+        get documentation() { return t('event.catchColonDocumentation'); },
         events: WXML_BUBBLING_EVENTS,
     },
     {
         prefix: 'mut-bind',
         separator: ':',
-        detail: t('event.mutDetail'),
-        documentation: t('event.mutDocumentation'),
+        get detail() { return t('event.mutDetail'); },
+        get documentation() { return t('event.mutDocumentation'); },
         events: WXML_BUBBLING_EVENTS,
     },
     {
         prefix: 'capture-bind',
         separator: ':',
-        detail: t('event.captureDetail'),
-        documentation: t('event.captureDocumentation'),
+        get detail() { return t('event.captureDetail'); },
+        get documentation() { return t('event.captureDocumentation'); },
         events: WXML_TOUCH_EVENTS,
     },
     {
         prefix: 'capture-catch',
         separator: ':',
-        detail: t('event.captureCatchDetail'),
-        documentation: t('event.captureCatchDocumentation'),
+        get detail() { return t('event.captureCatchDetail'); },
+        get documentation() { return t('event.captureCatchDocumentation'); },
         events: WXML_TOUCH_EVENTS,
     },
 ];
@@ -322,8 +338,8 @@ const WXML_EVENT_PREFIXES = [
 const WXML_EVENT_BINDINGS = WXML_EVENT_PREFIXES.flatMap((definition) => (
     definition.events.map((eventName) => ({
         name: `${definition.prefix}${definition.separator}${eventName}`,
-        detail: `${definition.detail}: ${eventName}`,
-        documentation: definition.documentation,
+        get detail() { return `${definition.detail}: ${eventName}`; },
+        get documentation() { return definition.documentation; },
         snippet: `${definition.prefix}${definition.separator}${eventName}="\${1:handlerName}"`,
     }))
 ));

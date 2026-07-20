@@ -185,6 +185,7 @@ function createTestWorkspace(options: any = {}) {
     fs.writeFileSync(
         path.join(renderProbePath, 'renderFramework.ts'),
         [
+            'declare global { namespace JSX { interface IntrinsicElements { div: any; span: any; button: any } } }',
             'type EntitySchema<ED, T> = T extends keyof ED ? ED[T] extends { Schema: infer Schema } ? Schema : never : never;',
             'export type OakComponentOption<IsList extends boolean, ED, T, Cxt, FrontCxt, AD, FD, FormedData, TData, TProperty, TMethod, EMethod = {}> = {',
             '    entity?: T;',
@@ -265,6 +266,7 @@ function createTestWorkspace(options: any = {}) {
     fs.writeFileSync(
         path.join(renderProbePath, 'web.tsx'),
         [
+            "import Styles from './web.module.less';",
             'export default function Render(props) {',
             '    const { data, methods } = props;',
             '    const { streaming, streamEvents } = props.data;',
@@ -285,8 +287,55 @@ function createTestWorkspace(options: any = {}) {
             "    data.mode === 'simple';",
             '    methods.setCount(data.count);',
             '    methods.submitHotel({ name: data.shared });',
+            '    const rootStyle = Styles.container;',
+            '    const nestedRootStyle = Styles.container2;',
+            '    const invalidRootStyle = Styles.list;',
+            '    Styles.missing;',
             '    data.missing;',
-            '    return null;',
+            '    return (',
+            '        <div className={Styles.container2}>',
+            '            <div className={Styles.list}>',
+            '                <span className={Styles.name} />',
+            '            </div>',
+            '            <button className={Styles.btns} />',
+            '            <span className={Styles.name} />',
+            '        </div>',
+            '        <div className={Styles.sharedRoot}>',
+            '            <span className={Styles.sharedChild} />',
+            '        </div>',
+            '    );',
+            '}',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(renderProbePath, 'web.module.less'),
+        [
+            '@import "./shared.module.less";',
+            '.container {',
+            '    display: flex;',
+            '    align-items: center;',
+            '}',
+            '.container { color: red; }',
+            '.container2 {',
+            '    height: 100%;',
+            '    .list {',
+            '        flex: 1;',
+            '        .name { color: var(--oak-color-primary); }',
+            '    }',
+            '    .btns { display: flex; }',
+            '}',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(renderProbePath, 'shared.module.less'),
+        [
+            '.sharedClass { justify-content: center; }',
+            '.sharedRoot {',
+            '    .sharedChild { justify-content: center; }',
             '}',
             '',
         ].join('\n'),
@@ -756,6 +805,7 @@ async function main() {
     }
     const existingWorkspace = process.env.OAK_MP_XML_TEST_EXISTING_WORKSPACE;
     const performance = process.env.OAK_MP_XML_TEST_PERFORMANCE === '1';
+    const locale = process.env.OAK_MP_XML_TEST_LOCALE;
     const workspaces = existingWorkspace
         ? [{ path: existingWorkspace, typeScriptFallback: false, multipleProjects: false }]
         : performance
@@ -799,12 +849,14 @@ async function main() {
                     OAK_MP_XML_TEST_TYPESCRIPT_FALLBACK:
                         workspace.typeScriptFallback ? '1' : '',
                     OAK_MP_XML_TEST_PERFORMANCE: performance ? '1' : '',
+                    OAK_MP_XML_TEST_LOCALE: locale || '',
                 },
                 launchArgs: [
                     workspace.path,
                     '--disable-extensions',
                     '--skip-release-notes',
                     '--skip-welcome',
+                    ...(locale ? [`--locale=${locale}`] : []),
                 ],
             };
             if (vscodeExecutablePath) {

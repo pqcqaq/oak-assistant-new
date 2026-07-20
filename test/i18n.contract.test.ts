@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import test from 'node:test';
+import ts from 'typescript';
 import {
     LOCALES,
     getLocale,
@@ -77,13 +78,31 @@ test('preserves missing interpolation parameters and unknown keys', () => {
 
 test('localizes module-load-time completion metadata after initialization', () => {
     const constantsPath = runtimeRequire.resolve('../src/support/constants');
-    initializeI18n('zh-TW');
     delete runtimeRequire.cache[constantsPath];
-    const { BUILTIN_TAGS } = runtimeRequire(constantsPath);
+    initializeI18n('en-US');
+    const {
+        BUILTIN_TAGS,
+        OAK_RUNTIME_PROPS,
+        WXML_COMMON_ATTRIBUTES,
+        WXML_DIRECTIVE_ATTRIBUTES,
+        WXML_EVENT_BINDINGS,
+    } = runtimeRequire(constantsPath);
     const image = BUILTIN_TAGS.find((entry) => entry.name === 'image');
+    const wxIf = WXML_DIRECTIVE_ATTRIBUTES.find((entry) => entry.name === 'wx:if');
+    const bindTap = WXML_EVENT_BINDINGS.find((entry) => entry.name === 'bindtap');
+    assert.match(image.documentation, /WeChat native component/u);
+    assert.equal(OAK_RUNTIME_PROPS[0].source, 'Oak runtime');
+    assert.equal(WXML_COMMON_ATTRIBUTES[0].detail, 'WXML built-in');
+    assert.equal(wxIf.detail, 'Conditional rendering');
+    assert.match(bindTap.documentation, /bubbling event handler/u);
+    initializeI18n('zh-TW');
     assert.match(image.documentation, /图片/u);
     assert.match(image.documentation, /微信官方文档/u);
-    delete runtimeRequire.cache[constantsPath];
+    assert.doesNotMatch(image.documentation, /WeChat native component/u);
+    assert.equal(OAK_RUNTIME_PROPS[0].source, 'Oak 运行时');
+    assert.equal(WXML_COMMON_ATTRIBUTES[0].detail, 'WXML 内置');
+    assert.equal(wxIf.detail, '条件渲染');
+    assert.match(bindTap.documentation, /冒泡事件处理器/u);
 });
 
 test('runtime locale JSON files have identical leaf keys', () => {
@@ -124,6 +143,58 @@ test('every static runtime translation key exists in the fallback locale', () =>
     );
 });
 
+test('user-facing VS Code messages are not hardcoded at call sites', () => {
+    const sourceFiles = [];
+    const collectSourceFiles = (directory) => {
+        fs.readdirSync(directory, { withFileTypes: true }).forEach((entry) => {
+            const filePath = path.join(directory, entry.name);
+            if (entry.isDirectory()) {
+                collectSourceFiles(filePath);
+            } else if (entry.name.endsWith('.ts')) {
+                sourceFiles.push(filePath);
+            }
+        });
+    };
+    collectSourceFiles(path.join(extensionRoot, 'src'));
+    sourceFiles.push(path.join(extensionRoot, 'extension.ts'));
+
+    sourceFiles.forEach((filePath) => {
+        const source = fs.readFileSync(filePath, 'utf8');
+        const sourceFile = ts.createSourceFile(
+            filePath,
+            source,
+            ts.ScriptTarget.Latest,
+            true,
+            ts.ScriptKind.TS
+        );
+        const visit = (node) => {
+            if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+                const method = node.expression.name.text;
+                if (
+                    ['showInformationMessage', 'showWarningMessage', 'showErrorMessage']
+                        .includes(method) &&
+                    node.arguments[0] &&
+                    ts.isStringLiteralLike(node.arguments[0])
+                ) {
+                    assert.fail(`${path.relative(extensionRoot, filePath)} hardcodes ${method} text.`);
+                }
+            }
+            if (ts.isNewExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+                const typeName = node.expression.name.text;
+                if (
+                    ['Diagnostic', 'MarkdownString'].includes(typeName) &&
+                    node.arguments?.[typeName === 'Diagnostic' ? 1 : 0] &&
+                    ts.isStringLiteralLike(node.arguments[typeName === 'Diagnostic' ? 1 : 0])
+                ) {
+                    assert.fail(`${path.relative(extensionRoot, filePath)} hardcodes ${typeName} text.`);
+                }
+            }
+            ts.forEachChild(node, visit);
+        };
+        visit(sourceFile);
+    });
+});
+
 test('VS Code package localization files have identical keys', () => {
     const locales = [
         'package.nls.json',
@@ -148,4 +219,18 @@ test('every package manifest localization placeholder exists', () => {
     );
     assert.ok(placeholders.length > 0);
     placeholders.forEach((key) => assert.equal(typeof fallback[key], 'string'));
+});
+
+test('every package NLS key is used by the package manifest', () => {
+    const manifest = fs.readFileSync(path.join(extensionRoot, 'package.json'), 'utf8');
+    const fallback = JSON.parse(
+        fs.readFileSync(path.join(extensionRoot, 'package.nls.json'), 'utf8')
+    );
+    const placeholders = new Set(
+        Array.from(manifest.matchAll(/%([^%]+)%/gu), (match) => match[1])
+    );
+    assert.deepEqual(
+        Object.keys(fallback).sort(),
+        Array.from(placeholders).sort()
+    );
 });

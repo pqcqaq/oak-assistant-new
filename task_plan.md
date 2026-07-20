@@ -1,5 +1,71 @@
 # 虚拟 TSX 框架类型重构计划
 
+## 2026-07-20 Oak Assistant 3.2.0 发布
+
+### 阶段
+
+- [completed] P1：将 minor 版本从 `3.1.3` 更新为 `3.2.0`，同步 manifest、lockfile、README、CHANGELOG 和版本契约。
+- [completed] P2：编译并生成 VSIX，核对 staging manifest 和内置 Oak CLI runtime。
+- [in_progress] P3：提交推送 oak-cli 与 oak-assistant-new，创建并推送 `v3.2.0` tag，发布 Marketplace。
+
+## 2026-07-20 普通 Render CSS Module LESS 导航
+
+### 目标
+
+让普通 `web.tsx`、`web.pc.tsx` 等 Render 文件中的 `Styles.className` 获得同级 `*.module.less` 的 TypeScript 虚拟模块类型；TypeScript 原生负责 class 补全和不存在 class 的诊断，并通过注入 source map 支持 hover 预览和 Ctrl+点击跳转到 LESS 精确位置。嵌套 LESS class 必须遵守选择器作用域：顶层只暴露根 class，子 class 只有在 JSX 祖先已经使用其父 class 的子树内才可见。编辑器默认启用；Oak CLI 编译新增 `--check-style-less` 显式启用同一检查。
+
+### 阶段
+
+- [completed] S1：使用真实 VS Code Host 和 `oak-pay-business` 风格 fixture 建立 TypeScript 模块属性诊断、补全、hover、definition 及嵌套作用域红灯，审计现有 Render virtual overlay 和 LESS AST/source map 边界。
+- [completed] S2：在 Oak CLI 实现 `*.module.less` 虚拟 declaration/type injection、编译后选择器路径、JSX 祖先作用域视图、source map 和缓存失效；插件只消费公共 tsserver 能力。
+- [completed] S3：新增 `oak-cli build --check-style-less`，把同一注入接入 tscBuilder/Vite 编译诊断；不开启时保持原编译行为。
+- [completed] S4：补齐契约与真实 Host 正反回归，运行完整测试和 diff 审计，更新追踪文档。
+
+### 约束
+
+- 不修改 `oak-pay-business` 业务组件来迎合插件。
+- 只识别 Render 中默认导入的相对 `*.less` 标识符，避免把普通对象属性访问误判为样式。
+- LESS 解析、import、mixin 和源码位置继续由现有共享分析器负责，不复制解析逻辑。
+- 嵌套 class 的可见性以 LESS 编译后的有效选择器路径为准，不能依据源码缩进或把所有 class 平铺到顶层。
+- `Styles.container2` 只在根 scope 可见；`Styles.list`/`Styles.btns` 只在带 `Styles.container2` 的 JSX 元素子树可见；`Styles.name` 还必须处于带 `Styles.list` 的更深子树，离开父节点后不得泄漏。
+- 编辑器默认检查；编译端只在 `--check-style-less` 开启时检查。
+
+### 遇到的错误
+
+| 错误 | 尝试次数 | 处理 |
+| --- | ---: | --- |
+| LESS module 在 Render 虚拟脚本之后加入 configured project，图更新时 Render 虚拟文件被移出 Program | 2 | 使用非隐藏文件名，并按 contract -> LESS module -> Render 的依赖顺序注册虚拟脚本 |
+| 规划文档补丁使用了错误的 `progress.md` 一级标题，整组补丁未应用 | 1 | 读取真实标题后拆分补丁，避免重复使用错误上下文 |
+| 临时 selector AST 探针多写了一个右花括号，Node `-e` 语法失败 | 1 | 改用递归 `dump` 函数的短探针，确认 combinator、`:is` 与 `:global` 的真实 AST |
+| Windows 大小写不敏感，`README.md` 与 `readme.md` 被当成同一文件，重复补丁的第二个 hunk 失败 | 1 | 保留已经成功应用的首个 hunk，不再对同一路径重复编辑 |
+| 完整 Render 覆盖率 56 项中 scope 合同的前缀断言失败 | 1 | `classPaths` 补齐无自身声明但可建立父 scope 的所有 selector 前缀；其余 55 项和 95.64% 总行覆盖率均已通过 |
+
+
+## 2026-07-20 编辑器可见文案全量 i18n 审计
+
+### 目标
+
+让 oak-assistant 的运行时通知、TS7 兼容提示、诊断、命令、设置、hover 辅助文案和输出标题全部通过现有中英文 locale/NLS 体系提供，中文 VS Code 不再出现扩展自有英文文案，英文环境继续显示英文。
+
+### 阶段
+
+- [completed] L1：在真实中文 VS Code Host 中建立 TS7 提示及其他裸英文文案红灯，并枚举全部用户可见字符串入口。
+- [completed] L2：补齐 runtime locale、package NLS 和调用点，移除扩展自有硬编码英文，保持技术日志/TypeScript 原生文案边界。
+- [completed] L3：增加 locale key 对齐和裸文案契约，运行中文/英文真实 Host 与完整契约回归，更新文档。
+
+### 约束
+
+- VS Code、TypeScript、Node 和第三方库自身返回的原始技术文本不做错误翻译；扩展包装层标题、提示、诊断和操作按钮必须 i18n。
+- 所有语言 key 必须在 `zh_CN`、`en_US` 及 package NLS 变体中保持一致。
+- 先真实 Host 复现，最后只运行一次完整真实 Host 回归。
+
+### 遇到的错误
+
+| 错误 | 尝试次数 | 处理 |
+| --- | ---: | --- |
+| VS Code 测试归档未包含中文语言包，`--locale=zh-cn` 后 `vscode.env.language` 仍为 `en` | 1 | 保留真实 Host，测试入口显式调用扩展 runtime locale 初始化，不伪造 tsserver/诊断结果 |
+| 内置补全元数据在 `activate()` 初始化 locale 前固化为英文 | 1 | 用真实加载顺序契约复现，改为读取属性时按当前 locale 解析 |
+
 ## 2026-07-20 i18n Hover 可点击定义与链接样式
 
 ### 目标

@@ -127,6 +127,7 @@ test('forwards the render debug setting to the contributed tsserver plugin', asy
     assert.deepEqual(vscode.configurePluginCalls, [[
         'oak-wechat-mp-typescript-plugin',
         {
+            locale: 'en_US',
             renderDebug: {
                 enabled: true,
             },

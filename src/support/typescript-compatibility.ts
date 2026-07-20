@@ -1,4 +1,4 @@
-import { t } from '../i18n';
+import { getLocale, t } from '../i18n';
 import type { VscodeCompatibilityApi } from '../types';
 
 const TYPESCRIPT_EXTENSION_ID = 'vscode.typescript-language-features';
@@ -132,6 +132,7 @@ async function configureOakTypeScriptPlugin(
             return false;
         }
         api.configurePlugin(OAK_TYPESCRIPT_PLUGIN_ID, {
+            locale: getLocale(),
             renderDebug: {
                 enabled: getConfigurationBoolean(
                     vscode,

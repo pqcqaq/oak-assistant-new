@@ -2,6 +2,13 @@
 
 All notable changes to the "oak-assistant" extension are documented in this file.
 
+## [3.2.0] - 2026-07-20
+
+- Added precise TypeScript CSS Module types for LESS imports in standard Oak Render files, including completion, diagnostics, hover declarations, and multi-definition navigation.
+- Preserved nested LESS selector scope through JSX ancestors instead of flattening child classes into the root `Styles` object.
+- Added the matching Oak CLI `--check-style-less` build check for tscBuilder and Vite diagnostics while keeping it disabled by default during compilation.
+- Completed localization for extension-owned TypeScript compatibility messages, component metadata, and Render i18n diagnostics.
+
 ## [3.1.3] - 2026-07-20
 
 - Fixed i18n hover and navigation to target the static key argument instead of the `t` function name.

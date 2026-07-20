@@ -714,7 +714,7 @@ async function run() {
 
     const extension = vscode.extensions.getExtension(EXTENSION_ID);
     assert.ok(extension, `${EXTENSION_ID} was not loaded in the Extension Host.`);
-    assert.equal(extension.packageJSON.version, '3.1.3');
+    assert.equal(extension.packageJSON.version, '3.2.0');
     assert.equal(
         extension.packageJSON.repository?.url,
         'https://github.com/pqcqaq/oak-assistant-new'
@@ -761,13 +761,51 @@ async function run() {
     );
     console.log('PASS Oak CLI public WXML APIs resolve from lib output');
     const extensionApi = runtimeRequire('../../extension').__test;
-    const expectedLocale = /^zh(?:[-_]|$)/iu.test(vscode.env.language)
+    const requestedLocale = process.env.OAK_MP_XML_TEST_LOCALE;
+    if (requestedLocale) {
+        extensionApi.initializeI18n(requestedLocale);
+        const { configureOakTypeScriptPlugin } = runtimeRequire(
+            '../../src/support/typescript-compatibility'
+        );
+        await configureOakTypeScriptPlugin(vscode);
+    }
+    const expectedLocale = /^zh(?:[-_]|$)/iu.test(requestedLocale || vscode.env.language)
         ? 'zh_CN'
         : 'en_US';
     assert.equal(extensionApi.getLocale(), expectedLocale);
     console.log(
-        `PASS extension locale follows VS Code language (${vscode.env.language} -> ${expectedLocale})`
+        `PASS extension locale follows requested/VS Code language (${
+            requestedLocale || vscode.env.language
+        } -> ${expectedLocale})`
     );
+    if (expectedLocale === 'zh_CN') {
+        const { showTypeScriptCompatibilityWarning } = runtimeRequire(
+            '../../src/support/typescript-compatibility'
+        );
+        const warningCalls = [];
+        await showTypeScriptCompatibilityWarning({
+            commands: {
+                executeCommand() {
+                    return Promise.resolve(undefined);
+                },
+            },
+            window: {
+                showWarningMessage(...args) {
+                    warningCalls.push(args);
+                    return Promise.resolve(undefined);
+                },
+            },
+        }, {
+            enabled: false,
+            isTypeScript7: true,
+            version: '7.0.0',
+        });
+        assert.match(warningCalls[0][0], /请切换到 TypeScript 6 或更低版本/u);
+        assert.deepEqual(warningCalls[0].slice(1), [
+            '选择 TypeScript 版本',
+            '打开 TypeScript 设置',
+        ]);
+    }
 
     if (process.env.OAK_MP_XML_TEST_PERFORMANCE === '1') {
         await runPerformanceSuite(workspacePath, activationDuration);
@@ -908,6 +946,12 @@ async function run() {
                 false,
                 `${project} render own i18n key must be valid.`
             );
+            if (expectedLocale === 'zh_CN') {
+                const missingDiagnostic = nestedI18nDiagnostics.find((diagnostic) => (
+                    String(diagnostic.code) === '9200'
+                ));
+                assert.match(missingDiagnostic.message, /未找到 i18n key/u);
+            }
             const sharedHover = await waitForHoverText(
                 nestedRenderDocument,
                 nestedRenderDocument.getText().indexOf("t('shared')") + "t('".length,
@@ -1289,6 +1333,111 @@ async function run() {
             renderCompletions.includes('formattedLabel'),
             `Expected render data formattedLabel completion: ${renderCompletions.join(', ')}`
         );
+        const styleCompletions = await waitForCompletion(
+            renderDocument,
+            'rootStyle = Styles.',
+            'container'
+        );
+        assert.ok(
+            styleCompletions.includes('container'),
+            `Expected LESS module class completion: ${styleCompletions.join(', ')}`
+        );
+        assert.ok(
+            styleCompletions.includes('sharedClass'),
+            `Expected imported LESS class completion: ${styleCompletions.join(', ')}`
+        );
+        assert.ok(styleCompletions.includes('container2'));
+        assert.equal(styleCompletions.includes('list'), false);
+        assert.equal(styleCompletions.includes('btns'), false);
+        assert.equal(styleCompletions.includes('name'), false);
+        assert.ok(styleCompletions.includes('sharedRoot'));
+        assert.equal(styleCompletions.includes('sharedChild'), false);
+        const containerScopeCompletions = await waitForCompletion(
+            renderDocument,
+            '<div className={Styles.list',
+            'list',
+            '<div className={Styles.'.length
+        );
+        assert.ok(containerScopeCompletions.includes('btns'));
+        assert.equal(containerScopeCompletions.includes('container2'), false);
+        assert.equal(containerScopeCompletions.includes('name'), false);
+        const listScopeCompletions = await waitForCompletion(
+            renderDocument,
+            '<span className={Styles.name',
+            'name',
+            '<span className={Styles.'.length
+        );
+        assert.equal(listScopeCompletions.includes('list'), false);
+        assert.equal(listScopeCompletions.includes('btns'), false);
+        const importedScopeCompletions = await waitForCompletion(
+            renderDocument,
+            '<span className={Styles.sharedChild',
+            'sharedChild',
+            '<span className={Styles.'.length
+        );
+        assert.equal(importedScopeCompletions.includes('sharedRoot'), false);
+        const styleDiagnostics = await waitForTypeScriptDiagnostics(
+            renderDocument.uri,
+            (current) => current.some((diagnostic) => (
+                String(diagnostic.code) === '2339'
+                && renderDocument.getText(diagnostic.range) === 'missing'
+            )) && current.some((diagnostic) => (
+                String(diagnostic.code) === '2339'
+                && renderDocument.getText(diagnostic.range) === 'list'
+            )) && current.some((diagnostic) => (
+                String(diagnostic.code) === '2339'
+                && renderDocument.getText(diagnostic.range) === 'name'
+            )),
+            'render LESS module diagnostics'
+        );
+        assert.equal(
+            styleDiagnostics.some((diagnostic) => String(diagnostic.code) === '2307'),
+            false,
+            'LESS module type injection must resolve the module without TS2307.'
+        );
+        const styleOffset = renderDocument.getText().indexOf('Styles.container;')
+            + 'Styles.'.length + 2;
+        const styleHover = await waitForHoverText(
+            renderDocument,
+            styleOffset,
+            (text) => /display: flex/u.test(text),
+            'render LESS module hover'
+        );
+        assert.match(styleHover, /align-items: center/u);
+        const styleDefinitions = await vscode.commands.executeCommand(
+            'vscode.executeDefinitionProvider',
+            renderDocument.uri,
+            renderDocument.positionAt(styleOffset)
+        );
+        assert.ok(styleDefinitions?.length >= 2, 'Expected all Styles.container definitions.');
+        const styleTarget = getDefinitionTarget(styleDefinitions[0]);
+        assert.match(styleTarget.uri.fsPath, /renderProbe[\\/]web\.module\.less$/u);
+        const styleTargetDocument = await vscode.workspace.openTextDocument(styleTarget.uri);
+        assert.equal(styleTargetDocument.getText(styleTarget.range), 'container');
+        const styleFileName = path.join(
+            workspacePath,
+            'src',
+            'components',
+            'renderProbe',
+            'web.module.less'
+        );
+        const originalStyleSource = fs.readFileSync(styleFileName, 'utf8');
+        try {
+            fs.writeFileSync(
+                styleFileName,
+                `${originalStyleSource}.addedAfterOpen { gap: 4px; }\n`,
+                'utf8'
+            );
+            const refreshedStyleCompletions = await waitForCompletion(
+                renderDocument,
+                'Styles.',
+                'addedAfterOpen'
+            );
+            assert.ok(refreshedStyleCompletions.includes('addedAfterOpen'));
+        } finally {
+            fs.writeFileSync(styleFileName, originalStyleSource, 'utf8');
+        }
+        console.log('PASS Render LESS module types diagnose, complete, hover, and navigate');
         const originalRenderSource = renderDocument.getText();
         const partialRenderSource = originalRenderSource
             .replace('streamEvents } = props.data', 'streamEv } = props.data')
@@ -1998,6 +2147,12 @@ async function run() {
         )),
         'Expected missingXmlKey to produce a WXML i18n diagnostic.'
     );
+    if (expectedLocale === 'zh_CN') {
+        assert.match(
+            xmlI18nDiagnostics.find((diagnostic) => String(diagnostic.code) === 'TS9200').message,
+            /未找到 i18n key/u
+        );
+    }
     const xmlI18nHover = await waitForHoverText(
         document,
         document.getText().indexOf("t('title')") + "t('".length,
@@ -2060,6 +2215,12 @@ async function run() {
         )),
         'Expected missingWxmlKey to produce a WXML extension diagnostic.'
     );
+    if (expectedLocale === 'zh_CN') {
+        assert.match(
+            wxmlI18nDiagnostics.find((diagnostic) => String(diagnostic.code) === 'TS9200').message,
+            /未找到 i18n key/u
+        );
+    }
     const wxmlHover = await waitForHoverText(
         wxmlDocument,
         wxmlDocument.getText().indexOf("t('wxmlTitle')") + "t('".length,
@@ -2350,7 +2511,12 @@ async function run() {
         );
         const nativeTagHoverText = getHoverText(nativeTagHovers);
         assert.match(nativeTagHoverText, /native-popup/u);
-        assert.match(nativeTagHoverText, /WeChat Component/u);
+        assert.match(
+            nativeTagHoverText,
+            expectedLocale === 'zh_CN'
+                ? /微信 Component/u
+                : /WeChat Component/u
+        );
         assert.match(nativeTagHoverText, /show/u);
         assert.doesNotMatch(nativeTagHoverText, /OakTemplateComponent/u);
         console.log('PASS Oak tags use TypeScript hover while native tags retain metadata hover');

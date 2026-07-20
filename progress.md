@@ -1,5 +1,41 @@
 # oak-assistant 进度记录
 
+## 2026-07-20：Oak Assistant 3.2.0 发布
+
+- 用户要求插件版本增加 `0.1` 并发布，按 SemVer minor 升级从 `3.1.3` 调整为 `3.2.0`。
+- 已同步 package manifest、lockfile、README 安装示例、Marketplace/Host 版本契约和 CHANGELOG；复用刚完成的最终 VS Code normal/TS7 回归，不重复执行全量测试。
+- `npm run build` 通过；已生成 `oak-assistant-new-3.2.0.vsix`（749 files，6.07 MB），staging manifest 为 `oak-team.oak-assistant-new@3.2.0`，并确认 VSIX 内含新 `lessModule`/`virtualRender` Oak CLI runtime。
+
+## 2026-07-20：普通 Render LESS 嵌套作用域补充
+
+- 用户明确补充 CSS Modules + Less 作用域规则：顶层仅允许根 class，嵌套 class 只能在使用父 class 的 JSX 元素子树中访问，且多级嵌套必须逐级进入。
+- 已确认当前第一版平铺虚拟 module 不满足该规则；后续先增加真实 VS Code Host 和 Oak CLI contract 红灯，再扩展共享 LESS 分析器输出编译后选择器路径，并在虚拟 Render 中按 JSX 祖先生成作用域类型视图。
+- 保留既有普通 class 补全、TS2339、hover 首定义预览、多定义跳转、import/cache 失效以及 `--check-style-less` 编译开关，不修改 `oak-pay-business` 业务源码。
+- 已启动真实 VS Code 1.129 Extension Host 完成嵌套 scope 红灯：根 `Styles.` 候选错误包含 `list`，Host 在新增负断言处退出 1；开始实现编译后 class path 与 JSX 祖先 scope 注入。
+- Oak CLI 完整 Render 覆盖率门禁已执行：55/56 通过，总行 95.64%、函数 98.58%；唯一失败是 `classPaths` 未显式列出无声明父 selector 前缀，实际诊断测试已经通过，现已补齐公共合同并改跑专项验证。
+- 前缀合同修复后的 LESS/Render 专项 3/3 通过；Oak CLI CLI/Vite/真实 build 链路 24/24 通过，其中真实独立项目验证默认关闭检查、`--check-style-less` 开启后只报告顶层 `list` 和越级 `name`。
+- oak-assistant 契约 180/180 通过；最终真实 VS Code 1.129 normal Host 和 TS7 fallback Host 均退出 0，normal Host 覆盖根/两级嵌套/import scope completion、TS2339、hover、多 definition 与缓存刷新。
+- 只读验证真实 `oak-pay-business/src/components/withdrawAccount/list/web.pc.tsx`：生成路径为 `container`、`container2`、`container/noData`、`container2/list`、`container2/btns`、`container2/list/name`，虚拟 Render 实际生成 5 个 scoped receiver；业务仓库保持无修改。
+
+## 2026-07-20：普通 Render CSS Module LESS 导航
+
+- 已按 Oak/文件规划规则启动 S1；目标以 `oak-pay-business/src/components/withdrawAccount/list/web.pc.tsx` 的 `Styles.container` 为真实样本。
+- 计划先建立真实 VS Code Host 红灯，再复用现有 LESS class store 完成 Render 诊断、hover、definition，最后只跑一次完整回归。
+- 已根据用户补充将实现方案收口为 Oak CLI 的 LESS Module TypeScript 注入；当前正在建立 `Styles.container` 缺失类型/跳转红灯。
+- 用户新增编译要求：Oak CLI 提供 `--check-style-less`，仅开启时在编译链执行相同检查；已纳入 S3。
+- S1 红灯完成：真实 Host 在 `renderProbe/web.tsx` 的 `Styles.container` 无法补全，证明需要 Oak CLI 虚拟 LESS Module 类型。
+- 首次 tsserver 集成使用点开头虚拟文件名，真实 Host 在项目图更新后找不到 `web.__oak_render.tsx`；已记录并改为普通虚拟文件名。
+- 非隐藏文件名仍复现相同 Program 缺失，根因收窄为虚拟脚本注册顺序；已调整为先注册被依赖的 LESS module，再注册 Render 根脚本。
+
+
+## 2026-07-20：编辑器可见文案全量 i18n 审计
+
+- 用户报告中文环境仍出现大量英文，明确指出 TS7 兼容提示；本轮按运行时通知、诊断、命令、设置、hover 和输出标题做全量审计。
+- 已同步 oak-skills、读取 Oak 与文件规划规则，进入 L1 真实中文 Host 红灯和源码字符串盘点。
+- 首次用 `--locale=zh-cn` 启动真实 Host 时，VS Code 测试归档因未安装中文语言包仍报告 `vscode.env.language=en`，中文断言未触发；后续在同一真实 Host 内显式初始化扩展 runtime locale，继续验证真实 tsserver/诊断链。
+- 有效红灯已复现：真实 Host runtime locale 为 `zh_CN`，TS7 warning 正文和按钮为中文，但标准 Render `TS9200` 仍返回 `i18n key not found: betaOnly.`；L1 完成，进入 Oak CLI 诊断本地化与配置透传。
+- 中文 Host 首次继续运行时，旧断言硬编码 `WeChat Component`，而生产 hover 已正确显示本地化的 `微信 Component`；已确认是测试期望需按 locale 分支，不是产品英文泄漏。
+
 ## 2026-07-20：3.1.3 i18n key hover 修正
 
 - 修正 i18n hover、definition 和下划线的目标范围：从 `t`/`this.t` 函数名改为静态 key 文本，保留 TypeScript 默认函数 hover。
@@ -409,3 +445,17 @@ VS Code 测试日志中出现的 updater mutex 和内置 Mermaid 扩展 API 警�
 - 真实 Host 修复回归通过：正常 TypeScript Host 和 TS7 fallback 均退出码 0；`streamEv`/`stopStream` 解构候选、data/formData/methods/properties 四类精确跳转、props hover、缓存刷新和原有 40+ 项能力全部通过。
 - Oak CLI `npm run test:render-types` 通过 27/27，renderTypeScript 行覆盖率 96.32%、函数覆盖率 98.47%。
 - Oak CLI 全量 `npm run test:plugins` 通过 394/395；唯一失败为并发 runner 下既有 `start-shutdown.test.js` 数据反序列化瞬态，单独运行该文件 3/3 通过。
+# 2026-07-20 i18n 收尾继续
+
+- 已恢复 L2 计划并同步 `oak-skills`，规则库为最新。
+- 已核对 `oak-assistant-new` 与 `oak-cli` 未提交差异：诊断语言实现位于 Oak CLI，插件只透传 locale，没有复制检查规则。
+- 开始审计剩余扩展可见裸英文；最终只运行一轮中文/英文真实 Host。
+- 新增常量加载顺序契约并得到预期红灯：中文 locale 下 `image` 仍显示 `WeChat native component`。
+- 已将内置组件、属性、WXML 指令/模板/事件和 Oak runtime 来源改为访问时本地化，并为通知、诊断、Markdown 构造器增加禁止裸文案的 AST 契约。
+- 已让扩展描述使用 package NLS 占位符；尚未运行最终回归。
+- Oak CLI `render-i18n` 专项 8/8 已通过，全部 TS9200–TS9213 消息覆盖中文路径；插件 i18n/Marketplace 定向契约 15/15 已通过。
+- 已补充 package NLS 反向使用契约；接下来执行唯一一轮完整 contracts、中文真实 VS Code Host、英文真实 VS Code Host 和 diff 检查。
+- 最终 `npm run test:contracts` 通过：180/180。
+- 最终 `npm run test:vscode:zh` 通过：真实 VS Code 1.129 Host 验证中文 Render/XML/WXML i18n 诊断、TS7 通知正文与按钮、中文内置组件 hover，并通过 TS7 fallback 子进程。
+- 最终 `npm run test:vscode` 通过：真实英文 Host 与 TS7 fallback 均通过。
+- Host 输出仅保留 VS Code 测试归档自身的 mutex、内置扩展 proposed API 和 Node `url.parse()` 警告，进程退出码均为 0，与本次功能无关。

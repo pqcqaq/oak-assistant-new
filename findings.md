@@ -1,5 +1,32 @@
 # 虚拟 TSX 类型重构发现
 
+## 2026-07-20：普通 Render CSS Module LESS 导航
+
+- 需求所有权在 oak-assistant 编辑器能力；`oak-pay-business` 只用于验证，不应修改业务源码。
+- 预期复用 XML/WXML 已有 `LessClassStore`、`LessClassDefinition.declarations` 和 LESS source map，新增部分只负责识别普通 Render 中合法的 CSS Module 属性访问及映射 VS Code range。
+- 用户补充要求优先采用 TypeScript 原生能力：应生成 `*.module.less` 的虚拟模块声明并接入 Oak CLI Render virtual overlay，不能只在扩展 provider 中旁路实现诊断。
+- 编译端新增显式 `--check-style-less`：开启时由 Oak CLI 将相同虚拟 LESS Module 类型接入 tscBuilder/Vite diagnostics；默认编译不新增 style 诊断。
+- 真实 VS Code Host 红灯：`Styles.` completion 没有 `container`，最终等待候选超时；当前 Render virtual overlay 没有 `.module.less` 类型模块。
+- 第一版虚拟 LESS Module 已能提供平铺 class 的补全、TS2339、hover 和 definition，但用户补充的 CSS Modules + Less 语义要求嵌套 class 受 JSX 父级作用域约束，因此平铺类型只能作为中间实现。
+- 作用域真相必须来自 LESS 编译后的有效 selector class 路径，例如 `.container2 .list .name` 形成 `container2 -> list -> name`；源码嵌套结构本身不足以覆盖 mixin、`&`、插值、`:global(...)` 和 import。
+- 虚拟 module 顶层只能导出根 class；Render 虚拟源码需要基于 TypeScript JSX AST 和祖先 `className={Styles.xxx}` 使用点切换当前 `Styles` 类型视图，才能继续让 TypeScript 原生完成不同位置的 completion 和 TS2339。
+- 嵌套作用域真实 Host 红灯已复现：根位置的 completion 返回了 `list`，新增断言 `styleCompletions.includes('list') === false` 失败；VS Code Extension Host 确实加载了当前插件与 Oak CLI runtime，不是静态 mock。
+- 最终实现保留默认 import 作为根 scope，只在嵌套 JSX 使用点把 receiver 改写为对应虚拟 scope 常量；属性名本身保持原位，因此 TypeScript 的 completion、TS2339、QuickInfo 和 definition 仍沿用原 source map。
+- 同一 class 可存在多条父路径；虚拟 scope 常量使用相关接口的交叉类型合并候选。LESS import、mixin、嵌套、父选择器等仍先编译为 CSS，再从有效 selector 路径建 scope，不读取源码缩进。
+- 最终真实 Host 已验证根 scope、`container2` scope、`container2/list` scope、imported nested scope、非法顶层/越级 class、hover、多定义跳转和 LESS 文件变更后的候选刷新。
+
+
+## 2026-07-20：编辑器可见文案 i18n 审计
+
+- 用户确认中文 VS Code 中仍能看到扩展自有英文，TS7 兼容提示是明确样本；不能只修单点，需要同时审计 runtime locale 与 package NLS 两套入口。
+- 审计边界应区分扩展文案与外部原始技术文本：前者必须本地化，后者可保留原文但其包装标题、建议和按钮必须本地化。
+- TS7 调用点已经使用 `t('warning.typescript7Unsupported')`，且 `locales/zh_CN.json` 有中文值；如果中文 VS Code 仍显示英文，根因更可能在 locale 初始化或 VS Code language 识别，而不是该调用点遗漏翻译。
+- 扩展入口在 `activate()` 中调用 `initializeI18n(vscode.env.language)`；TS7 warning 的消息和两个操作按钮都经 `t(...)`。下一步需要验证 `resolveLocale` 对实际 VS Code language/NLS 值的处理，以及激活前是否有模块级文案过早读取默认英文。
+- `resolveLocale` 已覆盖常见中文 language 变体；现有真实 Host 没有用 `--locale=zh-cn` 强制启动中文 VS Code，TS7 中文只在 mock contract 中验证。当前测试因此无法发现真实中文 Extension Host 中的英文泄漏。
+- 有效中文 Host 红灯已复现标准 Render `TS9200` 返回英文 `i18n key not found: betaOnly.`；TS7 warning 本身在同一 runtime locale 下为中文，说明用户提到的“TS7 英文”需要继续覆盖真实通知，但当前确定的框架缺口是 tsserver 子插件未收到 locale。
+- 中文 Host 运行至组件 hover 时发现生产文案已经按 locale 变为 `微信 Component`，只有旧测试仍期望英文；这说明后续全量审计必须同时修正测试中的英文假设，不能把外部组件类型名误判为扩展泄漏。
+- `typescript-plugin/index.ts` 已把同一配置转发给 WXML 与 Render 两个 Oak CLI 子插件；扩展只需在 `configurePlugin` 配置中增加 locale，Oak CLI 两个子插件分别消费即可，不需要复制诊断翻译逻辑到插件层。
+
 ## 2026-07-20：i18n Hover 定义链接
 
 - `OakRenderI18nCache.getHover()` 已统一解析 local/common/entity key 并缓存所有语言值，但返回值只有合并文本和 `t` 的 span，没有 locale 文件名或 JSON 字段 span。
@@ -281,3 +308,11 @@
 - completion fallback 只在光标位于对象 binding 元素时启用，类型来源仍是虚拟 render 的 TypeChecker，不解析合同文本、不手造业务类型；已有属性访问 completion 和 replacementSpan 行为保持原样。
 - fallback 也识别空 ObjectBindingPattern；在 `{` 后尚未输入字段名时可以直接列出 data/methods 全部成员，半截字段则复用真实字段名 replacement span。
 - 已用真实 Host 断言 `streaming` -> `data: { ... streaming: false }`、`streamEvents` -> formData return、`stopStreaming` -> methods、`disableDownload` -> properties，均为同级 `index.ts` 精确成员 range。
+# 2026-07-20 i18n 收尾审计补充
+
+- 当前未提交实现保持正确边界：`oak-cli` 集中本地化 `TS9200-TS9213`，标准 Render 与 XML/WXML tsserver 共用 locale；`oak-assistant` 仅透传 VS Code 当前语言。
+- 中文真实 Host 已通过 i18n 缺失诊断和 TS7 通知，当前失败点是旧测试仍硬编码 `WeChat Component`，并非生产文案回归。
+- 剩余审计范围是扩展自有 `show*Message`、`Diagnostic`、hover/Markdown 标题和 package NLS；TypeScript/Node/第三方返回的原始技术文本保留原文。
+- 发现真实启动顺序缺陷：`src/support/constants.ts` 在 `activate()` 调用 `initializeI18n(...)` 之前就把补全/hover 文案求值为英文，中文运行时无法刷新。契约红灯已直接按“先加载常量、再切换语言”复现。
+- 修复采用 locale 访问器，不新增刷新总线：导出的常量数组和对象身份保持不变，`detail`、`documentation`、`source`、枚举值说明在读取时使用当前 locale，因此已有 Map/Set 元数据索引无需重建。
+- `package.json.description` 原来硬编码中文且没有使用已有 `%extension.description%`，已纳入 package NLS。
