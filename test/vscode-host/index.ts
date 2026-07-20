@@ -714,7 +714,7 @@ async function run() {
 
     const extension = vscode.extensions.getExtension(EXTENSION_ID);
     assert.ok(extension, `${EXTENSION_ID} was not loaded in the Extension Host.`);
-    assert.equal(extension.packageJSON.version, '3.2.0');
+    assert.equal(extension.packageJSON.version, '3.2.1');
     assert.equal(
         extension.packageJSON.repository?.url,
         'https://github.com/pqcqaq/oak-assistant-new'
@@ -1395,6 +1395,26 @@ async function run() {
             false,
             'LESS module type injection must resolve the module without TS2307.'
         );
+        for (const importMarker of ['import Styles', "'./web.module.less'"]) {
+            const importOffset = renderDocument.getText().indexOf(importMarker)
+                + (importMarker === 'import Styles' ? 'import Sty'.length : 3);
+            const importDefinitions = await vscode.commands.executeCommand(
+                'vscode.executeDefinitionProvider',
+                renderDocument.uri,
+                renderDocument.positionAt(importOffset)
+            );
+            assert.ok(importDefinitions?.length, `Expected a definition for ${importMarker}.`);
+            const importTarget = getDefinitionTarget(importDefinitions[0]);
+            assert.equal(
+                fs.existsSync(importTarget.uri.fsPath),
+                true,
+                `Definition for ${importMarker} must exist on disk: ${importTarget.uri.fsPath}`
+            );
+            assert.match(
+                importTarget.uri.fsPath,
+                /renderProbe[\\/]web\.module\.less$/u
+            );
+        }
         const styleOffset = renderDocument.getText().indexOf('Styles.container;')
             + 'Styles.'.length + 2;
         const styleHover = await waitForHoverText(
@@ -2059,10 +2079,15 @@ async function run() {
             renderDebugDirectory,
             'index.__oak_render_web_types.ts'
         );
+        const renderLessModulePath = path.join(
+            renderDebugDirectory,
+            'web.__oak_less_module_0.ts'
+        );
         await waitForFile(renderVirtualPath, 'render debug virtual TSX');
         await waitForFile(`${renderVirtualPath}.map`, 'render debug virtual TSX source map');
         await waitForFile(renderContractPath, 'render debug contract TS');
         await waitForFile(`${renderContractPath}.map`, 'render debug contract source map');
+        await waitForFile(renderLessModulePath, 'render debug LESS module type');
         assert.match(
             fs.readFileSync(renderVirtualPath, 'utf8'),
             /props: __OakAutoRenderProps/u
@@ -2071,6 +2096,10 @@ async function run() {
             fs.readFileSync(renderContractPath, 'utf8'),
             /export type OakRenderProps = import\("oak-frontend-base"\)\.WebComponentProps/u
         );
+        const renderLessModuleSource = fs.readFileSync(renderLessModulePath, 'utf8');
+        assert.match(renderLessModuleSource, /export interface OakLessType_container2 \{/u);
+        assert.match(renderLessModuleSource, /export interface OakLessType_container2_list \{/u);
+        assert.doesNotMatch(renderLessModuleSource, /OakLessScope/u);
         const renderSourceMap = JSON.parse(
             fs.readFileSync(`${renderVirtualPath}.map`, 'utf8')
         );
@@ -2084,7 +2113,7 @@ async function run() {
         );
         assert.equal(contractSourceMap.version, 3);
         assert.match(contractSourceMap.x_oakSourceFile, /renderProbe[\\/]index\.ts$/u);
-        console.log('PASS debug mode writes render virtual TSX and contract source maps');
+        console.log('PASS debug mode writes render virtual TSX, LESS types, and contract source maps');
     }
     for (const extension of ['xml', 'wxml']) {
         const formattedFilePath = path.join(

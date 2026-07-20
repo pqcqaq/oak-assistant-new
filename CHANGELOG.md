@@ -2,6 +2,12 @@
 
 All notable changes to the "oak-assistant" extension are documented in this file.
 
+## [3.2.1] - 2026-07-20
+
+- Fixed Ctrl+click on a LESS default import identifier or module path so it opens the real `.less` file instead of a memory-only virtual TypeScript module.
+- Renamed generated LESS scope interfaces to readable `OakLessType_<classPath>` names while preserving collision-safe full paths.
+- Added generated `*.__oak_less_module_*.ts` files to `node_modules/.cache/oak-render-debug` when Render debug output is enabled.
+
 ## [3.2.0] - 2026-07-20
 
 - Added precise TypeScript CSS Module types for LESS imports in standard Oak Render files, including completion, diagnostics, hover declarations, and multi-definition navigation.

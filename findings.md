@@ -1,5 +1,13 @@
 # 虚拟 TSX 类型重构发现
 
+## 2026-07-20：Render LESS import 定义跳转
+
+- 真实 VS Code 1.129 Host 已复现：Ctrl+点击 `Styles` 返回临时工作区中的 `web.__oak_less_module_0.ts`，该文件只存在于 tsserver ScriptInfo，磁盘 `existsSync` 为 false。
+- class 属性定义已有 `OakLessModuleSourceMap` 精确 mapping；默认 import 标识符和模块 specifier 指向虚拟 module 的 `styles`/module span，这些 span 没有 class mapping，旧逻辑原样返回虚拟 definition。
+- 正确边界是 Oak CLI 的 LESS module definition mapper：有 class ranges 时保留全部精确目标，无 ranges 时回退 `sourceLessFileName` 的文件入口，并清除虚拟 module 的 context/original spans。
+- 原 debug writer 只落盘 render TSX 和 props contract；新 LESS scope 类型位于独立内存虚拟模块，导致 debug TSX 引用的类型文件无法查看。现将每个 `render.lessModules` 原样写入同一 cache 目录。
+- 数字序号 scope 名虽然稳定但不可读；使用完整 class path 生成 `OakLessType_<classPath>`，并对非法标识符字符编码、对真实碰撞追加序号，可以同时满足可读性、合法 TypeScript 和多父路径唯一性。
+
 ## 2026-07-20：普通 Render CSS Module LESS 导航
 
 - 需求所有权在 oak-assistant 编辑器能力；`oak-pay-business` 只用于验证，不应修改业务源码。

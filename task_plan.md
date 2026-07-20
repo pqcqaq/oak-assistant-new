@@ -1,5 +1,31 @@
 # 虚拟 TSX 框架类型重构计划
 
+## 2026-07-20 Oak Assistant 3.2.1 发布
+
+### 阶段
+
+- [completed] R1：把补丁版本从 `3.2.0` 更新为 `3.2.1`，同步 manifest、lockfile、README、CHANGELOG 和版本契约。
+- [completed] R2：编译并生成 VSIX，核对 staging manifest 和内置 Oak CLI runtime。
+- [in_progress] R3：提交推送插件，创建并推送 `v3.2.1` tag，发布 Marketplace。
+
+## 2026-07-20 Render LESS import 定义跳转修复
+
+### 目标
+
+让标准 Render 中默认导入 LESS 的标识符和模块路径都跳转到真实 `.less` 文件，不再把 VS Code 导向仅存在于 tsserver 内存的 `__oak_less_module_*.ts`。
+
+### 阶段
+
+- [completed] D1：在真实 VS Code Host 中分别建立 `Styles` 标识符和 import 路径定义跳转红灯，并记录 tsserver 返回的虚拟目标。
+- [completed] D2：在 Oak CLI Render tsserver 公共插件中把无 class source-map span 的虚拟 LESS module 定义映射到原始 LESS 文件；scope 接口改为 `OakLessType_<classPath>` 可读命名，并把 LESS 虚拟类型写入 render debug cache。
+- [completed] D3：运行 Oak CLI 契约与一次最终真实 VS Code Host normal/TS7 回归并完成 diff 审计；补丁版本发布等待用户明确指令。
+
+### 遇到的错误
+
+| 错误 | 尝试次数 | 处理 |
+| --- | ---: | --- |
+| debug writer 在 `forEach` 闭包中丢失 `writeFileSync` 判空收窄，TS2722 | 1 | 判空后保存局部函数引用，保持严格类型并继续构建 |
+
 ## 2026-07-20 Oak Assistant 3.2.0 发布
 
 ### 阶段

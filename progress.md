@@ -1,5 +1,19 @@
 # oak-assistant 进度记录
 
+## 2026-07-20：Oak Assistant 3.2.1 发布
+
+- 用户明确要求补丁版本增加 `0.0.1` 并发布，版本由 `3.2.0` 更新为 `3.2.1`。
+- Oak CLI 修复提交 `72cc213` 已推送；插件 manifest、lockfile、README、CHANGELOG 和版本契约已同步，复用刚完成的最终 normal/TS7 Host 回归，不重复测试。
+- `npm run build` 通过并生成 `oak-assistant-new-3.2.1.vsix`（749 files，6.07 MB）；staging manifest 和内置 runtime 的 definition mapper、可读类型名、LESS debug 输出均已核对。
+
+## 2026-07-20：Render LESS import 定义跳转修复
+
+- 用户报告 Ctrl+点击默认导入标识符 `Styles` 或 `'./web.pc.module.less'` 时，VS Code 尝试打开不存在的文件；初步根因是模块级 definition 落到内存虚拟 LESS TypeScript module，现先补真实 Host 红灯。
+- 真实 VS Code 1.129 Host 红灯完成：`Styles` 的 definition 明确返回 `web.__oak_less_module_0.ts`，磁盘不存在；开始在 Oak CLI 统一定义映射中增加原始 LESS 文件回退。
+- Oak CLI 已增加统一 LESS module definition mapper：class span 保留精确多目标，无 mapping 的默认 import/module span 回退真实 `sourceLessFileName` 文件入口。
+- scope 接口改为可读路径命名：根为 `OakLessType`，例如 `.videoMedia` 为 `OakLessType_videoMedia`，多级路径为 `OakLessType_container2_list`，实际重名时才增加数字后缀。
+- render debug 现会在所属项目的 `node_modules/.cache/oak-render-debug` 同时写出 `*.__oak_less_module_*.ts`；Oak CLI 专项 3/3、最终真实 VS Code 1.129 normal/TS7 Host 均通过。
+
 ## 2026-07-20：Oak Assistant 3.2.0 发布
 
 - 用户要求插件版本增加 `0.1` 并发布，按 SemVer minor 升级从 `3.1.3` 调整为 `3.2.0`。
