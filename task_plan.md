@@ -6,7 +6,7 @@
 
 - [completed] P1：将 minor 版本从 `3.1.3` 更新为 `3.2.0`，同步 manifest、lockfile、README、CHANGELOG 和版本契约。
 - [completed] P2：编译并生成 VSIX，核对 staging manifest 和内置 Oak CLI runtime。
-- [in_progress] P3：提交推送 oak-cli 与 oak-assistant-new，创建并推送 `v3.2.0` tag，发布 Marketplace。
+- [completed] P3：提交推送 oak-cli 与 oak-assistant-new，创建并推送 `v3.2.0` tag，发布 Marketplace。
 
 ## 2026-07-20 普通 Render CSS Module LESS 导航
 

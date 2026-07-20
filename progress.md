@@ -5,6 +5,7 @@
 - 用户要求插件版本增加 `0.1` 并发布，按 SemVer minor 升级从 `3.1.3` 调整为 `3.2.0`。
 - 已同步 package manifest、lockfile、README 安装示例、Marketplace/Host 版本契约和 CHANGELOG；复用刚完成的最终 VS Code normal/TS7 回归，不重复执行全量测试。
 - `npm run build` 通过；已生成 `oak-assistant-new-3.2.0.vsix`（749 files，6.07 MB），staging manifest 为 `oak-team.oak-assistant-new@3.2.0`，并确认 VSIX 内含新 `lessModule`/`virtualRender` Oak CLI runtime。
+- Oak CLI 提交 `fdbf874` 和插件提交 `2bd8a0e` 已推送；注释 tag `v3.2.0` 已推送；Marketplace 已成功发布 `oak-team.oak-assistant-new v3.2.0`。
 
 ## 2026-07-20：普通 Render LESS 嵌套作用域补充
 
