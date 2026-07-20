@@ -5,6 +5,7 @@
 - 用户要求发布新版本，按连续补丁版本从 `3.2.1` 更新为 `3.2.2`。
 - Oak CLI 父 scope 修复提交 `162954b` 已推送；插件版本、README、CHANGELOG 和版本契约已同步，复用刚完成的最终 normal/TS7 Host 回归，不重复测试。
 - `npm run build` 通过并生成 `oak-assistant-new-3.2.2.vsix`（749 files，6.07 MB）；staging manifest 为 `3.2.2`，内置 runtime 已确认包含 selector prefix scope 合并逻辑。
+- 插件提交 `7793097` 和注释 tag `v3.2.2` 已推送；Marketplace 已成功发布 `oak-team.oak-assistant-new v3.2.2`。
 
 ## 2026-07-20：Render LESS CSS 向上作用域查找
 

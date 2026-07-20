@@ -6,7 +6,7 @@
 
 - [completed] U1：把补丁版本从 `3.2.1` 更新为 `3.2.2`，同步 manifest、lockfile、README、CHANGELOG 和版本契约。
 - [completed] U2：编译并生成 VSIX，核对 staging manifest 和内置 Oak CLI runtime。
-- [in_progress] U3：提交推送插件，创建并推送 `v3.2.2` tag，发布 Marketplace。
+- [completed] U3：提交推送插件，创建并推送 `v3.2.2` tag，发布 Marketplace。
 
 ## 2026-07-20 Render LESS CSS 向上作用域查找
 
