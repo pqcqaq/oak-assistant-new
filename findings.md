@@ -8,7 +8,7 @@
 - LESS class 默认下划线由 `StyleLinksController` 的 `textDecoration: underline solid` 提供；i18n 应复用同一装饰选项，而不是修改语义 token 颜色。
 - VS Code 可以展示源码中正常的 JSDoc 链接，但 Oak 插件 QuickInfo 和 WXML `typescript.tsserverRequest` 都不能可靠保留自定义 target；公共 WXML protocol 因此需要显式 `i18nDefinitions` 字段。
 - 最终实现由 Oak CLI 对 Render/WXML definition 统一返回 locale JSON 字段，并给 WXML hover 返回显式 `i18nDefinitions`；插件的 Render hover provider 复用 definition 结果生成 Markdown 文件链接，避免复制 key 解析规则。
-- 下划线控制器先轻量扫描独立 `t(`，再通过 definition provider 验证至少存在一个 JSON target；这避免给 `helper.t(...)`、动态 key 和缺失 key 画链接样式。
+- 下划线控制器先轻量扫描静态 key 参数，再通过 definition provider 验证至少存在一个 JSON target；范围只覆盖 key 文本，不覆盖 `t`/`this.t` 函数名，也避免给 `helper.t(...)`、动态 key 和缺失 key 画链接样式。
 - OakComponent `index.ts` 需要独立的 component receiver：Oak CLI 通过 `analyzeOakComponent` 确认文件所有权后只匹配 `this.t(...)`，插件也只扫描该调用形态；这避免把任意类或普通对象的 `.t(...)` 当作 Oak i18n。
 
 ## 2026-07-20：统一 Render 合同与内置 Oak CLI runtime

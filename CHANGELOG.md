@@ -2,6 +2,12 @@
 
 All notable changes to the "oak-assistant" extension are documented in this file.
 
+## [3.1.3] - 2026-07-20
+
+- Fixed i18n hover and navigation to target the static key argument instead of the `t` function name.
+- Preserved the default TypeScript hover and definition behavior for `t` and `this.t` themselves.
+- Underlined the complete key text and kept locale JSON links available from the key.
+
 ## [3.1.2] - 2026-07-20
 
 - Added clickable locale JSON definitions, Ctrl+click navigation, and solid underlines for static `t(...)` calls.

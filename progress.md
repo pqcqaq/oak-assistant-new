@@ -1,5 +1,10 @@
 # oak-assistant 进度记录
 
+## 2026-07-20：3.1.3 i18n key hover 修正
+
+- 修正 i18n hover、definition 和下划线的目标范围：从 `t`/`this.t` 函数名改为静态 key 文本，保留 TypeScript 默认函数 hover。
+- 真实 VS Code 1.129 normal/TS7 fallback、Oak CLI 专项 7/7、插件契约 178/178 均通过。
+
 ## 2026-07-20：i18n Hover 可点击定义与链接样式
 
 - 已同步 oak-skills 并读取 Oak frontend i18n、规划规则；开始 I1 真实 Extension Host 红灯。

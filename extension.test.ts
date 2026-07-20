@@ -1272,10 +1272,10 @@ test('collects standalone i18n calls for the shared link decoration path', () =>
     const ranges = __test.collectI18nCallRanges(vscodeStub, document);
 
     assert.equal(ranges.length, 2);
-    assert.equal(ranges[0].start.character, source.indexOf('t('));
+    assert.equal(ranges[0].start.character, source.indexOf('title'));
     assert.equal(
         ranges[1].start.character,
-        source.lastIndexOf('t(')
+        source.indexOf('other')
     );
     assert.equal(
         __test.createStyleLinkDecorationOptions(vscodeStub).textDecoration,
@@ -1303,7 +1303,7 @@ test('collects only this.t calls from OakComponent index files', () => {
             document.offsetAt(ranges[0].start),
             document.offsetAt(ranges[0].end)
         ),
-        't'
+        'title'
     );
-    assert.equal(document.offsetAt(ranges[0].start), source.indexOf("t('title')"));
+    assert.equal(document.offsetAt(ranges[0].start), source.indexOf('title'));
 });

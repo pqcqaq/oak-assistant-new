@@ -13,8 +13,8 @@ interface OakRenderRuntime {
 const renderRuntime = requireOakCliExport<OakRenderRuntime>(
     'render-types/runtime'
 );
-const I18N_CALL_PATTERN = /(^|[^\w$.])t\s*\(/gmu;
-const COMPONENT_I18N_CALL_PATTERN = /\bthis\.t\s*\(/gmu;
+const I18N_CALL_PATTERN = /(^|[^\w$.])t\s*\(\s*(['"`])([^'"`]+)\2/gmu;
+const COMPONENT_I18N_CALL_PATTERN = /\bthis\.t\s*\(\s*(['"`])([^'"`]+)\1/gu;
 
 function isOakComponentDocument(document: vscodeTypes.TextDocument): boolean {
     return /^index\.tsx?$/iu.test(path.basename(document.uri.fsPath))
@@ -44,13 +44,13 @@ function collectI18nCallRanges(
     pattern.lastIndex = 0;
     let match: RegExpExecArray | null;
     while ((match = pattern.exec(source))) {
-        const start = match.index + (
-            isOakComponentDocument(document)
-                ? match[0].lastIndexOf('t')
-                : match[1]?.length || match[0].indexOf('t')
-        );
+        const key = isOakComponentDocument(document) ? match[2] : match[3];
+        if (!key) {
+            continue;
+        }
+        const start = match.index + match[0].lastIndexOf(key);
         const startPosition = document.positionAt(start);
-        const endPosition = document.positionAt(start + 1);
+        const endPosition = document.positionAt(start + key.length);
         ranges.push(new vscode.Range(
             startPosition.line,
             startPosition.character,
@@ -122,16 +122,12 @@ async function getI18nHover(
         if (isOakComponentDocument(document) !== componentCall) {
             continue;
         }
-        const nameOffset = start + (
-            componentCall
-                ? match[0].lastIndexOf('t')
-                : match[0].indexOf('t')
-        );
-        if (offset < nameOffset || offset > nameOffset + 1) {
+        const keyOffset = start + match[0].lastIndexOf(match[2]);
+        if (offset < keyOffset || offset > keyOffset + match[2].length) {
             continue;
         }
-        const startPosition = document.positionAt(nameOffset);
-        const endPosition = document.positionAt(nameOffset + 1);
+        const startPosition = document.positionAt(keyOffset);
+        const endPosition = document.positionAt(keyOffset + match[2].length);
         const range = new vscode.Range(
             startPosition.line,
             startPosition.character,

@@ -714,7 +714,7 @@ async function run() {
 
     const extension = vscode.extensions.getExtension(EXTENSION_ID);
     assert.ok(extension, `${EXTENSION_ID} was not loaded in the Extension Host.`);
-    assert.equal(extension.packageJSON.version, '3.1.2');
+    assert.equal(extension.packageJSON.version, '3.1.3');
     assert.equal(
         extension.packageJSON.repository?.url,
         'https://github.com/pqcqaq/oak-assistant-new'
@@ -910,7 +910,7 @@ async function run() {
             );
             const sharedHover = await waitForHoverText(
                 nestedRenderDocument,
-                nestedRenderDocument.getText().indexOf("t('shared')") + 1,
+                nestedRenderDocument.getText().indexOf("t('shared')") + "t('".length,
                 (text) => /zh_CN:.*shared/iu.test(text) && /en_US:.*shared en/iu.test(text),
                 `${project} render i18n hover`
             );
@@ -921,6 +921,13 @@ async function run() {
                 /\[(?:zh_CN|en_US):[^\]]+\]\((?:file|command):/u
             );
             if (project === 'alpha') {
+                const renderFunctionHover = await waitForHoverText(
+                    nestedRenderDocument,
+                    nestedRenderDocument.getText().indexOf("t('shared')") + 1,
+                    (text) => /t\(key: string/iu.test(text),
+                    'Render t default TypeScript hover'
+                );
+                assert.doesNotMatch(renderFunctionHover, /\[(?:zh_CN|en_US):/u);
                 const componentDocument = await vscode.workspace.openTextDocument(
                     vscode.Uri.file(path.join(
                         workspacePath,
@@ -933,8 +940,15 @@ async function run() {
                     ))
                 );
                 await vscode.window.showTextDocument(componentDocument, { preview: false });
+                const componentFunctionHover = await waitForHoverText(
+                    componentDocument,
+                    componentDocument.getText().indexOf("this.t('shared')") + 'this.'.length,
+                    (text) => /t\(key: string/iu.test(text),
+                    'OakComponent this.t default TypeScript hover'
+                );
+                assert.doesNotMatch(componentFunctionHover, /\[(?:zh_CN|en_US):/u);
                 const componentTranslationOffset = componentDocument.getText()
-                    .indexOf("this.t('shared')") + 'this.'.length;
+                    .indexOf("this.t('shared')") + "this.t('".length;
                 const componentTranslationHover = await waitForHoverText(
                     componentDocument,
                     componentTranslationOffset,
@@ -965,12 +979,12 @@ async function run() {
                 );
                 assert.ok(
                     componentTranslationLinkRanges.some((range) => (
-                        componentDocument.getText(range) === 't'
+                        componentDocument.getText(range) === 'shared'
                         && componentDocument.offsetAt(range.start) === componentTranslationOffset
                     )),
                     'Expected OakComponent this.t to receive the default link underline range.'
                 );
-                const sharedOffset = nestedRenderDocument.getText().indexOf("t('shared')") + 1;
+                const sharedOffset = nestedRenderDocument.getText().indexOf("t('shared')") + "t('".length;
                 const sharedDefinitions = await vscode.commands.executeCommand(
                     'vscode.executeDefinitionProvider',
                     nestedRenderDocument.uri,
@@ -994,8 +1008,8 @@ async function run() {
                 );
                 assert.ok(
                     sharedLinkRanges.some((range) => (
-                        nestedRenderDocument.getText(range) === 't'
-                        && nestedRenderDocument.offsetAt(range.start) === sharedOffset - 1
+                        nestedRenderDocument.getText(range) === 'shared'
+                        && nestedRenderDocument.offsetAt(range.start) === sharedOffset
                     )),
                     'Expected render i18n call to receive the default link underline range.'
                 );
@@ -1986,7 +2000,7 @@ async function run() {
     );
     const xmlI18nHover = await waitForHoverText(
         document,
-        document.getText().indexOf("t('title')") + 1,
+        document.getText().indexOf("t('title')") + "t('".length,
         (text) => /zh_CN:\s*标题/u.test(text) && /en_US:\s*Title/u.test(text),
         'WXML render i18n hover'
     );
@@ -1999,7 +2013,7 @@ async function run() {
     const xmlI18nDefinitions = await vscode.commands.executeCommand(
         'vscode.executeDefinitionProvider',
         document.uri,
-        document.positionAt(document.getText().indexOf("t('title')") + 1)
+        document.positionAt(document.getText().indexOf("t('title')") + "t('".length)
     );
     assert.ok(
         (xmlI18nDefinitions || []).some((definition) => (
@@ -2015,7 +2029,7 @@ async function run() {
         document
     );
     assert.ok(
-        xmlI18nLinkRanges.some((range) => document.getText(range) === 't'),
+        xmlI18nLinkRanges.some((range) => document.getText(range) === 'title'),
         'Expected XML i18n call to receive the default link underline range.'
     );
     console.log('PASS WXML render i18n diagnostics and hover');
@@ -2048,7 +2062,7 @@ async function run() {
     );
     const wxmlHover = await waitForHoverText(
         wxmlDocument,
-        wxmlDocument.getText().indexOf("t('wxmlTitle')") + 1,
+        wxmlDocument.getText().indexOf("t('wxmlTitle')") + "t('".length,
         (text) => /zh_CN:\s*WXML 标题/u.test(text) && /en_US:\s*WXML Title/u.test(text),
         'WXML extension render i18n hover'
     );
