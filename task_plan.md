@@ -6,7 +6,7 @@
 
 - [completed] V1：同步 manifest、lockfile、README、capabilities、CHANGELOG 和版本契约到 `3.2.7`。
 - [completed] V2：构建并打包 VSIX，核对性能 runtime 与 staging manifest。
-- [in_progress] V3：提交推送、创建并推送 `v3.2.7` tag、发布 Marketplace，并记录发布结果。
+- [completed] V3：提交推送、创建并推送 `v3.2.7` tag、发布 Marketplace，并记录发布结果。
 
 ### 约束
 

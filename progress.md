@@ -6,6 +6,8 @@
 - manifest、lockfile、README、capabilities、CHANGELOG、Marketplace 契约和真实 Host 版本断言已同步；正在构建 VSIX 并核对 staging 内容。
 - `npm run package:vsix` 已生成 `oak-assistant-new-3.2.7.vsix`（750 files，6.08 MB）；包内 manifest 为 `oak-team.oak-assistant-new@3.2.7`，并包含编译后的 performance、i18n-links、completion 和 TypeScript runtime。
 - Marketplace 定向契约 4/4 通过；准备提交、推送、tag 和正式发布。
+- 性能重构和版本提交 `b797b6a perf: reduce editor background work` 已推送到 `main`，注释 tag `v3.2.7` 已创建并推送。
+- 已使用核验后的 `oak-assistant-new-3.2.7.vsix` 成功发布 Marketplace：`oak-team.oak-assistant-new v3.2.7`。
 
 ## 2026-07-21：插件性能重构与复测
 
