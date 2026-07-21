@@ -2192,6 +2192,7 @@ async function run() {
         const document = await vscode.workspace.openTextDocument(
             vscode.Uri.file(existingDocument)
         );
+        await vscode.window.showTextDocument(document, { preview: false });
         assertAnalysisFailureDiagnostic(document, extensionApi);
         const analysis = extensionApi.analyzeDocument(document);
         assert.equal(
@@ -2227,6 +2228,33 @@ async function run() {
             `bindings=${analysis.wxmlAnalysis.bindings.length}`,
             `semanticTokens=${analysis.semanticTokens.length}`,
         ].join(' '));
+        const oakFullpathStart = document.getText().indexOf('oakFullpath');
+        if (oakFullpathStart >= 0) {
+            const oakFullpathPosition = document.positionAt(oakFullpathStart + 2);
+            const oakFullpathHovers = await vscode.commands.executeCommand(
+                'vscode.executeHoverProvider',
+                document.uri,
+                oakFullpathPosition
+            );
+            const oakFullpathHoverText = getHoverText(oakFullpathHovers);
+            assert.match(
+                oakFullpathHoverText,
+                /oakFullpath[^\n]*string/u,
+                `Oak runtime oakFullpath must retain its string type in real template hover: ${oakFullpathHoverText}`
+            );
+            await new Promise((resolve) => setTimeout(resolve, 350));
+            const oakFullpathDiagnostics = vscode.languages.getDiagnostics(document.uri)
+                .filter((diagnostic) => (
+                    String(diagnostic.code).replace(/^TS/u, '') === '2339'
+                    && document.getText(diagnostic.range).includes('oakFullpath')
+                ));
+            assert.deepEqual(
+                oakFullpathDiagnostics,
+                [],
+                `oakFullpath must not receive TS2339: ${formatDiagnostics(oakFullpathDiagnostics)}`
+            );
+            console.log('PASS OakComponentData oakFullpath is typed in the real Extension Host');
+        }
         if (
             existingDocument.replace(/\\/gu, '/').includes(
                 '/TripSlayer/src/pages/frontend/tripResult/list/index.xml'

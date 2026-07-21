@@ -2,6 +2,12 @@
 
 All notable changes to the "oak-assistant" extension are documented in this file.
 
+## [3.2.8] - 2026-07-22
+
+- Preserved precise Oak runtime WXML types such as `oakFullpath: string` when an editor TypeScript program cannot resolve the `WechatMiniprogram` property constraint.
+- Fixed generated Render unions containing function and constructor signatures so they no longer emit TS1385 or TS1386.
+- Added real Extension Host coverage for runtime WXML hover and diagnostics.
+
 ## [3.2.7] - 2026-07-21
 
 - Added a reproducible real Extension Host performance matrix with structured cold/warm/cache-refresh samples for XML, WXML, Render, LESS, i18n, commands, decorations, and multi-project workflows.
