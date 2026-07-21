@@ -1,5 +1,31 @@
 # oak-assistant 进度记录
 
+## 2026-07-21：Oak Assistant 3.2.6 发布
+
+- 用户要求补丁版本增加 `0.0.1` 并发布，目标版本为 `3.2.6`。
+- 复用刚完成的 Render 60/60、95.63% 行覆盖率及真实 VS Code normal/TS7 Host；发布阶段只做 build、版本契约、VSIX 内容和 Marketplace 验证。
+- manifest、lockfile、README、capabilities、CHANGELOG、Marketplace 契约和真实 Host 版本断言均已同步到 `3.2.6`；`npm run test:contracts` 180/180 通过。
+- `npm run package:vsix` 已生成 `oak-assistant-new-3.2.6.vsix`（749 files，6.08 MB）；归档 manifest 为 `oak-team.oak-assistant-new 3.2.6`，内置 Oak CLI `lessModule.js` / `virtualRender.js` 已核对包含本次两处 runtime。
+
+## 2026-07-21：Render LESS import 与静态方括号作用域
+
+- 已同步并读取 Oak 框架规则；当前工作区干净，`oak-cli` / `oak-general-business` 各自仅有一个历史 ahead commit，无未提交修改。
+- 已确认现有规则明确要求基于 Less 编译后的有效 selector 分析 imports、mixin、插值与 source map；本轮不会修改业务组件。
+- 正在建立 `@import + 本地嵌套类` 与 `Styles['article-selected']` 的修复前真实 Host/编译契约。
+- 已从生产源码确认静态方括号缺陷是 scoped edit visitor 的节点种类遗漏；尚未修改实现，先补红灯。
+- 已用 `oak-cli/lib` 直接分析真实 `my/info/web.pc.tsx`：输出只有空 `OakLessType`，dependency 只有入口 Less，确认问题可重复；深层 `@oak-frontend-base` alias import 是触发点。
+- 已定位现有测试缺口：只有相对 import，没有 tsconfig paths alias 递归；将先在 Oak CLI 契约和真实 Host 同时补红灯。
+- 首个跨三个文件的测试补丁因 Host fixture 上下文不匹配而未应用；已确认无部分写入，改为小补丁继续。
+- 修复前 Oak CLI 定向契约已运行：递归 alias import 用例按预期生成空接口并失败；普通嵌套用例原断言仍通过，因此追加虚拟代码 receiver 断言，直接锁定静态方括号必须改写为 scoped binding。
+- 生产实现首次编译仅有 `pathsBasePath` 的公开类型过宽错误，已用局部交叉接口窄化；未改变运行时方案。
+- 首次真实 OGB 复核暴露 exact/wildcard 同名 alias 优先级，已在契约中补精确项在前的排列并让通配目录覆盖。
+- Oak CLI 定向 2/2 已通过，覆盖 tsconfig extends、exact/wildcard 冲突、多路径 fallback、扩展配置缓存失效、alias source map、静态字符串/模板方括号与动态索引反例。
+- 真实 OGB API 复核已恢复：`my/info` 两个平台各 29 个 class，`user/info` 各 30 个，`container/header/body` 均存在；`articleMenu/detail` 的 `article-selected` 也存在。
+- 完整 Render 覆盖率门禁 60/60 通过，总行 95.63%、函数 98.73%。
+- 最终真实 VS Code 1.129 normal Host 与 TS7 fallback Host 均退出码 0；alias import class 补全/定义、静态方括号诊断/定义及既有能力全部通过。
+- OGB 有效编译诊断建立 5 virtual / 5 style；本次目标 class 无 TS2339。另有 15 条 helper/外部组件 DOM 边界诊断，其中 `.editor .input` 是真实 selector 不匹配，未在本轮放宽规则或修改业务代码。
+- Oak 规则库已补充 Render Less tsconfig alias / extends / 缓存依赖规则，以 `0075853 docs: record render Less alias resolution` 提交并推送。
+
 ## 2026-07-21：Oak Assistant 3.2.5 发布
 
 - 用户要求在局部 JSX 容器 LESS 作用域修复后发布补丁版本，目标版本为 `3.2.5`。

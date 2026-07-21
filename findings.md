@@ -1,5 +1,18 @@
 # 虚拟 TSX 类型重构发现
 
+## 2026-07-21：Render LESS import 与静态方括号作用域
+
+- 用户提供的 `oak-general-business` 样例显示，入口 `*.module.less` 首行存在 `@import` 时，`createOakLessModules()` 生成空 `OakLessType`，连入口自身 `.container` 都丢失；正确结果必须来自完整 Less 编译树而非只处理某个导入节点。
+- `articleMenu/detail/web.pc.tsx` 的 `Styles.article` 已获得 `.container .menu` 祖先 scope，而同一 JSX 元素的 `Styles['article-selected']` 仍落在根 scope，说明 selector IR 已正确，遗漏集中在虚拟 Render 对 `ElementAccessExpression` receiver 的识别/重写。
+- Oak CLI 规则要求入口与有效递归 imports 的最终 selector 都参与分析，并保留 source map 到真实定义；静态方括号访问应与点访问共享 receiver 计算，动态索引必须继续跳过。
+- 源码已确认方括号遗漏点：`virtualRender.ts#getModuleClassName()` 能识别静态 `ElementAccessExpression`，但 `createScopedLessRenderEdits()` 的 visitor 只处理 `PropertyAccessExpression`，因此 class 表达式分析正确、receiver scope 重写却没有执行。
+- 用当前编译产物直接调用报告中的 `my/info/web.pc.tsx` 已稳定复现空接口。入口 `web.pc.module.less` 相对导入 `src/config/styles/web/index.less`，后者再导入 `@oak-frontend-base/config/styles/web/index.less`；Render 入口没有向 `analyzeLessFile()` 传 alias，深层导入失败后整个 analysis 进入 catch，`createOakLessModules()` 又未暴露错误而生成空 scope，dependency 也只剩入口文件。
+- 修复需覆盖两层语义：可解析的项目别名 import 必须递归编译并进入 dependency/source map；暂时不可解析的 import 不应清空同文件剩余本地 selector，编辑态需要容错地保留入口可分析部分。
+- 现有 Oak CLI 契约只覆盖 `web.module.less -> ./shared.module.less` 相对导入，且已经断言 imported `sharedClass`；缺口是 `tsconfig compilerOptions.paths` alias 和递归 alias import。真实项目 `tsconfig.es.paths.json` 明确提供 `@oak-frontend-base/* -> node_modules/oak-frontend-base/es/*`，目标 Less 文件存在。
+- 共享 `LessAnalyzeOptions` 已有 `resolveAlias`（甚至保留了尚未消费的 `resolveAliasProvider`）且同步 Less FileManager 已实现 alias 加载，所以无需新增第二套 Less parser；Render 层只需把最近 tsconfig 的路径映射规范化后传入共享分析器。
+- 第一次真实业务绿灯复核仍为空，进一步定位为 paths 冲突：`@oak-frontend-base` 精确项先映射到 `.../es/index`，`@oak-frontend-base/*` 通配项后映射到 `.../es/*`；两者规范化成同一 alias 名时必须由通配目录覆盖精确文件，才能拼接 `config/styles/...` 后缀。
+- 有效 OGB 全项目诊断建立了 5 个 virtual render / 5 个 style module；目标 `container/header/body/article-selected` 不再出现 TS2339。`user/info` 剩余 15 条是独立作用域边界：本地 helper 返回值经数组和 JSX prop 交给外部 `List.Item`，静态分析无法证明外部组件的 DOM 插入位置；其中移动端 `Styles.input` 的 Less 选择器明确是 `.editor .input`，而 JSX 没有 `.editor` 祖先，属于真实错误，不能靠 import 修复掩盖。
+
 ## 2026-07-21：Render LESS 局部 JSX 数组
 
 - `pay/detail/web.tsx` 和 `web.pc.tsx` 的 `BtnPart2` 先初始化为 `React.ReactElement[]`，通过多次 `push(...)` 加入带 `Styles.btnWechatPay` / `Styles.btnItem` 的 JSX，最后在 `<div className={Styles.btn}>{BtnPart2}</div>` 中插入。

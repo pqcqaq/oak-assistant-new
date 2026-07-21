@@ -714,7 +714,7 @@ async function run() {
 
     const extension = vscode.extensions.getExtension(EXTENSION_ID);
     assert.ok(extension, `${EXTENSION_ID} was not loaded in the Extension Host.`);
-    assert.equal(extension.packageJSON.version, '3.2.5');
+    assert.equal(extension.packageJSON.version, '3.2.6');
     assert.equal(
         extension.packageJSON.repository?.url,
         'https://github.com/pqcqaq/oak-assistant-new'
@@ -1388,6 +1388,36 @@ async function run() {
             '<span className={Styles.'.length
         );
         assert.ok(importedScopeCompletions.includes('sharedRoot'));
+        const aliasedScopeCompletions = await waitForCompletion(
+            renderDocument,
+            '<span className={Styles.aliasedChild',
+            'aliasedChild',
+            '<span className={Styles.'.length
+        );
+        assert.ok(aliasedScopeCompletions.includes('aliasedRoot'));
+        const aliasedClassOffset = renderDocument.getText().indexOf('Styles.aliasedChild')
+            + 'Styles.'.length;
+        const aliasedClassDefinitions = await vscode.commands.executeCommand(
+            'vscode.executeDefinitionProvider',
+            renderDocument.uri,
+            renderDocument.positionAt(aliasedClassOffset + 2)
+        );
+        assert.ok(
+            aliasedClassDefinitions?.length,
+            'Expected a definition for a class emitted by an aliased LESS import.'
+        );
+        const aliasedClassTarget = getDefinitionTarget(aliasedClassDefinitions[0]);
+        assert.match(
+            aliasedClassTarget.uri.fsPath,
+            /fixture-theme[\\/]palette\.less$/u
+        );
+        const aliasedClassDocument = await vscode.workspace.openTextDocument(
+            aliasedClassTarget.uri
+        );
+        assert.equal(
+            aliasedClassDocument.getText(aliasedClassTarget.range),
+            'aliasedChild'
+        );
         const styleDiagnostics = await waitForTypeScriptDiagnostics(
             renderDocument.uri,
             (current) => current.some((diagnostic) => (
@@ -1538,6 +1568,25 @@ async function run() {
                     === selectorTokenOffset(caseName, className)
             )), false, `${caseName} must be accepted by the selector matcher.`);
         }
+        const elementAccessOffset = selectorSource.indexOf("Styles['article-selected']")
+            + "Styles['".length;
+        assert.equal(selectorDiagnostics.some((diagnostic) => (
+            String(diagnostic.code) === '2339'
+            && selectorDocument.offsetAt(diagnostic.range.start) === elementAccessOffset
+        )), false, 'Static element access must inherit the same JSX ancestor scope.');
+        const elementAccessDefinitions = await vscode.commands.executeCommand(
+            'vscode.executeDefinitionProvider',
+            selectorDocument.uri,
+            selectorDocument.positionAt(elementAccessOffset + 2)
+        );
+        assert.ok(
+            elementAccessDefinitions?.length,
+            'Expected a LESS definition for static element access.'
+        );
+        assert.match(
+            getDefinitionTarget(elementAccessDefinitions[0]).uri.fsPath,
+            /selectorProbe[\\/]web\.module\.less$/u
+        );
         console.log('PASS Render LESS compound, combinator, union, global, and camelCase selectors');
         const helperScopeRenderPath = path.join(
             workspacePath,

@@ -306,6 +306,9 @@ function createTestWorkspace(options: any = {}) {
             '        <div className={Styles.sharedRoot}>',
             '            <span className={Styles.sharedChild} />',
             '        </div>',
+            '        <div className={Styles.aliasedRoot}>',
+            '            <span className={Styles.aliasedChild} />',
+            '        </div>',
             '    );',
             '}',
             '',
@@ -338,12 +341,20 @@ function createTestWorkspace(options: any = {}) {
     fs.writeFileSync(
         path.join(renderProbePath, 'shared.module.less'),
         [
+            '@import "@fixture-theme/palette.less";',
             '.sharedClass { justify-content: center; }',
             '.sharedRoot {',
             '    .sharedChild { justify-content: center; }',
             '}',
             '',
         ].join('\n'),
+        'utf8'
+    );
+    const fixtureThemePath = path.join(workspacePath, 'src', 'fixture-theme');
+    fs.mkdirSync(fixtureThemePath, { recursive: true });
+    fs.writeFileSync(
+        path.join(fixtureThemePath, 'palette.less'),
+        '.aliasedRoot { .aliasedChild { color: purple; } }\n',
         'utf8'
     );
     const selectorProbePath = path.join(
@@ -406,6 +417,9 @@ function createTestWorkspace(options: any = {}) {
             '        <div data-case="global-parent" className={Styles.card}>',
             '            <span data-case="global-child" className={Styles.noData} />',
             '        </div>',
+            '        <div className={Styles.articleRoot}>',
+            "            <span data-case=\"element-access-valid\" className={`${Styles.article} ${Styles['article-selected']}`} />",
+            '        </div>',
             '        <span data-case="camel-valid" className={Styles.hyphenClass} />',
             '    </>;',
             '}',
@@ -423,6 +437,12 @@ function createTestWorkspace(options: any = {}) {
             '.branchA { .commonChild { display: block; } .aOnly { display: block; } }',
             '.branchB { .commonChild { display: block; } .bOnly { display: block; } }',
             '.card :global(.ant-card-head) { min-height: 40px; }',
+            '.articleRoot {',
+            '    .article {',
+            '        display: block;',
+            '        &-selected { color: red; }',
+            '    }',
+            '}',
             '.hyphen-class { display: inline-flex; }',
             '.noData { margin-bottom: 10px; }',
             '',
@@ -692,12 +712,16 @@ function createTestWorkspace(options: any = {}) {
         JSON.stringify({
             compilerOptions: {
                 allowJs: true,
+                baseUrl: '.',
                 jsx: 'preserve',
                 module: 'esnext',
                 moduleResolution: 'bundler',
                 skipLibCheck: true,
                 strict: true,
                 target: 'esnext',
+                paths: {
+                    '@fixture-theme/*': ['src/fixture-theme/*'],
+                },
             },
             include: options.rootProjectOnly
                 ? [

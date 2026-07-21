@@ -1,5 +1,46 @@
 # 虚拟 TSX 框架类型重构计划
 
+## 2026-07-21 Oak Assistant 3.2.6 发布
+
+### 阶段
+
+- [completed] V1：同步 manifest、lockfile、README、CHANGELOG 和版本契约到 `3.2.6`。
+- [completed] V2：构建并打包 VSIX，核对内置 Oak CLI Less alias / 静态方括号 runtime。
+- [in_progress] V3：提交插件与 Oak CLI 修复，创建发布 tag，并发布 Marketplace。
+
+### 约束
+
+- 复用上一阶段已通过的 60/60 Render 覆盖率与真实 VS Code normal/TS7 Host，不重复重型测试。
+- 不修改 `oak-general-business` 业务代码。
+- 发布包必须使用当前本地编译后的 Oak CLI runtime，不依赖用户项目版本。
+
+## 2026-07-21 Render LESS import 与静态方括号作用域
+
+### 目标
+
+修复标准 Render 的 CSS Module LESS 分析：带 `@import` 的入口必须保留当前文件本地 selector，并递归纳入有效导入；`Styles['class-name']` 与 `Styles.className` 必须获得完全相同的 JSX 祖先作用域、诊断、补全和定义映射。
+
+### 阶段
+
+- [completed] L1：用 `oak-general-business` 报告样例建立 Oak CLI 契约与真实 VS Code Host 红灯，定位 import 清空和 element access 漏写路径。
+- [completed] L2：修复 LESS 编译结果/导入递归处理与静态方括号 receiver 重写，保持 source map、缓存和 debug 产物一致。
+- [completed] L3：运行专项契约、业务样例只读诊断与一次最终 normal/TS7 真实 Host 回归，审计 diff 和工作区状态。
+
+### 约束
+
+- 不修改 `oak-general-business` 业务代码来规避诊断。
+- 导入语义以 Less 编译后的有效 selector 为准；既要保留入口本地类，也要纳入递归导入产生的类，并保持原始定义位置。
+- 仅对静态字符串方括号访问做类型作用域重写；动态索引不伪造 class。
+- 重型真实 Host 只在修复前、修复后各执行一次。
+
+### 遇到的错误
+
+| 错误 | 尝试次数 | 处理 |
+| --- | ---: | --- |
+| 首个跨仓库测试补丁在 Host fixture 的共享 Less 上下文未匹配 | 1 | 整组未应用；改为按仓库、按小段精确补丁，不重复大块补丁 |
+| alias 配置首次编译将 TypeScript 内部 `pathsBasePath` 宽联合直接传给 `path.resolve` | 1 | 用 `CompilerOptions & { pathsBasePath?: string }` 明确窄化运行时字段 |
+| Oak CLI 规则库对应说明是超长单行，短片段替换无法匹配 | 1 | 整组未应用；改为在明确小节增加独立 bullet，不改写原超长行 |
+
 ## 2026-07-21 Oak Assistant 3.2.5 发布
 
 ### 阶段

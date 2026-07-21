@@ -2,6 +2,12 @@
 
 All notable changes to the "oak-assistant" extension are documented in this file.
 
+## [3.2.6] - 2026-07-21
+
+- Resolved recursive Render LESS imports through the nearest TypeScript project's `baseUrl` and `paths`, including extended tsconfig files and exact/wildcard alias pairs.
+- Preserved local and imported CSS Module classes, source definitions, and cache invalidation dependencies when a LESS file imports aliased framework styles.
+- Applied JSX ancestor scopes consistently to dot access and static bracket access such as `Styles['article-selected']`, while leaving dynamic indexes unchanged.
+
 ## [3.2.5] - 2026-07-21
 
 - Propagated Render LESS selector scopes from local JSX array initializers and `array.push(...)` producers to every statically resolved JSX insertion site.
