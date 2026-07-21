@@ -1,5 +1,25 @@
 # oak-assistant 进度记录
 
+## 2026-07-21：Oak Assistant 3.2.5 发布
+
+- 用户要求在局部 JSX 容器 LESS 作用域修复后发布补丁版本，目标版本为 `3.2.5`。
+- Oak CLI 修复已以 `beeb834 fix: propagate render Less scopes through local containers` 提交并推送到 `dev`；其他并行工作区改动未纳入该提交。
+- 发布阶段复用刚完成的 LESS 定向 4/4、真实业务只读诊断和 normal/TS7 Host，不重复重型测试。
+- manifest、lockfile、README、CHANGELOG 和版本契约已同步到 `3.2.5`；`npm run build` 与 Marketplace 定向契约 4/4 通过。
+- `npm run package:vsix` 已生成 `oak-assistant-new-3.2.5.vsix`（749 files，6.08 MB）；包内 manifest 和 Oak CLI 局部 JSX 容器 runtime 已直接核对。
+
+## 2026-07-21：Render LESS 局部 JSX 容器
+
+- 已确认用户报告的 4 个诊断来自 `BtnPart2.push(JSX) -> {BtnPart2}` 的局部数组数据流，与上一轮本地 helper 函数调用链是相邻但独立的语义边界。
+- 尚未修改生产实现，正在增加真实 Host 红灯。
+- 修复前 `npm run test:vscode` 在 `array-item-valid` 的 `btnItem` 补全处按预期超时，当时只有 `btn/directRoot/root` 候选；原有 helper 跨边界用例先通过。
+- Oak CLI 已新增独立编译契约，覆盖多参数 `push`、数组字面量初始化、单一有效插入点以及同一容器的混合插入点。
+- Oak CLI 已建立跟踪函数内非重名局部变量与 JSX 子表达式消费点的映射；`push` 参数或数组字面量中的 JSX 优先接入所有容器消费点，再拼接 helper 外层调用链。
+- 新 Oak CLI 容器契约已通过。真实 `pay/detail/web.tsx` / `web.pc.tsx` 只读诊断从 19 个降为 15 个，目标 `btnWechatPay` 2 处和 `btnItem` 2 处全部消失；剩余均为已确认的真实 LESS 缺失/作用域不匹配。
+- LESS 定向回归 4/4 通过，包含旧嵌套作用域、完整 selector、helper 调用链和新局部 JSX 容器。
+- 修复后 `npm run test:vscode` 已通过，真实 VS Code 1.129 normal Host 验证 `btnItem/btnWechatPay` 补全、无诊断和混合插入点反例，TS7 fallback Host 同时通过。
+- Oak 规则库已更新局部 JSX 容器边界，提交 `5881de9` 已推送。
+
 ## 2026-07-21：Oak Assistant 3.2.4 发布
 
 - 用户要求在 helper 跨边界 LESS 作用域修复后发布补丁版本，目标版本为 `3.2.4`。

@@ -714,7 +714,7 @@ async function run() {
 
     const extension = vscode.extensions.getExtension(EXTENSION_ID);
     assert.ok(extension, `${EXTENSION_ID} was not loaded in the Extension Host.`);
-    assert.equal(extension.packageJSON.version, '3.2.4');
+    assert.equal(extension.packageJSON.version, '3.2.5');
     assert.equal(
         extension.packageJSON.repository?.url,
         'https://github.com/pqcqaq/oak-assistant-new'
@@ -1557,6 +1557,8 @@ async function run() {
             ['direct-helper-valid', 'directChild'],
             ['arrow-valid', 'child'],
             ['call-valid', 'callChild'],
+            ['array-item-valid', 'btnItem'],
+            ['array-wechat-valid', 'btnWechatPay'],
         ]) {
             const completions = await helperCompletion(caseName, className);
             assert.ok(
@@ -1572,11 +1574,14 @@ async function run() {
         };
         const helperScopeDiagnostics = await waitForTypeScriptDiagnostics(
             helperScopeDocument.uri,
-            (current) => current.some((diagnostic) => (
+            (current) => [
+                ['mixed-invalid', 'mixedChild'],
+                ['array-mixed-invalid', 'mixedArrayChild'],
+            ].every(([caseName, className]) => current.some((diagnostic) => (
                 String(diagnostic.code) === '2339'
                 && helperScopeDocument.offsetAt(diagnostic.range.start)
-                    === helperTokenOffset('mixed-invalid', 'mixedChild')
-            )),
+                    === helperTokenOffset(caseName, className)
+            ))),
             'render LESS helper component diagnostics'
         );
         for (const [caseName, className] of [
@@ -1584,6 +1589,8 @@ async function run() {
             ['direct-helper-valid', 'directChild'],
             ['arrow-valid', 'child'],
             ['call-valid', 'callChild'],
+            ['array-item-valid', 'btnItem'],
+            ['array-wechat-valid', 'btnWechatPay'],
         ]) {
             assert.equal(helperScopeDiagnostics.some((diagnostic) => (
                 String(diagnostic.code) === '2339'

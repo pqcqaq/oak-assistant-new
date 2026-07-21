@@ -1,5 +1,38 @@
 # 虚拟 TSX 框架类型重构计划
 
+## 2026-07-21 Oak Assistant 3.2.5 发布
+
+### 阶段
+
+- [completed] V1：更新 manifest、lockfile、README、CHANGELOG 和版本契约到 `3.2.5`。
+- [completed] V2：构建、打包 VSIX 并核对内置 Oak CLI 局部 JSX 容器 runtime。
+- [in_progress] V3：提交推送插件，创建并推送 `v3.2.5` tag，发布 Marketplace。
+
+## 2026-07-21 Render LESS 局部 JSX 容器反向作用域
+
+### 目标
+
+让 `BtnPart2.push(<... Styles.btnItem />)` 等先放入局部数组、后通过 `{BtnPart2}` 插入 JSX 的元素，能从所有真实插入点反向获得 LESS selector 作用域；任一插入点不满足 selector 时仍保留诊断。
+
+### 阶段
+
+- [completed] A1：增加真实 VS Code Host 红灯，覆盖数组 `push` 生产、JSX 插入和混合有效/无效插入点。
+- [completed] A2：在 Oak CLI 建立同一跟踪函数内的局部 JSX 容器生产/消费上下文，与已有 helper 调用链组合。
+- [completed] A3：补齐 Oak CLI 正反契约，只读复核 `oak-pay-business` 4 个诊断，完成最终 normal/TS7 Host 和 diff 审计。
+
+### 约束
+
+- 不修改 `oak-pay-business`。
+- 只跟踪同一本地函数内可静态解析的容器标识符和 JSX 插入点，不猜测跨函数可变别名。
+- 混合插入点继续生成 union receiver，利用 TypeScript 要求所有分支都存在 class。
+- 重型 Host 只在修复前、修复后各执行一次。
+
+### 遇到的错误
+
+| 错误 | 尝试次数 | 处理 |
+| --- | ---: | --- |
+| `getContextualTargets` 新增 AST 容器判断后未接收 `typescript`，首次编译 TS2304 | 1 | 将 TypeScript API 实例从作用域计算入口显式传入 |
+
 ## 2026-07-21 Oak Assistant 3.2.4 发布
 
 ### 阶段

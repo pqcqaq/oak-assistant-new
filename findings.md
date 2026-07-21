@@ -1,5 +1,12 @@
 # 虚拟 TSX 类型重构发现
 
+## 2026-07-21：Render LESS 局部 JSX 数组
+
+- `pay/detail/web.tsx` 和 `web.pc.tsx` 的 `BtnPart2` 先初始化为 `React.ReactElement[]`，通过多次 `push(...)` 加入带 `Styles.btnWechatPay` / `Styles.btnItem` 的 JSX，最后在 `<div className={Styles.btn}>{BtnPart2}</div>` 中插入。
+- 当前 helper 调用图只能在函数边界处继续寻找 DOM 父节点；`push` 参数中的 JSX 到达数组调用表达式后就丢失父 JSX，没有反向跟踪 `{BtnPart2}` 消费点。
+- 正确中间表示是把 `{BtnPart2}` 中的标识符作为一个透明上下文 site：数组元素的最外层 JSX 走到语法根时，跳到该标识符所在 JSX 容器，然后继续原 selector matcher。
+- 容器同时在 `.btn` 内外消费时，两个 site 会形成 `(OakLessType & OakLessType_btn) | OakLessType`，TypeScript 仍拒绝只存在于 `.btn` scope 的 class。
+
 ## 2026-07-21：Render LESS 辅助组件边界
 
 - Oak 规则库已明确记录现有限制：`--check-style-less` 只跟踪同一 Render 函数内的 JSX 祖先，不会把 `RenderPayChannel` / `OfflineAccount` 等本地 React 辅助组件的返回 DOM 与调用点连接。

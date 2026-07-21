@@ -2,6 +2,12 @@
 
 All notable changes to the "oak-assistant" extension are documented in this file.
 
+## [3.2.5] - 2026-07-21
+
+- Propagated Render LESS selector scopes from local JSX array initializers and `array.push(...)` producers to every statically resolved JSX insertion site.
+- Preserved diagnostics when the same local JSX container is rendered both inside and outside the required selector scope.
+- Removed the valid `btnWechatPay` and `btnItem` false positives in `oak-pay-business` while retaining unrelated real missing/scope diagnostics.
+
 ## [3.2.4] - 2026-07-21
 
 - Propagated Render LESS selector scopes through reachable local function, arrow, memo, and ordinary JSX helper call chains.
