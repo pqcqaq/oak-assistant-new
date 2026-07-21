@@ -6,7 +6,7 @@
 
 - [completed] V1：同步 manifest、lockfile、README、CHANGELOG 和版本契约到 `3.2.6`。
 - [completed] V2：构建并打包 VSIX，核对内置 Oak CLI Less alias / 静态方括号 runtime。
-- [in_progress] V3：提交插件与 Oak CLI 修复，创建发布 tag，并发布 Marketplace。
+- [completed] V3：提交插件与 Oak CLI 修复，创建发布 tag，并发布 Marketplace。
 
 ### 约束
 

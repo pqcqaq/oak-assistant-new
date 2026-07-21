@@ -6,6 +6,9 @@
 - 复用刚完成的 Render 60/60、95.63% 行覆盖率及真实 VS Code normal/TS7 Host；发布阶段只做 build、版本契约、VSIX 内容和 Marketplace 验证。
 - manifest、lockfile、README、capabilities、CHANGELOG、Marketplace 契约和真实 Host 版本断言均已同步到 `3.2.6`；`npm run test:contracts` 180/180 通过。
 - `npm run package:vsix` 已生成 `oak-assistant-new-3.2.6.vsix`（749 files，6.08 MB）；归档 manifest 为 `oak-team.oak-assistant-new 3.2.6`，内置 Oak CLI `lessModule.js` / `virtualRender.js` 已核对包含本次两处 runtime。
+- Oak CLI 修复已提交为本地 `b145142 fix: resolve render Less aliases and bracket scopes`；因该分支原本已有未推送的无关 commit，本轮未擅自推送 `oak-cli/dev`。
+- 插件发布提交 `028e0b5 fix: support aliased render Less imports` 已推送到 `main`，注释 tag `v3.2.6` 已创建并推送。
+- `npx --no-install vsce publish --packagePath oak-assistant-new-3.2.6.vsix` 已成功发布 `oak-team.oak-assistant-new v3.2.6`。
 
 ## 2026-07-21：Render LESS import 与静态方括号作用域
 
