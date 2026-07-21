@@ -1,5 +1,48 @@
 # 虚拟 TSX 框架类型重构计划
 
+## 2026-07-21 Oak Assistant 3.2.4 发布
+
+### 阶段
+
+- [completed] V1：更新 manifest、lockfile、README、CHANGELOG 和版本契约到 `3.2.4`。
+- [completed] V2：构建、打包 VSIX 并核对 staging manifest 与内置 Oak CLI helper scope runtime。
+- [in_progress] V3：提交推送插件，创建并推送 `v3.2.4` tag，发布 Marketplace。
+
+### 遇到的错误
+
+| 错误 | 尝试次数 | 处理 |
+| --- | ---: | --- |
+| 首个 VSIX `tar -tf | rg` 路径正则未命中已存在的 runtime 文件 | 1 | 改为直接搜索 `oak-cli.*virtualRender`，再用精确 archive path 读取内容 |
+
+## 2026-07-21 Render LESS 辅助组件跨边界作用域
+
+### 目标
+
+让 `--check-style-less` 和 Oak Assistant 的普通 Render CSS Module 检查能跟随本地 React 辅助组件的 JSX 调用点，将调用者的真实 DOM 祖先作用域传递给辅助组件返回的 DOM，同时保留不满足作用域的调用点诊断。
+
+### 阶段
+
+- [completed] H1：审计 `oak-pay-business` 报告样例，建立真实 VS Code Extension Host 红灯，覆盖有效调用、无效调用和混合调用点。
+- [completed] H2：在 Oak CLI 建立本地组件返回根与 JSX 调用点的透明 DOM 上下文分析，加入缓存和递归保护。
+- [completed] H3：补齐 Oak CLI 正反契约，完成一次最终 normal/TS7 真实 Host 回归、业务样例复核和 diff 审计。
+
+### 约束
+
+- 不修改 `oak-pay-business` 业务代码来规避诊断。
+- 辅助组件只在可静态确定的本地 JSX 调用点上透明；外部组件、动态别名和无法证明的调用不猜测。
+- 同一辅助组件有任一可达调用点不满足必需 selector 时，对应 class 仍应报错。
+- 每个重型真实 Host 测试只在修复前、修复后各运行一次。
+
+### 遇到的错误
+
+| 错误 | 尝试次数 | 处理 |
+| --- | ---: | --- |
+| 首次规划补丁使用了错误的 `findings.md` / `progress.md` 一级标题，整组未应用 | 1 | 读取真实文件头后用精确标题重新补丁 |
+| PowerShell 下 `rg path/*.less` 的 glob 没有由 shell 展开 | 1 | 使用 `fd` 定位确切文件后直接读取 |
+| `collectRelevantElements` 的 `while` 变量在 `forEach` 闭包中丢失非空收窄，导致 TS18048 | 1 | 进入闭包前将 `callSites` 保存为局部常量 |
+| 首轮专项契约仅 `call-valid` 失败，普通 JSX 子表达式的调用点未登记 | 1 | 新增从任意 AST 子节点查找父 `JsxElement` 的 `getContainingCssElement` |
+| 首次完整 Render 覆盖率门禁超过 240 秒，子进程未随 shell 超时退出且内存约 2.4 GB | 1 | 精确终止本次 runner；无 LESS import 直接短路 helper 分析，调用链改为生成时限幅而非事后截断 |
+
 ## 2026-07-21 Oak Assistant 3.2.3 发布
 
 ### 阶段

@@ -1,5 +1,26 @@
 # oak-assistant 进度记录
 
+## 2026-07-21：Oak Assistant 3.2.4 发布
+
+- 用户要求在 helper 跨边界 LESS 作用域修复后发布补丁版本，目标版本为 `3.2.4`。
+- Oak CLI 修复已以 `c39b438 fix: propagate render Less scopes through helpers` 提交并推送到 `dev`；发布阶段复用刚完成的 59/59 覆盖率门禁和 normal/TS7 真实 Host，不重复重型测试。
+- manifest、lockfile、README、CHANGELOG 和版本契约已同步到 `3.2.4`；`npm run build` 与 Marketplace 定向契约 4/4 通过。
+- `npm run package:vsix` 已生成 `oak-assistant-new-3.2.4.vsix`（749 files，6.08 MB）；包内 manifest 为 `oak-team.oak-assistant-new@3.2.4`，内置 Oak CLI runtime 已核对包含 helper 调用链、事件排除和限幅逻辑。
+
+## 2026-07-21：Render LESS 辅助组件跨边界检查
+
+- 已同步 `oak-skills` 并读取 Oak 主技能与 `oak-pay-business` 专项说明。
+- 已确认规则库中存在与用户报告一致的已知限制；尚未修改生产源码，正在进入真实业务样例和 Host 红灯阶段。
+- 已逐一核对用户列出的 7 个 Render 文件及对应 LESS，确认 class 均存在且 selector 在真实 DOM 上可满足；样例同时包含一级/两级本地组件链和普通局部箭头函数返回 JSX。
+- 已新增独立 `helperScopeProbe` 真实 Host fixture；修复前 `npm run test:vscode` 在 `nestedChild` 补全处按预期超时，当时只有 `directRoot/root` 根类候选，而旧 LESS 与 selector 用例先通过。
+- 已在 Oak CLI 增加对应的编译契约，要求函数组件、两级调用链、箭头组件和普通 JSX 函数调用通过，混合有效/无效调用点仍报 TS2339。
+- Oak CLI 专项新用例已经转绿，并增加 `map -> const Item = helper() -> return Item` 和 helper 内 JSX 数组回归。首次完整覆盖率 runner 在 240 秒工具上限后留下大内存子进程，已精确终止并收紧无 LESS 短路与调用链生成上限。
+- 收紧后旧嵌套 selector、完整 combinator 和新 helper 专项 3/3 通过，约 9.6 秒；事件属性内调用 JSX helper 的反例也已通过，不会把 `onClick={() => helper()}` 误认为渲染。
+- 真实 `oak-pay-business` 只读编译复核已完成：报告的 `order/pay`、`offlineAccount/config`、`payConfig/system`、`withdrawAccount/list` helper 误报全部消失；`pay/detail` 剩余诊断经核对是 LESS 缺失或真实 selector 不命中，未放宽。
+- 最终 Oak CLI `npm run test:render-types` 已 59/59 通过，耗时 347.8 秒；`virtualRender` 行/函数覆盖率 96.04% / 99.14%，Render 全体行/函数覆盖率 95.85% / 98.87%。
+- 最终 `npm run test:vscode` 已通过，真实 VS Code 1.129 normal Host 验证 helper 补全/诊断和混合调用点反例，TS7 fallback Host 也通过；总耗时 21.8 秒。
+- Oak 规则库已移除过期的“不支持 helper 边界”说明，改为当前可达调用点、混合上下文和事件属性边界；提交 `cb61493` 已推送。
+
 ## 2026-07-21：Oak Assistant 3.2.3 发布
 
 - 用户要求提交并发布补丁版本，版本由 `3.2.2` 更新为 `3.2.3`。

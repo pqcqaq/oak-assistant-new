@@ -1,5 +1,17 @@
 # 虚拟 TSX 类型重构发现
 
+## 2026-07-21：Render LESS 辅助组件边界
+
+- Oak 规则库已明确记录现有限制：`--check-style-less` 只跟踪同一 Render 函数内的 JSX 祖先，不会把 `RenderPayChannel` / `OfflineAccount` 等本地 React 辅助组件的返回 DOM 与调用点连接。
+- 修复不能简化为“辅助组件内允许任意嵌套 class”；CSS selector 是对真实 DOM 生效，因此调用者祖先可传递，但所有可达调用点都必须满足相同的必需作用域。
+- `order/pay/web.tsx` 与 `web.pc.tsx`：`.pc1 -> .content -> .tips` 定义在 `.container .ctrl` 下，真实调用是 `.container > .ctrl > <RenderAccountPay|RenderPayChannel />`，直接证明调用点祖先丢失。
+- `pay/detail/web.tsx` 与 `web.pc.tsx`：`.bold/.value/.qrCode` 分别依赖 `.meta` 或 `.container .oper/.detail`，调用链为 `Render -> RenderPayMeta -> RenderOffline`，要求跨多级本地组件传递上下文。
+- `offlineAccount/config/web.pc.tsx`：`OfflineAccount` 中的 `.qrCode` 实际由 `.container .list .item > <OfflineAccount />` 满足。`payConfig/system/web.pc.tsx` 的 `PayConfig` 中 `.help` 由外层 `.container > <PayConfig />` 满足。
+- `withdrawAccount/list/web.tsx`：`.avatar` 位于局部箭头函数 `getItem()` 返回的 JSX，调用以普通函数 `getItem(ele, idx)` 形式出现在 `.container2 .list` 下；修复不能只覆盖 `<PascalCase />` 调用。
+- 修复后用 Oak CLI 真实编译 API + `oak-pay-business/tsconfig.es.json` 只读分析 7 个目标 Render，成功生成 `7 virtual / 7 style modules`。`order/pay` 的 `.pc1/.content/.tips`、`offlineAccount/config` 的 `.qrCode`、`payConfig/system` 的 `.help`、`withdrawAccount/list` 的 `.avatar` 均不再出现 TS2339，证明一级 helper 和普通 JSX helper 调用已连通。
+- `pay/detail` 需区分真实错误：当前 `web.mobile.module.less` 没有任何 `.bold` / `.value` 定义，因此 `web.tsx:39` 的 `.bold` 应报错；`web.pc.module.less` 的 `.value` 只在 `.container .detail` 下，但 `RenderOffline` 真实挂在 `.container .oper` 下，因此 `web.pc.tsx:39` 及同类 `.value` 在运行时也不会命中该 CSS。这些诊断必须保留。
+- `pay/detail` 中 `.bold` 的虚拟 receiver 已实际生成 `OakLessType & OakLessType_container & OakLessType_meta`，证明 `Render -> RenderPayMeta -> RenderOffline` 两级调用链已正确传递；它仍 TS2339 只因移动 LESS 中缺少属性。
+
 ## 2026-07-21：Render LESS 完整 Selector IR
 
 - 真实 VS Code 1.129 Host 在修复前无法给 `.left + .right` 的目标 JSX 元素补全 `right`，等待结果超时；同一结果只包含根级类，说明问题位于 Oak CLI 生成的虚拟模块/receiver，而不是 VS Code 展示层。

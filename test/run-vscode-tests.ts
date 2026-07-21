@@ -429,6 +429,81 @@ function createTestWorkspace(options: any = {}) {
         ].join('\n'),
         'utf8'
     );
+    const helperScopeProbePath = path.join(
+        workspacePath,
+        'src',
+        'components',
+        'helperScopeProbe'
+    );
+    fs.mkdirSync(helperScopeProbePath, { recursive: true });
+    fs.writeFileSync(
+        path.join(helperScopeProbePath, 'index.ts'),
+        [
+            "import { OakComponent } from '../renderProbe/renderFramework';",
+            "type EntityDict = { helperScopeProbe: { Schema: { id: string } } };",
+            "export default OakComponent<false, EntityDict, 'helperScopeProbe', {}, {}, {}, {}, {}, {}, {}, {}>({",
+            "    entity: 'helperScopeProbe' as const,",
+            '    isList: false as const,',
+            '});',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(helperScopeProbePath, 'web.tsx'),
+        [
+            "import Styles from './web.module.less';",
+            'function Leaf() {',
+            '    return <span data-case="nested-valid" className={Styles.nestedChild} />;',
+            '}',
+            'function Middle() {',
+            '    return <Leaf />;',
+            '}',
+            'function DirectHelper() {',
+            '    return <span data-case="direct-helper-valid" className={Styles.directChild} />;',
+            '}',
+            'const ArrowHelper = () => (',
+            '    <span data-case="arrow-valid" className={Styles.child} />',
+            ');',
+            'function MixedHelper() {',
+            '    return <span data-case="mixed-invalid" className={Styles.mixedChild} />;',
+            '}',
+            'function makeItem() {',
+            '    return <span data-case="call-valid" className={Styles.callChild} />;',
+            '}',
+            'export default function Render(props) {',
+            '    void props;',
+            '    return <>',
+            '        <div className={Styles.root}>',
+            '            <Middle />',
+            '            <ArrowHelper />',
+            '            {makeItem()}',
+            '            <MixedHelper />',
+            '        </div>',
+            '        <div className={Styles.directRoot}>',
+            '            <DirectHelper />',
+            '        </div>',
+            '        <MixedHelper />',
+            '    </>;',
+            '}',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(helperScopeProbePath, 'web.module.less'),
+        [
+            '.root {',
+            '    .nestedChild { color: red; }',
+            '    .child { color: blue; }',
+            '    .callChild { color: green; }',
+            '    .mixedChild { color: orange; }',
+            '}',
+            '.directRoot > .directChild { display: block; }',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
     fs.writeFileSync(
         path.join(pagePath, 'index.less'),
         '@import "./shared.less";\n.declaredClass { color: green; }\n',

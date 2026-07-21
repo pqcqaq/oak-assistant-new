@@ -2,6 +2,12 @@
 
 All notable changes to the "oak-assistant" extension are documented in this file.
 
+## [3.2.4] - 2026-07-21
+
+- Propagated Render LESS selector scopes through reachable local function, arrow, memo, and ordinary JSX helper call chains.
+- Kept mixed valid/invalid helper call sites type-safe through union receivers, while excluding event-handler calls from rendered DOM contexts.
+- Added Oak CLI coverage and real VS Code Host regression tests for multi-level helpers, direct-child selectors, mapped JSX calls, and invalid call sites.
+
 ## [3.2.3] - 2026-07-21
 
 - Preserved compound selectors plus descendant, direct-child, adjacent-sibling, and general-sibling combinators in Render LESS type injection.

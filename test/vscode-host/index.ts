@@ -714,7 +714,7 @@ async function run() {
 
     const extension = vscode.extensions.getExtension(EXTENSION_ID);
     assert.ok(extension, `${EXTENSION_ID} was not loaded in the Extension Host.`);
-    assert.equal(extension.packageJSON.version, '3.2.3');
+    assert.equal(extension.packageJSON.version, '3.2.4');
     assert.equal(
         extension.packageJSON.repository?.url,
         'https://github.com/pqcqaq/oak-assistant-new'
@@ -1539,6 +1539,59 @@ async function run() {
             )), false, `${caseName} must be accepted by the selector matcher.`);
         }
         console.log('PASS Render LESS compound, combinator, union, global, and camelCase selectors');
+        const helperScopeRenderPath = path.join(
+            workspacePath,
+            'src',
+            'components',
+            'helperScopeProbe',
+            'web.tsx'
+        );
+        const helperScopeDocument = await vscode.workspace.openTextDocument(helperScopeRenderPath);
+        await vscode.window.showTextDocument(helperScopeDocument);
+        const helperCompletion = async (caseName: string, expectedLabel: string) => {
+            const marker = `data-case="${caseName}" className={Styles.`;
+            return waitForCompletion(helperScopeDocument, marker, expectedLabel);
+        };
+        for (const [caseName, className] of [
+            ['nested-valid', 'nestedChild'],
+            ['direct-helper-valid', 'directChild'],
+            ['arrow-valid', 'child'],
+            ['call-valid', 'callChild'],
+        ]) {
+            const completions = await helperCompletion(caseName, className);
+            assert.ok(
+                completions.includes(className),
+                `Expected ${className} through the local helper call context: ${completions.join(', ')}`
+            );
+        }
+        const helperScopeSource = helperScopeDocument.getText();
+        const helperTokenOffset = (caseName: string, className: string) => {
+            const caseOffset = helperScopeSource.indexOf(`data-case="${caseName}"`);
+            return helperScopeSource.indexOf(`Styles.${className}`, caseOffset)
+                + 'Styles.'.length;
+        };
+        const helperScopeDiagnostics = await waitForTypeScriptDiagnostics(
+            helperScopeDocument.uri,
+            (current) => current.some((diagnostic) => (
+                String(diagnostic.code) === '2339'
+                && helperScopeDocument.offsetAt(diagnostic.range.start)
+                    === helperTokenOffset('mixed-invalid', 'mixedChild')
+            )),
+            'render LESS helper component diagnostics'
+        );
+        for (const [caseName, className] of [
+            ['nested-valid', 'nestedChild'],
+            ['direct-helper-valid', 'directChild'],
+            ['arrow-valid', 'child'],
+            ['call-valid', 'callChild'],
+        ]) {
+            assert.equal(helperScopeDiagnostics.some((diagnostic) => (
+                String(diagnostic.code) === '2339'
+                && helperScopeDocument.offsetAt(diagnostic.range.start)
+                    === helperTokenOffset(caseName, className)
+            )), false, `${caseName} must be accepted through its helper call context.`);
+        }
+        console.log('PASS Render LESS local helper component scopes stay precise across call sites');
         const originalRenderSource = renderDocument.getText();
         const partialRenderSource = originalRenderSource
             .replace('streamEvents } = props.data', 'streamEv } = props.data')
