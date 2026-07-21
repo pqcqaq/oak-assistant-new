@@ -1,5 +1,23 @@
 # 虚拟 TSX 类型重构发现
 
+## 2026-07-21：插件性能重构
+
+- i18n link 的正确缓存键必须包含文档版本和 locale revision；只按 URI 缓存会在编辑 key 或 locale JSON 变化后保留错误下划线。
+- 同一文件重复调用同一个 i18n key 时，其 definition 目标相同，可以按 key 请求一次后把结果映射回全部 range；这不改变每个调用位置的装饰。
+- metadata-only completion 只能短路插件拥有完整答案的上下文：标签、原生属性、原生枚举/布尔值。OakComponent prop、Mustache 表达式、事件 handler 和 `wx:key` 仍依赖虚拟 TSX/TypeChecker，不得短路。
+- `MetadataStore.reload()` 的 `onDidReload` 已刷新所有打开模板，command 再遍历 `workspace.textDocuments` 属于确定的重复工作；删除第二次遍历不改变 refresh 所有权。
+- diagnostics timer 已去重排队任务，但 reload/open/change 仍可能让同版本 request 并发；in-flight map 需在 `clear()` 时失效，并用请求对象 identity 防止旧 Promise 清掉新请求。
+
+## 2026-07-21：插件真实 Host 性能审计
+
+- 原有 `extension.activate-call` 在测试开始前扩展已经由 activation event 激活，只测到重复 `activate()` 的 Promise 返回，不代表冷激活；真实激活必须在扩展模块内部从 `activate()` 首行分阶段记录。
+- 性能判断需同时保留外部和内部两组数据：外部只通过真实 VS Code provider/command/diagnostics 测用户等待，内部只用于把同一次 Host 操作拆到 metadata、虚拟代码、tsserver 和 decoration，不可用内部直调替代外部指标。
+- `OakTypeScriptTemplateService.request()` 是 completion/hover/definition/diagnostics 的共同重路径；将 total、virtual create/cache hit 和 `typescript.tsserverRequest` 分开后，才能判断优化应落在插件还是 TypeScript server。
+- `MetadataStore.reload()` 会清空全部 workspace metadata、配置组件、分析和依赖缓存并重建 watcher；`onDidReload` 又会清 TypeScript 虚拟缓存并重诊断所有已打开模板，是 reload 与文件监听的重点候选。
+- Rainbow、Style、i18n 三个 controller 各自监听 visible/active/change 事件并维护 timer；文件切换时会重复遍历 visible editors。i18n controller 还会为每个 key 发 definition provider 请求，复杂 render 中可能形成放大效应。
+- diagnostics 固定 debounce 和 LESS watcher debounce 属于用户感知等待的一部分，不能只看实际分析函数耗时；报告必须同时列出 diagnostics-ready/cache-refresh 端到端结果。
+- `pickCurrentProp` 的 QuickPick 完成时间由用户输入决定，绝对耗时没有可比性；真实 completion provider、command 前置上下文分析和非交互 commands 应继续纳入矩阵。
+
 ## 2026-07-21：Render LESS import 与静态方括号作用域
 
 - 用户提供的 `oak-general-business` 样例显示，入口 `*.module.less` 首行存在 `@import` 时，`createOakLessModules()` 生成空 `OakLessType`，连入口自身 `.container` 都丢失；正确结果必须来自完整 Less 编译树而非只处理某个导入节点。

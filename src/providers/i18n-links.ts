@@ -1,6 +1,10 @@
 import { requireOakCliExport } from '../../oak-cli-resolver';
 import { isMpTemplateDocument } from '../support/paths';
 import { createStyleLinkDecorationOptions } from './style-links';
+import {
+    recordPerformance,
+    startPerformance,
+} from '../support/performance';
 import * as ts from 'typescript';
 import * as path from 'node:path';
 import type * as vscodeTypes from 'vscode';
@@ -178,22 +182,34 @@ async function createI18nLinkRanges(
     vscode: VscodeApi,
     document: vscodeTypes.TextDocument
 ): Promise<vscodeTypes.Range[]> {
+    const finish = startPerformance('i18n.links.resolve');
     const candidates = collectI18nCallRanges(vscode, document);
-    const resolved = await Promise.all(candidates.map(async (range) => {
-        try {
-            const definitions = await vscode.commands.executeCommand<
-                Array<vscodeTypes.Location | vscodeTypes.LocationLink>
-            >(
-                'vscode.executeDefinitionProvider',
-                document.uri,
-                range.start
-            );
-            return definitions?.some(isJsonDefinition) ? range : undefined;
-        } catch (_error) {
-            return undefined;
-        }
-    }));
-    return resolved.filter((range): range is vscodeTypes.Range => Boolean(range));
+    try {
+        const rangesByKey = new Map<string, vscodeTypes.Range[]>();
+        candidates.forEach((range) => {
+            const key = document.getText(range);
+            const ranges = rangesByKey.get(key) || [];
+            ranges.push(range);
+            rangesByKey.set(key, ranges);
+        });
+        const resolved = await Promise.all(Array.from(rangesByKey.values()).map(async (ranges) => {
+            try {
+                const definitions = await vscode.commands.executeCommand<
+                    Array<vscodeTypes.Location | vscodeTypes.LocationLink>
+                >(
+                    'vscode.executeDefinitionProvider',
+                    document.uri,
+                    ranges[0].start
+                );
+                return definitions?.some(isJsonDefinition) ? ranges : [];
+            } catch (_error) {
+                return [];
+            }
+        }));
+        return resolved.flat();
+    } finally {
+        finish();
+    }
 }
 
 class I18nLinksController {
@@ -203,6 +219,17 @@ class I18nLinksController {
         vscodeTypes.TextEditor,
         ReturnType<typeof setTimeout>
     >();
+    readonly rangesByDocument = new Map<string, {
+        localeRevision: number;
+        ranges: vscodeTypes.Range[];
+        version: number;
+    }>();
+    readonly inFlightByDocument = new Map<string, {
+        localeRevision: number;
+        promise: Promise<vscodeTypes.Range[]>;
+        version: number;
+    }>();
+    localeRevision = 0;
 
     constructor(readonly vscode: VscodeApi) {
         this.decorationType = vscode.window.createTextEditorDecorationType(
@@ -211,7 +238,11 @@ class I18nLinksController {
         const localeWatcher = vscode.workspace.createFileSystemWatcher(
             '**/locales/*.json'
         );
-        const refreshLocales = () => this.refreshVisibleEditors();
+        const refreshLocales = () => {
+            this.localeRevision += 1;
+            this.rangesByDocument.clear();
+            this.refreshVisibleEditors();
+        };
         this.disposables = [
             localeWatcher,
             localeWatcher.onDidChange(refreshLocales),
@@ -229,6 +260,11 @@ class I18nLinksController {
                 vscode.window.visibleTextEditors
                     .filter((editor) => editor.document === event.document)
                     .forEach((editor) => this.schedule(editor));
+            }),
+            vscode.workspace.onDidCloseTextDocument((document) => {
+                const key = document.uri.toString();
+                this.rangesByDocument.delete(key);
+                this.inFlightByDocument.delete(key);
             }),
             vscode.languages.registerHoverProvider(
                 { language: 'typescriptreact', scheme: 'file' },
@@ -255,20 +291,69 @@ class I18nLinksController {
     }
 
     async update(editor: vscodeTypes.TextEditor): Promise<void> {
-        if (!isI18nRenderDocument(editor.document)) {
-            this.clear(editor);
-            return;
-        }
-        const version = editor.document.version;
-        const ranges = await createI18nLinkRanges(
-            this.vscode,
-            editor.document
-        );
-        if (
-            editor.document.version === version
-            && this.vscode.window.visibleTextEditors.includes(editor)
-        ) {
-            editor.setDecorations(this.decorationType, ranges);
+        const finish = startPerformance('decorations.i18n.update');
+        try {
+            if (!isI18nRenderDocument(editor.document)) {
+                this.clear(editor);
+                return;
+            }
+            const key = editor.document.uri.toString();
+            const version = editor.document.version;
+            const cached = this.rangesByDocument.get(key);
+            let ranges: vscodeTypes.Range[];
+            if (
+                cached?.version === version
+                && cached.localeRevision === this.localeRevision
+            ) {
+                recordPerformance('decorations.i18n.cache-hit', 0);
+                ranges = cached.ranges;
+            } else {
+                const inFlight = this.inFlightByDocument.get(key);
+                if (
+                    inFlight?.version === version
+                    && inFlight.localeRevision === this.localeRevision
+                ) {
+                    recordPerformance('decorations.i18n.in-flight-hit', 0);
+                    ranges = await inFlight.promise;
+                } else {
+                    const localeRevision = this.localeRevision;
+                    const promise = createI18nLinkRanges(
+                        this.vscode,
+                        editor.document
+                    );
+                    const request = {
+                        localeRevision,
+                        promise,
+                        version,
+                    };
+                    this.inFlightByDocument.set(key, request);
+                    try {
+                        ranges = await promise;
+                        if (
+                            editor.document.version === version
+                            && this.localeRevision === localeRevision
+                        ) {
+                            this.rangesByDocument.set(key, {
+                                localeRevision,
+                                ranges,
+                                version,
+                            });
+                        }
+                    } finally {
+                        if (this.inFlightByDocument.get(key) === request) {
+                            this.inFlightByDocument.delete(key);
+                        }
+                    }
+                }
+            }
+            if (
+                editor.document.version === version
+                && this.vscode.window.visibleTextEditors.includes(editor)
+            ) {
+                editor.setDecorations(this.decorationType, ranges);
+            }
+        } finally {
+            finish();
         }
     }
 
@@ -293,6 +378,8 @@ class I18nLinksController {
     dispose(): void {
         this.refreshTimers.forEach((timer) => clearTimeout(timer));
         this.refreshTimers.clear();
+        this.rangesByDocument.clear();
+        this.inFlightByDocument.clear();
         this.disposables.forEach((disposable) => disposable.dispose());
         this.decorationType.dispose();
     }

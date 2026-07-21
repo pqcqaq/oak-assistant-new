@@ -182,7 +182,17 @@ function createDocument(lineText, options: any = {}) {
             scheme: 'file',
         },
         lineCount: lines.length,
-        getText() {
+        getText(range) {
+            if (range?.start && range?.end) {
+                const toOffset = (position) => {
+                    let offset = 0;
+                    for (let lineIndex = 0; lineIndex < position.line; lineIndex += 1) {
+                        offset += lines[lineIndex].length + 1;
+                    }
+                    return offset + position.character;
+                };
+                return lineText.slice(toOffset(range.start), toOffset(range.end));
+            }
             return lineText;
         },
         lineAt(lineIndex) {
@@ -1306,4 +1316,61 @@ test('collects only this.t calls from OakComponent index files', () => {
         'title'
     );
     assert.equal(document.offsetAt(ranges[0].start), source.indexOf('title'));
+});
+
+test('resolves one i18n definition request per unique key', async () => {
+    const source = "{{t('title')}} {{t('title')}} {{t('other')}}";
+    const document = createDocument(source);
+    const requestedOffsets = [];
+    const api = {
+        ...vscodeStub,
+        commands: {
+            executeCommand(_command, _uri, position) {
+                requestedOffsets.push(document.offsetAt(position));
+                return Promise.resolve([{
+                    range: new Range(0, 0, 0, 5),
+                    uri: {
+                        fsPath: path.join(process.cwd(), 'locales', 'en_US.json'),
+                        scheme: 'file',
+                    },
+                }]);
+            },
+        },
+    };
+
+    const ranges = await __test.createI18nLinkRanges(api, document);
+
+    assert.equal(ranges.length, 3);
+    assert.equal(requestedOffsets.length, 2);
+    assert.deepEqual(
+        ranges.map((range) => document.getText(range)),
+        ['title', 'title', 'other']
+    );
+});
+
+test('skips TypeScript completion only when metadata fully owns the context', () => {
+    const metadataStore = createMetadataStore([{
+        tagName: 'oak-card',
+        componentKind: 'oak',
+        props: [{ name: 'currentStep', type: "'choose' | 'order'" }],
+    }]);
+    const tagDocument = createDocument('<oa');
+    const nativeValueDocument = createDocument('<image mode="asp" />');
+    const oakPropDocument = createDocument('<oak-card currentStep="o" />');
+
+    assert.equal(__test.isMetadataOnlyCompletionContext(
+        metadataStore,
+        tagDocument,
+        tagDocument.positionAt('<oa'.length)
+    ), true);
+    assert.equal(__test.isMetadataOnlyCompletionContext(
+        metadataStore,
+        nativeValueDocument,
+        nativeValueDocument.positionAt('<image mode="asp'.length)
+    ), true);
+    assert.equal(__test.isMetadataOnlyCompletionContext(
+        metadataStore,
+        oakPropDocument,
+        oakPropDocument.positionAt('<oak-card currentStep="o'.length)
+    ), false);
 });

@@ -702,6 +702,44 @@ function provideCompletionItems(
     return new vscode.CompletionList(items, false);
 }
 
+function isMetadataOnlyCompletionContext(
+    metadataStore: MetadataStore,
+    document: VscodeTextDocumentLike,
+    position: vscode.Position
+): boolean {
+    if (!isMpTemplateDocument(document)) {
+        return false;
+    }
+    const tag = getOpenTagRangeAt(document, position) ||
+        getTagNameCompletionContext(document, position);
+    if (!tag) {
+        return false;
+    }
+    if (tag.offset <= tag.tagNameEnd) {
+        return true;
+    }
+    const component = metadataStore.getComponent(document, tag.tagName);
+    const builtinTag = getBuiltinTag(tag.tagName);
+    if (!component && !builtinTag) {
+        return false;
+    }
+    if (component && !shouldUseMetadataProps(component, metadataStore)) {
+        return false;
+    }
+    if (!isInsideQuotedValue(tag.openTagText)) {
+        return true;
+    }
+    const context = getAttributeValueCompletionContext(document, position);
+    if (!context || context.value.includes('{{')) {
+        return false;
+    }
+    const prop = getComponentPropsWithBuiltins(component, tag.tagName)
+        .find((entry) => entry.name === context.attributeName);
+    return Boolean(prop && (
+        prop.type === 'boolean' || Boolean(prop.values?.length)
+    ));
+}
+
 async function pickCurrentProp(metadataStore: MetadataStore): Promise<void> {
     metadataStore.output.appendLine(
         `[${t('log.pickProp')}] ${t('log.commandInvoked')}`
@@ -757,6 +795,7 @@ export {
     getActiveCompletionDebugInfo,
     getCompletionDebugInfo,
     getPropCompletionContext,
+    isMetadataOnlyCompletionContext,
     pickCurrentProp,
     provideCompletionItems,
     provideAttributeValueCompletionItems,

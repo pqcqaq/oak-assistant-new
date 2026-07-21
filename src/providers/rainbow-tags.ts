@@ -1,5 +1,6 @@
 import { getDocumentText, positionAt } from '../support/document';
 import { scanWxmlTags } from '../analysis/wxml-tags';
+import { startPerformance } from '../support/performance';
 import type * as vscodeTypes from 'vscode';
 import type {
     VscodeApi,
@@ -206,18 +207,23 @@ class RainbowTagsController {
     }
 
     update(editor: vscodeTypes.TextEditor): void {
-        if (!isRainbowTagDocument(editor.document) || !this.isEnabled(editor.document)) {
-            this.clear(editor);
-            return;
+        const finish = startPerformance('decorations.rainbow.update');
+        try {
+            if (!isRainbowTagDocument(editor.document) || !this.isEnabled(editor.document)) {
+                this.clear(editor);
+                return;
+            }
+            const rangesByColor = createRainbowTagRanges(
+                editor.document,
+                this.vscode,
+                this.decorationTypes.length
+            );
+            this.decorationTypes.forEach((decorationType, index) => {
+                editor.setDecorations(decorationType, rangesByColor[index]);
+            });
+        } finally {
+            finish();
         }
-        const rangesByColor = createRainbowTagRanges(
-            editor.document,
-            this.vscode,
-            this.decorationTypes.length
-        );
-        this.decorationTypes.forEach((decorationType, index) => {
-            editor.setDecorations(decorationType, rangesByColor[index]);
-        });
     }
 
     schedule(editor: vscodeTypes.TextEditor, delay = 50): void {

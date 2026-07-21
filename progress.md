@@ -1,5 +1,41 @@
 # oak-assistant 进度记录
 
+## 2026-07-21：Oak Assistant 3.2.7 发布
+
+- 用户要求发布性能重构后的新版，补丁版本确定为 `3.2.7`。
+- manifest、lockfile、README、capabilities、CHANGELOG、Marketplace 契约和真实 Host 版本断言已同步；正在构建 VSIX 并核对 staging 内容。
+- `npm run package:vsix` 已生成 `oak-assistant-new-3.2.7.vsix`（750 files，6.08 MB）；包内 manifest 为 `oak-team.oak-assistant-new@3.2.7`，并包含编译后的 performance、i18n-links、completion 和 TypeScript runtime。
+- Marketplace 定向契约 4/4 通过；准备提交、推送、tag 和正式发布。
+
+## 2026-07-21：插件性能重构与复测
+
+- 用户要求依据真实 Host 耗时报告实施重构优化，并给出各能力前后性能提升比例。
+- 复用刚完成的 `latest.json` 作为修改前基线，不重复运行相同 Host；当前优先级为 i18n link 重复 definition、metadata-only completion 冷链路、同版本 diagnostics 重复请求、reload/hover 重复分析。
+- 正在实现缓存、请求合并和精确短路；最终将用同一 fixture 生成 after 报告和对比文档。
+- i18n link 已按唯一 key 合并 definition 请求，并按 `uri + version + locale revision` 缓存；同版本并发 update 复用 in-flight Promise，locale watcher 和文档关闭会精确失效。
+- 标签、微信原生属性和有完整静态候选的原生枚举现在直接使用 metadata 结果，不再创建虚拟 TSX 或等待 tsserver；OakComponent prop、表达式、事件和 `wx:key` 仍走原类型链。
+- TypeScript diagnostics 已增加同文档同版本 in-flight 合并；metadata reload command 删除 `onDidReload` 之后的第二次全量静态诊断；hover 只读取一次 analysis。
+- 首轮优化复测尝试将 WXML diagnostics debounce 从 220ms 调到 180ms、LESS refresh 从 100ms 调到 60ms；WXML 就绪快 10.8%，但 tsserver diagnostics P95 从 180ms 升到 262ms，LESS 端也没有真实收益，因此已撤回这两个参数，避免用更高的前后台争用换表面延迟。
+- 完整 Host 首轮回归发现普通 fixture 多 1 条静态诊断；定位为上一阶段新增的 performance template import 被无条件加入普通 fixture，并非生产优化逻辑。现已按 `options.performance` 隔离该资源/模板基准场景。
+- 最终同 fixture 性能套件通过：suite total 6922.67ms -> 6292.61ms（提升 9.1%）；i18n decoration 总耗时降低 48.0%，metadata-only completion 让 TypeScript request 减少 45.5%，多项目切换 P95 提升 20.2%，Render cache refresh P95 提升 15.9%。
+- 完整 `npm test` 的 contracts 182/182 通过；普通真实 Host 首次失败仅由 performance fixture 未隔离导致，修正后 `npm run test:vscode` 的正常 Host 和 TS7 fallback Host 均通过。
+- 已新增 `docs/performance-optimization-2026-07-21.md`，逐项记录外部 P95、内部请求数/总耗时、样本组成变化和未形成稳定收益的能力。
+- 新增正反契约：重复 i18n key 只发一个 definition 请求；metadata-only 短路只覆盖标签/原生静态值，不会截断 OakComponent 类型补全。定向 `extension.test` 47/47 通过。
+
+## 2026-07-21：插件真实 Host 性能能力矩阵
+
+- 用户要求以真实 VS Code Extension Host 统计插件所有能力的耗时细节，并根据报告审计可优化函数与可重构逻辑。
+- 已确认既有 `test:performance` 使用真实 provider command，但主要覆盖 XML/WXML/Render 和多项目缓存，尚未分项覆盖格式化、语义 token/Rainbow Tags、metadata 命令、静态 LESS/resource/template navigation、原生属性和 i18n link。
+- 修改前真实 Host 基线已完成：suite total 5361.72ms；i18n cache refresh 594.81ms、TS project warmup 341.81ms、WXML diagnostics 225.40ms、Render diagnostics 169.35ms 是主要等待项。
+- 已新增仅在 `OAK_MP_XML_TEST_PERFORMANCE=1` 开启的内部探针；生产环境直接 no-op。探针分解真实 activation、metadata reload/analysis cache、虚拟 TSX create/hit、各类 tsserver request、静态诊断、格式化/semantic provider 和 Rainbow/Style/i18n decoration controller。
+- 真实 Host 外部矩阵已补到 XML 标签/组件属性/native 属性和枚举补全，data/method/prop/LESS/resource/template/i18n 导航，格式化与 semantic tokens；WXML 循环/wx:key/i18n；Render data/method/LESS/i18n/签名/补全 resolve；index.ts `this.t`；metadata 命令、多项目切换及 LESS/Render/i18n cache refresh。
+- 性能结果将写入 `node_modules/.cache/oak-assistant-performance/latest.json`，保留每个样本和 P50/P95/max/total；QuickPick 因等待真实用户输入不纳入绝对耗时，底层补全路径已覆盖。
+- `npm run build` 已通过；修改后唯一一次 `npm run test:performance` 已在真实 VS Code 1.129 Host 通过，报告写入 `node_modules/.cache/oak-assistant-performance/latest.json`。
+- 扩展后的 suite total 为 6922.67ms；热补全/hover/definition 多数在 1-12ms。主要外部等待为 TS project warmup 467.42ms、i18n cache refresh 413.08ms、WXML diagnostics 260.11ms、LESS refresh 156.53ms。
+- 内部热点已定位：`I18nLinksController.update/createI18nLinkRanges` 约 2 秒累计、P95 283ms；后台 i18n definition 使 tsserver definition P95 达 186.77ms。metadata analysis P95 5.20ms、virtual TSX create P95 12.70ms、Rainbow/Style update 均低于 1.1ms。
+- 已新增 `docs/performance-audit-2026-07-21.md`，按 P0-P3 记录 i18n link 缓存/批处理、TS 冷预热与 metadata-only 短路、诊断去重与自适应 debounce、统一 decoration scheduler、metadata reload 所有权等函数级建议。
+- 最终轻量回归 `npm run test:contracts` 180/180 通过，确认生产严格 TypeScript、Oak CLI 内置 runtime、i18n、LESS/WXML/Render 等原有契约未受性能探针影响。
+
 ## 2026-07-21：Oak Assistant 3.2.6 发布
 
 - 用户要求补丁版本增加 `0.0.1` 并发布，目标版本为 `3.2.6`。

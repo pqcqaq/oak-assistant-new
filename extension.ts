@@ -22,6 +22,7 @@ import {
     getActiveCompletionDebugInfo,
     getCompletionDebugInfo,
     getPropCompletionContext,
+    isMetadataOnlyCompletionContext,
     mergeCompletionLists,
     pickCurrentProp,
     provideCompletionItems,
@@ -78,6 +79,13 @@ import {
     isMpTemplateDocument,
     normalizePath,
 } from './src/support/paths';
+import {
+    getPerformanceSnapshot,
+    measurePerformance,
+    measurePerformanceAsync,
+    recordPerformance,
+    startPerformance,
+} from './src/support/performance';
 import {
     configureOakTypeScriptPlugin,
     detectTypeScriptCompatibility,
@@ -186,7 +194,7 @@ function logExtensionError(
 
 function safeReloadMetadata(metadataStore: MetadataStoreType): void {
     try {
-        metadataStore.reload();
+        measurePerformance('extension.safeReloadMetadata', () => metadataStore.reload());
     } catch (error) {
         logExtensionError(metadataStore, t('phase.reloadMetadata'), error);
     }
@@ -198,7 +206,10 @@ function safeUpdateDiagnostics(
     document: TextDocument
 ): void {
     try {
-        updateDiagnostics(metadataStore, diagnosticsCollection, document);
+        measurePerformance(
+            'diagnostics.static.update',
+            () => updateDiagnostics(metadataStore, diagnosticsCollection, document)
+        );
     } catch (error) {
         logExtensionError(metadataStore, t('phase.updateDiagnostics'), error, document);
         if (!document?.uri) {
@@ -229,15 +240,11 @@ function safeUpdateDiagnostics(
 
 function registerCommands(
     context: ExtensionContext,
-    metadataStore: MetadataStoreType,
-    diagnosticsCollection: vscode.DiagnosticCollection
+    metadataStore: MetadataStoreType
 ): void {
     context.subscriptions.push(
         vscode.commands.registerCommand('oak-assistant.reloadMetadata', () => {
             safeReloadMetadata(metadataStore);
-            vscode.workspace.textDocuments.forEach((document) => {
-                safeUpdateDiagnostics(metadataStore, diagnosticsCollection, document);
-            });
             vscode.window.showInformationMessage(t('command.metadataReloaded'));
         }),
         vscode.commands.registerCommand('oak-assistant.showStatus', () => {
@@ -294,14 +301,16 @@ function registerLanguageProviders(
     const lessWatcher = vscode.workspace.createFileSystemWatcher('**/*.less');
     let styleRefreshTimer: ReturnType<typeof setTimeout> | undefined;
     const refreshStyleDiagnostics = () => {
-        styleRefreshTimer = undefined;
-        metadataStore.invalidateAnalysis();
-        vscode.workspace.textDocuments
-            .filter(isMpTemplateDocument)
-            .forEach((document) => {
-                safeUpdateDiagnostics(metadataStore, diagnosticsCollection, document);
-            });
-        styleLinksController.refreshVisibleEditors();
+        measurePerformance('style.diagnostics.refresh', () => {
+            styleRefreshTimer = undefined;
+            metadataStore.invalidateAnalysis();
+            vscode.workspace.textDocuments
+                .filter(isMpTemplateDocument)
+                .forEach((document) => {
+                    safeUpdateDiagnostics(metadataStore, diagnosticsCollection, document);
+                });
+            styleLinksController.refreshVisibleEditors();
+        });
     };
     const scheduleStyleDiagnosticsRefresh = () => {
         if (styleRefreshTimer) {
@@ -318,29 +327,31 @@ function registerLanguageProviders(
             FORMAT_DOCUMENT_SELECTOR,
             {
                 provideDocumentFormattingEdits(document, formattingOptions) {
-                    if (!isXmlFormattingDocument(document)) {
-                        return [];
-                    }
-                    const source = document.getText();
-                    const formatConfig = vscode.workspace.getConfiguration(
-                        'oak-assistant.format',
-                        document.uri
-                    );
-                    const formatted = formatXmlDocument(source, {
-                        insertSpaces: formattingOptions.insertSpaces,
-                        maxLineLength: formatConfig.get('maxLineLength', 120),
-                        tabSize: formattingOptions.tabSize,
+                    return measurePerformance('provider.format', () => {
+                        if (!isXmlFormattingDocument(document)) {
+                            return [];
+                        }
+                        const source = document.getText();
+                        const formatConfig = vscode.workspace.getConfiguration(
+                            'oak-assistant.format',
+                            document.uri
+                        );
+                        const formatted = formatXmlDocument(source, {
+                            insertSpaces: formattingOptions.insertSpaces,
+                            maxLineLength: formatConfig.get('maxLineLength', 120),
+                            tabSize: formattingOptions.tabSize,
+                        });
+                        if (formatted === undefined || formatted === source) {
+                            return [];
+                        }
+                        return [vscode.TextEdit.replace(
+                            new vscode.Range(
+                                document.positionAt(0),
+                                document.positionAt(source.length)
+                            ),
+                            formatted
+                        )];
                     });
-                    if (formatted === undefined || formatted === source) {
-                        return [];
-                    }
-                    return [vscode.TextEdit.replace(
-                        new vscode.Range(
-                            document.positionAt(0),
-                            document.positionAt(source.length)
-                        ),
-                        formatted
-                    )];
                 },
             }
         ),
@@ -348,16 +359,28 @@ function registerLanguageProviders(
             XML_DOCUMENT_SELECTOR,
             {
                 async provideCompletionItems(document, position) {
-                    const metadataItems = provideCompletionItems(
-                        metadataStore,
-                        document,
-                        position
-                    );
-                    const typeScriptItems = await typeScriptService.provideCompletionItems(
-                        document,
-                        position
-                    );
-                    return mergeCompletionLists(metadataItems, typeScriptItems);
+                    return await measurePerformanceAsync('provider.completion', async () => {
+                        const metadataItems = provideCompletionItems(
+                            metadataStore,
+                            document,
+                            position
+                        );
+                        const metadataOnly = isMetadataOnlyCompletionContext(
+                            metadataStore,
+                            document,
+                            position
+                        );
+                        if (metadataOnly) {
+                            recordPerformance('provider.completion.metadata-only', 0);
+                        }
+                        const typeScriptItems = metadataOnly
+                            ? undefined
+                            : await typeScriptService.provideCompletionItems(
+                                document,
+                                position
+                            );
+                        return mergeCompletionLists(metadataItems, typeScriptItems);
+                    });
                 },
                 async resolveCompletionItem(item) {
                     return await typeScriptService.resolveCompletionItem(item);
@@ -378,8 +401,10 @@ function registerLanguageProviders(
             XML_DOCUMENT_SELECTOR,
             {
                 async provideDefinition(document, position) {
-                    return await typeScriptService.provideDefinition(document, position) ||
-                        provideDefinition(metadataStore, document, position);
+                    return await measurePerformanceAsync('provider.definition', async () => (
+                        await typeScriptService.provideDefinition(document, position) ||
+                            provideDefinition(metadataStore, document, position)
+                    ));
                 },
             }
         ),
@@ -387,8 +412,10 @@ function registerLanguageProviders(
             XML_DOCUMENT_SELECTOR,
             {
                 async provideHover(document, position) {
-                    return await typeScriptService.provideHover(document, position) ||
-                        provideHover(metadataStore, document, position);
+                    return await measurePerformanceAsync('provider.hover', async () => (
+                        await typeScriptService.provideHover(document, position) ||
+                            provideHover(metadataStore, document, position)
+                    ));
                 },
             }
         ),
@@ -396,10 +423,12 @@ function registerLanguageProviders(
             XML_DOCUMENT_SELECTOR,
             {
                 provideDocumentSemanticTokens(document) {
-                    if (!isMpTemplateDocument(document)) {
-                        return undefined;
-                    }
-                    return buildSemanticTokens(metadataStore, document, semanticLegend);
+                    return measurePerformance('provider.semantic-tokens', () => {
+                        if (!isMpTemplateDocument(document)) {
+                            return undefined;
+                        }
+                        return buildSemanticTokens(metadataStore, document, semanticLegend);
+                    });
                 },
             },
             semanticLegend
@@ -454,11 +483,19 @@ function registerLanguageProviders(
 }
 
 async function activate(context: ExtensionContext): Promise<void> {
-    initializeI18n(vscode.env?.language);
-    const typeScriptCompatibility = await detectTypeScriptCompatibility(vscode);
+    const finishActivation = startPerformance('activation.total');
+    measurePerformance('activation.i18n', () => initializeI18n(vscode.env?.language));
+    const typeScriptCompatibility = await measurePerformanceAsync(
+        'activation.typescript.detect',
+        () => detectTypeScriptCompatibility(vscode)
+    );
     if (typeScriptCompatibility.enabled) {
-        await configureOakTypeScriptPlugin(vscode);
+        await measurePerformanceAsync(
+            'activation.typescript.configure-plugin',
+            () => configureOakTypeScriptPlugin(vscode)
+        );
     }
+    const finishConstruction = startPerformance('activation.construct-services');
     const metadataStore = createMetadataStore(context, {
         useOakComponentMetadata: !typeScriptCompatibility.enabled,
     });
@@ -504,6 +541,7 @@ async function activate(context: ExtensionContext): Promise<void> {
         },
     });
     const semanticLegend = new vscode.SemanticTokensLegend(WXML_SEMANTIC_TOKEN_TYPES, []);
+    finishConstruction();
     metadataStore.output.appendLine(
         `[activate] ${t('log.activated', { locale: getLocale() })}`
     );
@@ -518,7 +556,7 @@ async function activate(context: ExtensionContext): Promise<void> {
         vscode,
         typeScriptCompatibility
     );
-    safeReloadMetadata(metadataStore);
+    measurePerformance('activation.metadata.reload', () => safeReloadMetadata(metadataStore));
     context.subscriptions.push(diagnosticsCollection);
     context.subscriptions.push(typeScriptService);
     context.subscriptions.push(rainbowTagsController);
@@ -535,15 +573,17 @@ async function activate(context: ExtensionContext): Promise<void> {
             });
     };
 
-    registerCommands(context, metadataStore, diagnosticsCollection);
-    registerLanguageProviders(
-        context,
-        metadataStore,
-        diagnosticsCollection,
-        typeScriptService,
-        semanticLegend,
-        styleLinksController
-    );
+    measurePerformance('activation.register-providers', () => {
+        registerCommands(context, metadataStore);
+        registerLanguageProviders(
+            context,
+            metadataStore,
+            diagnosticsCollection,
+            typeScriptService,
+            semanticLegend,
+            styleLinksController
+        );
+    });
     i18nLinksController.refreshVisibleEditors();
 
     vscode.workspace.textDocuments.forEach((document) => {
@@ -557,6 +597,7 @@ async function activate(context: ExtensionContext): Promise<void> {
             diagnosticsCollection.dispose();
         },
     });
+    finishActivation();
 }
 
 function deactivate(): void {}
@@ -574,6 +615,7 @@ const __test = {
     createI18nLinkRanges,
     detectTypeScriptCompatibility,
     getLocale,
+    getPerformanceSnapshot,
     initializeI18n,
     findNearestDefaultMetadataPath,
     findComponentProp,
@@ -589,6 +631,7 @@ const __test = {
     getPropCompletionContext,
     getOpenTagRangeAt,
     isInsideQuotedValue,
+    isMetadataOnlyCompletionContext,
     isComponentTagHoverEnabled,
     isXmlFormattingDocument,
     normalizeMetadataComponents,

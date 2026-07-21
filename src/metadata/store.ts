@@ -23,6 +23,11 @@ import {
     findSiblingComponentConfigPath,
     loadConfiguredComponents,
 } from './component-config';
+import {
+    measurePerformance,
+    recordPerformance,
+    startPerformance,
+} from '../support/performance';
 import type * as vscodeTypes from 'vscode';
 import type {
     ComponentMetadata,
@@ -411,33 +416,38 @@ class MetadataStore {
     }
 
     reload(): void {
-        this.dispose();
-        this.byWorkspace.clear();
-        this.byFile.clear();
-        this.fileMetadataPaths.clear();
-        this.metadataDocuments.clear();
-        this.configuredComponentsByFile.clear();
-        this.invalidateAnalysis();
+        const finish = startPerformance('metadata.reload');
+        try {
+            this.dispose();
+            this.byWorkspace.clear();
+            this.byFile.clear();
+            this.fileMetadataPaths.clear();
+            this.metadataDocuments.clear();
+            this.configuredComponentsByFile.clear();
+            this.invalidateAnalysis();
 
-        (this.vscode.workspace.workspaceFolders || []).forEach((folder) => {
-            const metadataPaths = getConfiguredMetadataPaths(this.vscode, folder);
-            const components = metadataPaths.flatMap((filePath) => (
-                this.getMetadataDocument(filePath).components
-            ));
-            this.byWorkspace.set(
-                folder.uri.toString(),
-                normalizeMetadataComponents(components)
-            );
-            this.output.appendLine(
-                `[${t('log.metadata')}] ${t('log.metadataWorkspace', {
-                    count: components.length,
-                    files: metadataPaths.join('; '),
-                    workspace: folder.uri.fsPath,
-                })}`
-            );
-            this.watchMetadataFiles(folder);
-        });
-        this.onDidReload?.();
+            (this.vscode.workspace.workspaceFolders || []).forEach((folder) => {
+                const metadataPaths = getConfiguredMetadataPaths(this.vscode, folder);
+                const components = metadataPaths.flatMap((filePath) => (
+                    this.getMetadataDocument(filePath).components
+                ));
+                this.byWorkspace.set(
+                    folder.uri.toString(),
+                    normalizeMetadataComponents(components)
+                );
+                this.output.appendLine(
+                    `[${t('log.metadata')}] ${t('log.metadataWorkspace', {
+                        count: components.length,
+                        files: metadataPaths.join('; '),
+                        workspace: folder.uri.fsPath,
+                    })}`
+                );
+                this.watchMetadataFiles(folder);
+            });
+            this.onDidReload?.();
+        } finally {
+            finish();
+        }
     }
 
     invalidateAnalysis(): void {
@@ -720,10 +730,14 @@ class MetadataStore {
         const documentVersion = typeof document.version === 'number' ? document.version : undefined;
         const cached = this.analysisByFile.get(cacheKey);
         if (cached && cached.version === documentVersion) {
+            recordPerformance('metadata.analysis.cache-hit', 0);
             return cached.analysis;
         }
 
-        const analysis = this.analyzeDocument(document);
+        const analysis = measurePerformance(
+            'metadata.analysis.cache-miss',
+            () => this.analyzeDocument(document)
+        );
         this.analysisByFile.set(cacheKey, {
             version: documentVersion,
             analysis,

@@ -117,6 +117,10 @@ function createTestWorkspace(options: any = {}) {
             '<generic-picker genericValue="{{visible}}" />',
             '<swiper circular="{{hotelGroups.length > 1}}" bindchange="onHotelChange" />',
             '<image src="./assets/photo.png" mode="aspectFit" />',
+            ...(options.performance ? [
+                '<import src="./templates/performance-card.wxml" />',
+                '<template is="performance-card" data="{{title: summary}}" />',
+            ] : []),
             '<view wx:for="{{hotelGroups}}" wx:for-item="item" wx:for-index="index" wx:key="id"><view wx:for="{{item.rooms}}" wx:for-item="room" wx:for-index="roomIndex" wx:key="id"><image wx:if="{{room.imageUrl}}" src="{{room.imageUrl}}" data-hotel-index="{{index}}" data-room-index="{{roomIndex}}" /></view></view>',
             '<view wx:for="{{defaultRows}}" wx:key="id"><text>{{item.defaultName}} {{index + defaultOffset}}</text></view>',
             '',
@@ -255,7 +259,7 @@ function createTestWorkspace(options: any = {}) {
             '    methods: {',
             '        setCount(value: number) {},',
             '        async submitHotel(values: HotelFormValues) { void values; },',
-            '        formatLabel() { return "ready"; },',
+            "        formatLabel() { return this.t('componentTitle'); },",
             '        stopStreaming() {},',
             '    },',
             '});',
@@ -287,11 +291,13 @@ function createTestWorkspace(options: any = {}) {
             "    data.mode === 'simple';",
             '    methods.setCount(data.count);',
             '    methods.submitHotel({ name: data.shared });',
+            "    const translated = t('renderTitle');",
             '    const rootStyle = Styles.container;',
             '    const nestedRootStyle = Styles.container2;',
             '    const invalidRootStyle = Styles.list;',
             '    Styles.missing;',
             '    data.missing;',
+            '    void translated;',
             '    return (',
             '        <div className={Styles.container2}>',
             '            <div className={Styles.list}>',
@@ -348,6 +354,17 @@ function createTestWorkspace(options: any = {}) {
             '}',
             '',
         ].join('\n'),
+        'utf8'
+    );
+    fs.mkdirSync(path.join(renderProbePath, 'locales'), { recursive: true });
+    fs.writeFileSync(
+        path.join(renderProbePath, 'locales', 'zh_CN.json'),
+        JSON.stringify({ componentTitle: '组件标题', renderTitle: '渲染标题' }, null, 2),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(renderProbePath, 'locales', 'en_US.json'),
+        JSON.stringify({ componentTitle: 'Component title', renderTitle: 'Render title' }, null, 2),
         'utf8'
     );
     const fixtureThemePath = path.join(workspacePath, 'src', 'fixture-theme');
@@ -560,6 +577,12 @@ function createTestWorkspace(options: any = {}) {
     fs.writeFileSync(
         path.join(pagePath, 'assets', 'photo.png'),
         'png',
+        'utf8'
+    );
+    fs.mkdirSync(path.join(pagePath, 'templates'), { recursive: true });
+    fs.writeFileSync(
+        path.join(pagePath, 'templates', 'performance-card.wxml'),
+        '<template name="performance-card"><view>{{title}}</view></template>\n',
         'utf8'
     );
     const oakCardPath = path.join(
@@ -1005,6 +1028,13 @@ async function main() {
     }
     const existingWorkspace = process.env.OAK_MP_XML_TEST_EXISTING_WORKSPACE;
     const performance = process.env.OAK_MP_XML_TEST_PERFORMANCE === '1';
+    const performanceReportPath = process.env.OAK_MP_XML_TEST_PERFORMANCE_REPORT || path.join(
+        projectRoot,
+        'node_modules',
+        '.cache',
+        'oak-assistant-performance',
+        'latest.json'
+    );
     const locale = process.env.OAK_MP_XML_TEST_LOCALE;
     const workspaces = existingWorkspace
         ? [{ path: existingWorkspace, typeScriptFallback: false, multipleProjects: false }]
@@ -1049,6 +1079,9 @@ async function main() {
                     OAK_MP_XML_TEST_TYPESCRIPT_FALLBACK:
                         workspace.typeScriptFallback ? '1' : '',
                     OAK_MP_XML_TEST_PERFORMANCE: performance ? '1' : '',
+                    OAK_MP_XML_TEST_PERFORMANCE_REPORT: performance
+                        ? performanceReportPath
+                        : '',
                     OAK_MP_XML_TEST_LOCALE: locale || '',
                 },
                 launchArgs: [

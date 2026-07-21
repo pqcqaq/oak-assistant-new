@@ -9,6 +9,12 @@ import {
     TYPESCRIPT_EXTENSION_ID,
 } from '../support/typescript-compatibility';
 import { writeDebugArtifacts } from '../support/debug-artifacts';
+import {
+    measurePerformance,
+    measurePerformanceAsync,
+    recordPerformance,
+    startPerformance,
+} from '../support/performance';
 import type { DebugArtifactPaths } from '../support/debug-artifacts';
 import { getOpenTagRangeAt } from './template-context';
 import type { MetadataStore } from '../metadata/store';
@@ -278,6 +284,10 @@ class OakTypeScriptTemplateService {
         CompletionDetailsRequest
     >();
     readonly diagnosticTimers = new Map<string, ReturnType<typeof setTimeout>>();
+    readonly diagnosticRequests = new Map<string, {
+        promise: Promise<void>;
+        version: number;
+    }>();
     activationPromise?: Promise<boolean>;
     disposed = false;
 
@@ -302,12 +312,14 @@ class OakTypeScriptTemplateService {
         this.disposed = true;
         this.diagnosticTimers.forEach((timer) => clearTimeout(timer));
         this.diagnosticTimers.clear();
+        this.diagnosticRequests.clear();
         this.virtualByDocument.clear();
         this.diagnosticsCollection.dispose();
     }
 
     clear(): void {
         this.virtualByDocument.clear();
+        this.diagnosticRequests.clear();
     }
 
     isEnabled(): boolean {
@@ -319,14 +331,17 @@ class OakTypeScriptTemplateService {
             return false;
         }
         if (!this.activationPromise) {
-            this.activationPromise = (async () => {
+            this.activationPromise = measurePerformanceAsync(
+                'typescript.extension.activate',
+                async () => {
                 const extension = vscode.extensions.getExtension(TYPESCRIPT_EXTENSION_ID);
                 if (!extension) {
                     return false;
                 }
                 await extension.activate();
                 return true;
-            })();
+                }
+            );
         }
         return this.activationPromise;
     }
@@ -335,20 +350,23 @@ class OakTypeScriptTemplateService {
         const key = normalizeFileName(document.uri.fsPath);
         const cached = this.virtualByDocument.get(key);
         if (cached?.version === document.version) {
+            recordPerformance('typescript.virtual.cache-hit', 0);
             return cached.virtual;
         }
         const scriptFileName = getScriptFileName(this.metadataStore, document);
         if (!scriptFileName) {
             return undefined;
         }
-        const virtual = this.runtime.createOakVirtualTsx({
-            components: getComponentDescriptors(this.metadataStore, document),
-            projectRootPath: vscode.workspace.getWorkspaceFolder(document.uri)?.uri.fsPath,
-            scriptFileName,
-            source: document.getText(),
-            templateFileName: document.uri.fsPath,
-            templateSymbols: this.metadataStore.getTemplateSymbols(document),
-        });
+        const virtual = measurePerformance('typescript.virtual.create', () => (
+            this.runtime.createOakVirtualTsx({
+                components: getComponentDescriptors(this.metadataStore, document),
+                projectRootPath: vscode.workspace.getWorkspaceFolder(document.uri)?.uri.fsPath,
+                scriptFileName,
+                source: document.getText(),
+                templateFileName: document.uri.fsPath,
+                templateSymbols: this.metadataStore.getTemplateSymbols(document),
+            })
+        ));
         const value: CachedVirtual = {
             debugWritten: false,
             scriptFileName,
@@ -403,119 +421,131 @@ class OakTypeScriptTemplateService {
         position?: vscode.Position,
         entryName?: string
     ): Promise<TemplateRequestResult | undefined> {
-        if (!this.enabled || !isMpTemplateDocument(document)) {
-            return undefined;
-        }
-        const virtual = this.getVirtual(document);
-        if (!virtual) {
-            return undefined;
-        }
-        const sourceOffset = position === undefined
-            ? undefined
-            : document.offsetAt(position);
-        const insideMustache = sourceOffset !== undefined &&
-            isInsideMustache(document.getText(), sourceOffset);
-        const insideEventHandler = sourceOffset !== undefined &&
-            isInsideEventHandler(this.metadataStore, document, sourceOffset);
-        const mappedKind = sourceOffset === undefined
-            ? undefined
-            : getMappedKind(virtual, sourceOffset);
-        const tag = mappedKind === 'tag' && position !== undefined
-            ? getOpenTagRangeAt(document, position, { allowClosingTag: true })
-            : undefined;
-        const tagComponent = tag
-            ? this.metadataStore.getComponent(document, tag.tagName)
-            : undefined;
-        const isOakComponentTag = mappedKind === 'tag' &&
-            tagComponent?.componentKind !== 'native' &&
-            Boolean(tagComponent?.sourcePath || tagComponent?.componentPath);
-        const mappedTemplatePosition = mappedKind !== undefined && [
-            'attribute',
-            'attributeAnchor',
-            'expression',
-            'loop',
-        ].includes(mappedKind) ||
-            insideEventHandler || (
-                ['definition', 'hover'].includes(kind) && isOakComponentTag
-            );
-        if (
-            sourceOffset !== undefined &&
-            kind !== 'diagnostics' &&
-            !insideMustache &&
-            !mappedTemplatePosition
-        ) {
-            return undefined;
-        }
-        let generatedOffset = sourceOffset === undefined
-            ? undefined
-            : virtual.sourceMap.toGeneratedOffset(sourceOffset);
-        if (
-            generatedOffset === undefined &&
-            kind === 'completion' &&
-            insideMustache &&
-            sourceOffset !== undefined
-        ) {
-            for (let offset = sourceOffset - 1; offset >= Math.max(0, sourceOffset - 64); offset -= 1) {
-                if (!/[A-Za-z0-9_$.]/u.test(document.getText().charAt(offset))) {
-                    break;
-                }
-                const mapped = virtual.sourceMap.toGeneratedOffset(offset);
-                if (mapped !== undefined) {
-                    generatedOffset = mapped + (sourceOffset - offset);
-                    break;
-                }
-            }
-        }
-        if (position !== undefined && generatedOffset === undefined) {
-            return undefined;
-        }
+        const finishRequest = startPerformance(`typescript.request.${kind}.total`);
         try {
-            if (!await this.ensureTypeScript()) {
+            if (!this.enabled || !isMpTemplateDocument(document)) {
                 return undefined;
             }
-            const folder = vscode.workspace.getWorkspaceFolder(document.uri);
-            const response = await vscode.commands.executeCommand<TypeScriptResponse>(
-                'typescript.tsserverRequest',
-                this.runtime.OAK_WECHAT_MP_TS_REQUEST,
-                {
-                    fallbackContextTypeName: virtual.fallbackContextTypeName,
-                    includeVirtualCode: kind === 'diagnostics' &&
-                        this.isDebugEnabled(document),
-                    entryName,
-                    kind,
-                    position: generatedOffset,
-                    projectRootPath: folder?.uri.fsPath,
-                    scriptFileName: getScriptFileName(this.metadataStore, document),
-                    sourceContextTypeName: virtual.sourceContextTypeName,
-                    virtualCode: virtual.code,
-                    virtualFileName: virtual.fileName,
-                },
-                {
-                    isAsync: true,
-                    lowPriority: kind === 'diagnostics',
-                }
-            );
-            const rawBody = responseBody(response);
-            const diagnosticsResponse = kind === 'diagnostics' &&
-                rawBody &&
-                !Array.isArray(rawBody) &&
-                Array.isArray(rawBody.diagnostics)
-                ? rawBody
-                : undefined;
-            if (diagnosticsResponse?.virtualCode) {
-                this.writeDebugArtifacts(
-                    document,
-                    virtual,
-                    diagnosticsResponse.virtualCode
-                );
+            const virtual = this.getVirtual(document);
+            if (!virtual) {
+                return undefined;
             }
-            return {
-                body: diagnosticsResponse?.diagnostics || rawBody,
-                virtual,
-            };
-        } catch (error) {
-            this.onError?.(error, document);
-            return undefined;
+            const sourceOffset = position === undefined
+                ? undefined
+                : document.offsetAt(position);
+            const insideMustache = sourceOffset !== undefined &&
+                isInsideMustache(document.getText(), sourceOffset);
+            const insideEventHandler = sourceOffset !== undefined &&
+                isInsideEventHandler(this.metadataStore, document, sourceOffset);
+            const mappedKind = sourceOffset === undefined
+                ? undefined
+                : getMappedKind(virtual, sourceOffset);
+            const tag = mappedKind === 'tag' && position !== undefined
+                ? getOpenTagRangeAt(document, position, { allowClosingTag: true })
+                : undefined;
+            const tagComponent = tag
+                ? this.metadataStore.getComponent(document, tag.tagName)
+                : undefined;
+            const isOakComponentTag = mappedKind === 'tag' &&
+                tagComponent?.componentKind !== 'native' &&
+                Boolean(tagComponent?.sourcePath || tagComponent?.componentPath);
+            const mappedTemplatePosition = mappedKind !== undefined && [
+                'attribute',
+                'attributeAnchor',
+                'expression',
+                'loop',
+            ].includes(mappedKind) ||
+                insideEventHandler || (
+                    ['definition', 'hover'].includes(kind) && isOakComponentTag
+                );
+            if (
+                sourceOffset !== undefined &&
+                kind !== 'diagnostics' &&
+                !insideMustache &&
+                !mappedTemplatePosition
+            ) {
+                return undefined;
+            }
+            let generatedOffset = sourceOffset === undefined
+                ? undefined
+                : virtual.sourceMap.toGeneratedOffset(sourceOffset);
+            if (
+                generatedOffset === undefined &&
+                kind === 'completion' &&
+                insideMustache &&
+                sourceOffset !== undefined
+            ) {
+                for (
+                    let offset = sourceOffset - 1;
+                    offset >= Math.max(0, sourceOffset - 64);
+                    offset -= 1
+                ) {
+                    if (!/[A-Za-z0-9_$.]/u.test(document.getText().charAt(offset))) {
+                        break;
+                    }
+                    const mapped = virtual.sourceMap.toGeneratedOffset(offset);
+                    if (mapped !== undefined) {
+                        generatedOffset = mapped + (sourceOffset - offset);
+                        break;
+                    }
+                }
+            }
+            if (position !== undefined && generatedOffset === undefined) {
+                return undefined;
+            }
+            try {
+                if (!await this.ensureTypeScript()) {
+                    return undefined;
+                }
+                const folder = vscode.workspace.getWorkspaceFolder(document.uri);
+                const response = await measurePerformanceAsync(
+                    `typescript.request.${kind}.tsserver`,
+                    () => Promise.resolve(vscode.commands.executeCommand<TypeScriptResponse>(
+                        'typescript.tsserverRequest',
+                        this.runtime.OAK_WECHAT_MP_TS_REQUEST,
+                        {
+                            fallbackContextTypeName: virtual.fallbackContextTypeName,
+                            includeVirtualCode: kind === 'diagnostics' &&
+                                this.isDebugEnabled(document),
+                            entryName,
+                            kind,
+                            position: generatedOffset,
+                            projectRootPath: folder?.uri.fsPath,
+                            scriptFileName: getScriptFileName(this.metadataStore, document),
+                            sourceContextTypeName: virtual.sourceContextTypeName,
+                            virtualCode: virtual.code,
+                            virtualFileName: virtual.fileName,
+                        },
+                        {
+                            isAsync: true,
+                            lowPriority: kind === 'diagnostics',
+                        }
+                    ))
+                );
+                const rawBody = responseBody(response);
+                const diagnosticsResponse = kind === 'diagnostics' &&
+                    rawBody &&
+                    !Array.isArray(rawBody) &&
+                    Array.isArray(rawBody.diagnostics)
+                    ? rawBody
+                    : undefined;
+                if (diagnosticsResponse?.virtualCode) {
+                    this.writeDebugArtifacts(
+                        document,
+                        virtual,
+                        diagnosticsResponse.virtualCode
+                    );
+                }
+                return {
+                    body: diagnosticsResponse?.diagnostics || rawBody,
+                    virtual,
+                };
+            } catch (error) {
+                this.onError?.(error, document);
+                return undefined;
+            }
+        } finally {
+            finishRequest();
         }
     }
 
@@ -719,11 +749,35 @@ class OakTypeScriptTemplateService {
             this.diagnosticTimers.delete(key);
         }
         this.virtualByDocument.delete(key);
+        this.diagnosticRequests.delete(key);
         this.diagnosticsCollection.delete(document.uri);
     }
 
     async updateDiagnostics(document: vscode.TextDocument): Promise<void> {
+        const key = normalizeFileName(document.uri.fsPath);
         const version = document.version;
+        const existing = this.diagnosticRequests.get(key);
+        if (existing?.version === version) {
+            recordPerformance('typescript.diagnostics.in-flight-hit', 0);
+            await existing.promise;
+            return;
+        }
+        const promise = this.updateDiagnosticsForVersion(document, version);
+        const request = { promise, version };
+        this.diagnosticRequests.set(key, request);
+        try {
+            await promise;
+        } finally {
+            if (this.diagnosticRequests.get(key) === request) {
+                this.diagnosticRequests.delete(key);
+            }
+        }
+    }
+
+    async updateDiagnosticsForVersion(
+        document: vscode.TextDocument,
+        version: number
+    ): Promise<void> {
         const result = await this.request(document, 'diagnostics');
         if (!result || document.version !== version || this.disposed) {
             return;

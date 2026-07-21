@@ -314,7 +314,28 @@ function percentile(values: readonly number[], ratio: number) {
     return sorted[Math.max(0, Math.ceil(sorted.length * ratio) - 1)];
 }
 
-function reportPerformance(samples: PerformanceSampleMap) {
+function summarizePerformance(samples: PerformanceSampleMap) {
+    return Object.fromEntries(Array.from(samples, ([name, values]) => {
+        const p50 = percentile(values, 0.5);
+        const p95 = percentile(values, 0.95);
+        const max = Math.max(...values);
+        const total = values.reduce((sum, value) => sum + value, 0);
+        return [name, {
+            samples: values.length,
+            samples_ms: values.map((value) => Number(value.toFixed(4))),
+            p50_ms: Number(p50.toFixed(4)),
+            p95_ms: Number(p95.toFixed(4)),
+            max_ms: Number(max.toFixed(4)),
+            total_ms: Number(total.toFixed(4)),
+        }];
+    }));
+}
+
+function reportPerformance(
+    group: 'external' | 'internal',
+    samples: PerformanceSampleMap,
+    enforceBudget = false
+) {
     for (const [name, values] of samples) {
         const p50 = percentile(values, 0.5);
         const p95 = percentile(values, 0.95);
@@ -323,6 +344,7 @@ function reportPerformance(samples: PerformanceSampleMap) {
         console.log([
             '[oak-perf]',
             'suite=oak-assistant',
+            `group=${group}`,
             `operation=${name}`,
             `samples=${values.length}`,
             `p50_ms=${p50.toFixed(2)}`,
@@ -330,6 +352,9 @@ function reportPerformance(samples: PerformanceSampleMap) {
             `max_ms=${max.toFixed(2)}`,
             `total_ms=${total.toFixed(2)}`,
         ].join(' '));
+        if (!enforceBudget) {
+            continue;
+        }
         const budget = name.includes('cache-refresh') ? 15000 : 10000;
         assert.ok(
             p95 <= budget,
@@ -340,15 +365,10 @@ function reportPerformance(samples: PerformanceSampleMap) {
 
 async function runPerformanceSuite(
     workspacePath: string,
-    activationDuration: number
+    extensionApi
 ) {
     const samples: PerformanceSampleMap = new Map();
     const suiteStartedAt = performance.now();
-    recordPerformanceSample(
-        samples,
-        'extension.activate-call',
-        activationDuration
-    );
     const pagePath = path.join(workspacePath, 'src', 'pages', 'diagnostics');
     const xmlUri = vscode.Uri.file(path.join(pagePath, 'index.xml'));
     const wxmlUri = vscode.Uri.file(path.join(pagePath, 'index.wxml'));
@@ -374,6 +394,10 @@ async function runPerformanceSuite(
         assert.ok(diagnostics.length > 0);
     });
 
+    await samplePerformance(samples, 'editor.xml.component-tag-completion', async () => {
+        const labels = await getCompletionLabelsAt(xmlDocument, '<oak');
+        assert.ok(labels.includes('oak-card'));
+    });
     await waitForCompletion(xmlDocument, '<oak-card ', 'currentStep');
     await samplePerformance(
         samples,
@@ -384,6 +408,15 @@ async function runPerformanceSuite(
             assert.ok(labels.includes('currentStep'));
         }
     );
+    await samplePerformance(samples, 'editor.xml.native-attribute-completion', async () => {
+        const labels = await getCompletionLabelsAt(xmlDocument, '<image ');
+        assert.ok(labels.includes('mode'));
+        assert.ok(labels.includes('src'));
+    });
+    await samplePerformance(samples, 'editor.xml.native-enum-completion', async () => {
+        const labels = await getCompletionLabelsAt(xmlDocument, 'mode="aspect');
+        assert.ok(labels.includes('aspectFit'));
+    });
     await measurePerformance(samples, 'typescript.project-plugin-warmup', async () => {
         const scriptDocument = await vscode.workspace.openTextDocument(
             vscode.Uri.file(path.join(pagePath, 'index.ts'))
@@ -422,6 +455,125 @@ async function runPerformanceSuite(
         );
         assert.ok(definitions?.length > 0);
     });
+    const currentStepOffset = xmlDocument.getText().indexOf('currentStep') + 2;
+    await samplePerformance(samples, 'editor.xml.component-prop-hover', async () => {
+        const hovers = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            xmlUri,
+            xmlDocument.positionAt(currentStepOffset)
+        );
+        assert.match(getHoverText(hovers), /currentStep/u);
+        assert.match(getHoverText(hovers), /negotiate/u);
+    });
+    await samplePerformance(samples, 'editor.xml.component-prop-definition', async () => {
+        const definitions = await vscode.commands.executeCommand(
+            'vscode.executeDefinitionProvider',
+            xmlUri,
+            xmlDocument.positionAt(currentStepOffset)
+        );
+        assert.ok(definitions?.length > 0);
+        const target = getDefinitionTarget(definitions[0]);
+        assert.match(target.uri.fsPath, /oakCard[\\/]index\.ts$/u);
+    });
+    const countTemplateOffset = xmlDocument.getText().indexOf('{{count') + 3;
+    await samplePerformance(samples, 'editor.xml.data-definition', async () => {
+        const definitions = await vscode.commands.executeCommand(
+            'vscode.executeDefinitionProvider',
+            xmlUri,
+            xmlDocument.positionAt(countTemplateOffset)
+        );
+        assert.ok(definitions?.length > 0);
+        assert.match(getDefinitionTarget(definitions[0]).uri.fsPath, /diagnostics[\\/]index\.ts$/u);
+    });
+    const methodTemplateOffset = xmlDocument.getText().indexOf('onConfirm') + 2;
+    await samplePerformance(samples, 'editor.xml.method-definition', async () => {
+        const definitions = await vscode.commands.executeCommand(
+            'vscode.executeDefinitionProvider',
+            xmlUri,
+            xmlDocument.positionAt(methodTemplateOffset)
+        );
+        assert.ok(definitions?.length > 0);
+        assert.match(getDefinitionTarget(definitions[0]).uri.fsPath, /diagnostics[\\/]index\.ts$/u);
+    });
+    const styleOffset = xmlDocument.getText().indexOf('importedClass') + 2;
+    await samplePerformance(samples, 'editor.xml.less-class-hover', async () => {
+        const hovers = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            xmlUri,
+            xmlDocument.positionAt(styleOffset)
+        );
+        assert.match(getHoverText(hovers), /position: absolute/u);
+    });
+    await samplePerformance(samples, 'editor.xml.less-class-definition', async () => {
+        const definitions = await vscode.commands.executeCommand(
+            'vscode.executeDefinitionProvider',
+            xmlUri,
+            xmlDocument.positionAt(styleOffset)
+        );
+        assert.ok(definitions?.length >= 2);
+        assert.match(getDefinitionTarget(definitions[0]).uri.fsPath, /shared\.less$/u);
+    });
+    const resourceOffset = xmlDocument.getText().indexOf('./assets/photo.png') + 4;
+    await samplePerformance(samples, 'editor.xml.resource-definition', async () => {
+        const definitions = await vscode.commands.executeCommand(
+            'vscode.executeDefinitionProvider',
+            xmlUri,
+            xmlDocument.positionAt(resourceOffset)
+        );
+        assert.ok(definitions?.length > 0);
+        assert.match(getDefinitionTarget(definitions[0]).uri.fsPath, /photo\.png$/u);
+    });
+    const templateImportOffset = xmlDocument.getText().indexOf(
+        './templates/performance-card.wxml'
+    ) + 4;
+    await samplePerformance(samples, 'editor.xml.template-import-definition', async () => {
+        const definitions = await vscode.commands.executeCommand(
+            'vscode.executeDefinitionProvider',
+            xmlUri,
+            xmlDocument.positionAt(templateImportOffset)
+        );
+        assert.ok(definitions?.length > 0);
+        assert.match(
+            getDefinitionTarget(definitions[0]).uri.fsPath,
+            /performance-card\.wxml$/u
+        );
+    });
+    const i18nOffset = xmlDocument.getText().indexOf("t('title')") + 3;
+    await samplePerformance(samples, 'editor.xml.i18n-hover', async () => {
+        const hovers = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            xmlUri,
+            xmlDocument.positionAt(i18nOffset)
+        );
+        assert.match(getHoverText(hovers), /zh_CN/u);
+        assert.match(getHoverText(hovers), /en_US/u);
+    });
+    await samplePerformance(samples, 'editor.xml.i18n-definition', async () => {
+        const definitions = await vscode.commands.executeCommand(
+            'vscode.executeDefinitionProvider',
+            xmlUri,
+            xmlDocument.positionAt(i18nOffset)
+        );
+        assert.ok(definitions?.length >= 2);
+        assert.ok(definitions.every((definition) => (
+            /locales[\\/].+\.json$/u.test(getDefinitionTarget(definition).uri.fsPath)
+        )));
+    });
+    await samplePerformance(samples, 'editor.xml.formatting', async () => {
+        const edits = await vscode.commands.executeCommand(
+            'vscode.executeFormatDocumentProvider',
+            xmlUri,
+            { insertSpaces: true, tabSize: 4 }
+        );
+        assert.ok(edits?.length > 0);
+    }, 3, 1);
+    await samplePerformance(samples, 'editor.xml.semantic-tokens', async () => {
+        const tokens = await vscode.commands.executeCommand(
+            'vscode.provideDocumentSemanticTokens',
+            xmlUri
+        );
+        assert.ok(tokens?.data?.length > 0);
+    }, 3, 1);
 
     let wxmlDocument;
     await measurePerformance(samples, 'editor.wxml.cold-open', async () => {
@@ -448,6 +600,43 @@ async function runPerformanceSuite(
             assert.ok(labels.includes('negotiate'));
         }
     );
+    await samplePerformance(samples, 'editor.wxml.wx-key-completion', async () => {
+        const labels = await getCompletionLabelsAt(wxmlDocument, 'wx:key="id');
+        assert.ok(labels.includes('id'));
+    });
+    const wxmlItemOffset = wxmlDocument.getText().indexOf('item.id') + 5;
+    await samplePerformance(samples, 'editor.wxml.loop-item-hover', async () => {
+        const hovers = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            wxmlUri,
+            wxmlDocument.positionAt(wxmlItemOffset)
+        );
+        assert.match(getHoverText(hovers), /id: string/u);
+    });
+    const wxmlI18nOffset = wxmlDocument.getText().indexOf("t('wxmlTitle')") + 3;
+    await samplePerformance(samples, 'editor.wxml.i18n-hover', async () => {
+        const hovers = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            wxmlUri,
+            wxmlDocument.positionAt(wxmlI18nOffset)
+        );
+        assert.match(getHoverText(hovers), /WXML/u);
+    });
+    await samplePerformance(samples, 'editor.wxml.i18n-definition', async () => {
+        const definitions = await vscode.commands.executeCommand(
+            'vscode.executeDefinitionProvider',
+            wxmlUri,
+            wxmlDocument.positionAt(wxmlI18nOffset)
+        );
+        assert.ok(definitions?.length >= 2);
+    });
+    await samplePerformance(samples, 'editor.wxml.semantic-tokens', async () => {
+        const tokens = await vscode.commands.executeCommand(
+            'vscode.provideDocumentSemanticTokens',
+            wxmlUri
+        );
+        assert.ok(tokens?.data?.length > 0);
+    }, 3, 1);
     const originalWxml = wxmlDocument.getText();
     try {
         for (let index = 0; index < 3; index += 1) {
@@ -501,6 +690,26 @@ async function runPerformanceSuite(
         assert.ok(labels.includes('summary'));
         assert.ok(labels.includes('disableDownload'));
     });
+    await samplePerformance(samples, 'editor.render.method-completion', async () => {
+        const labels = await getCompletionLabelsAt(renderDocument, 'methods.');
+        assert.ok(labels.includes('setCount'));
+        assert.ok(labels.includes('submitHotel'));
+    });
+    await samplePerformance(samples, 'editor.render.completion-resolve', async () => {
+        const position = renderDocument.positionAt(
+            renderDocument.getText().indexOf('data.') + 'data.'.length
+        );
+        const result = await vscode.commands.executeCommand(
+            'vscode.executeCompletionItemProvider',
+            renderUri,
+            position,
+            undefined,
+            1
+        );
+        assert.ok(result?.items?.some((item) => (
+            (typeof item.label === 'string' ? item.label : item.label?.label) === 'count'
+        )));
+    }, 3, 1);
     const countOffset = renderDocument.getText().indexOf('data.count') + 6;
     await samplePerformance(samples, 'editor.render.data-hover', async () => {
         const hovers = await vscode.commands.executeCommand(
@@ -544,6 +753,49 @@ async function runPerformanceSuite(
         );
         assert.ok(signatureHelp?.signatures.length > 0);
         assert.match(signatureHelp.signatures[0].label, /value: number/u);
+    });
+    await samplePerformance(samples, 'editor.render.less-class-completion', async () => {
+        const labels = await getCompletionLabelsAt(renderDocument, 'Styles.');
+        assert.ok(labels.includes('container'));
+        assert.ok(labels.includes('container2'));
+        assert.ok(labels.includes('sharedRoot'));
+    });
+    const renderStyleOffset = renderDocument.getText().indexOf('Styles.container;')
+        + 'Styles.'.length + 2;
+    await samplePerformance(samples, 'editor.render.less-class-hover', async () => {
+        const hovers = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            renderUri,
+            renderDocument.positionAt(renderStyleOffset)
+        );
+        assert.match(getHoverText(hovers), /align-items: center/u);
+    });
+    await samplePerformance(samples, 'editor.render.less-class-definition', async () => {
+        const definitions = await vscode.commands.executeCommand(
+            'vscode.executeDefinitionProvider',
+            renderUri,
+            renderDocument.positionAt(renderStyleOffset)
+        );
+        assert.ok(definitions?.length >= 2);
+        assert.match(getDefinitionTarget(definitions[0]).uri.fsPath, /web\.module\.less$/u);
+    });
+    const renderI18nOffset = renderDocument.getText().indexOf("t('renderTitle')") + 3;
+    await samplePerformance(samples, 'editor.render.i18n-hover', async () => {
+        const hovers = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            renderUri,
+            renderDocument.positionAt(renderI18nOffset)
+        );
+        assert.match(getHoverText(hovers), /Render title/u);
+        assert.match(getHoverText(hovers), /渲染标题/u);
+    });
+    await samplePerformance(samples, 'editor.render.i18n-definition', async () => {
+        const definitions = await vscode.commands.executeCommand(
+            'vscode.executeDefinitionProvider',
+            renderUri,
+            renderDocument.positionAt(renderI18nOffset)
+        );
+        assert.ok(definitions?.length >= 2);
     });
     await measurePerformance(samples, 'editor.render.diagnostics-ready', async () => {
         const diagnostics = await waitForTypeScriptDiagnostics(
@@ -607,6 +859,51 @@ async function runPerformanceSuite(
         assert.equal(labels.includes(`${projectName === 'alpha' ? 'beta' : 'alpha'}-card`), false);
     }, 6, 1);
 
+    const xmlEditor = await vscode.window.showTextDocument(xmlDocument, { preview: false });
+    const commandPosition = xmlDocument.positionAt(currentStepOffset);
+    xmlEditor.selection = new vscode.Selection(commandPosition, commandPosition);
+    await samplePerformance(samples, 'command.show-status', async () => {
+        await vscode.commands.executeCommand('oak-assistant.showStatus');
+    }, 3, 1);
+    await samplePerformance(samples, 'command.show-current-props', async () => {
+        await vscode.commands.executeCommand('oak-assistant.showCurrentProps');
+    }, 3, 1);
+    await samplePerformance(samples, 'command.toggle-component-hover', async () => {
+        await vscode.commands.executeCommand('oak-assistant.toggleComponentTagHover');
+    }, 4, 0);
+    await measurePerformance(samples, 'command.reload-metadata.cold', async () => {
+        await vscode.commands.executeCommand('oak-assistant.reloadMetadata');
+    });
+    await samplePerformance(samples, 'command.reload-metadata.warm', async () => {
+        await vscode.commands.executeCommand('oak-assistant.reloadMetadata');
+    }, 3, 0);
+
+    const lessDocument = await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(
+        pagePath,
+        'index.less'
+    )));
+    const originalLess = lessDocument.getText();
+    try {
+        await measurePerformance(samples, 'editor.less.cache-refresh', async () => {
+            assert.equal(
+                await replaceDocument(lessDocument, `${originalLess}\n.missingClass { color: red; }\n`),
+                true
+            );
+            const diagnostics = await waitForDiagnostics(
+                xmlUri,
+                (current) => !current.some((diagnostic) => (
+                    xmlDocument.getText(diagnostic.range) === 'missingClass'
+                )),
+                'LESS performance cache refresh'
+            );
+            assert.equal(diagnostics.some((diagnostic) => (
+                xmlDocument.getText(diagnostic.range) === 'missingClass'
+            )), false);
+        });
+    } finally {
+        await replaceDocument(lessDocument, originalLess);
+    }
+
     const renderIndexDocument = await vscode.workspace.openTextDocument(
         vscode.Uri.file(path.join(
             workspacePath,
@@ -616,6 +913,25 @@ async function runPerformanceSuite(
             'index.ts'
         ))
     );
+    const componentI18nOffset = renderIndexDocument.getText().indexOf(
+        "this.t('componentTitle')"
+    ) + 'this.t(\''.length;
+    await samplePerformance(samples, 'editor.component-index.i18n-hover', async () => {
+        const hovers = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            renderIndexDocument.uri,
+            renderIndexDocument.positionAt(componentI18nOffset)
+        );
+        assert.match(getHoverText(hovers), /Component title/u);
+    });
+    await samplePerformance(samples, 'editor.component-index.i18n-definition', async () => {
+        const definitions = await vscode.commands.executeCommand(
+            'vscode.executeDefinitionProvider',
+            renderIndexDocument.uri,
+            renderIndexDocument.positionAt(componentI18nOffset)
+        );
+        assert.ok(definitions?.length >= 2);
+    });
     const originalRenderIndex = renderIndexDocument.getText();
     try {
         for (let index = 0; index < 3; index += 1) {
@@ -700,11 +1016,60 @@ async function runPerformanceSuite(
         'suite.total',
         performance.now() - suiteStartedAt
     );
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const internalSnapshot = extensionApi.getPerformanceSnapshot();
+    assert.equal(internalSnapshot.enabled, true);
+    const internalSamples: PerformanceSampleMap = new Map(
+        Object.entries(internalSnapshot.samples)
+    );
+    for (const requiredProbe of [
+        'activation.total',
+        'metadata.reload',
+        'metadata.analysis.cache-miss',
+        'typescript.virtual.create',
+        'typescript.request.completion.tsserver',
+        'decorations.rainbow.update',
+        'decorations.style.update',
+        'decorations.i18n.update',
+        'decorations.i18n.cache-hit',
+        'provider.completion.metadata-only',
+    ]) {
+        assert.ok(
+            internalSamples.get(requiredProbe)?.length > 0,
+            `Expected internal performance probe ${requiredProbe}.`
+        );
+    }
     console.log(
         '[oak-perf] suite=oak-assistant fixture_projects=3 '
         + 'generated_components=72 generated_render_files=144 huge_type_fields=5000'
     );
-    reportPerformance(samples);
+    reportPerformance('external', samples, true);
+    reportPerformance('internal', internalSamples);
+    const reportPath = process.env.OAK_MP_XML_TEST_PERFORMANCE_REPORT;
+    assert.ok(reportPath, 'OAK_MP_XML_TEST_PERFORMANCE_REPORT is required.');
+    fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+    fs.writeFileSync(reportPath, JSON.stringify({
+        schemaVersion: 1,
+        generatedAt: new Date().toISOString(),
+        environment: {
+            node: process.version,
+            platform: process.platform,
+            vscode: vscode.version,
+        },
+        fixture: {
+            projects: 3,
+            generatedComponents: 72,
+            generatedRenderFiles: 144,
+            hugeTypeFields: 5000,
+        },
+        external: summarizePerformance(samples),
+        internal: summarizePerformance(internalSamples),
+        excluded: [{
+            operation: 'command.pick-current-prop.quick-pick',
+            reason: 'Interactive QuickPick duration is dominated by user input; its completion provider path is benchmarked separately.',
+        }],
+    }, null, 2), 'utf8');
+    console.log(`[oak-perf] report=${reportPath}`);
     console.log('PASS real VS Code complex-workspace performance suite');
 }
 
@@ -714,14 +1079,12 @@ async function run() {
 
     const extension = vscode.extensions.getExtension(EXTENSION_ID);
     assert.ok(extension, `${EXTENSION_ID} was not loaded in the Extension Host.`);
-    assert.equal(extension.packageJSON.version, '3.2.6');
+    assert.equal(extension.packageJSON.version, '3.2.7');
     assert.equal(
         extension.packageJSON.repository?.url,
         'https://github.com/pqcqaq/oak-assistant-new'
     );
-    const activationStartedAt = performance.now();
     await extension.activate();
-    const activationDuration = performance.now() - activationStartedAt;
     assert.equal(extension.isActive, true);
     const oakCliSearchPaths = [extension.extensionPath];
     const oakCliPublicExports = [
@@ -808,7 +1171,7 @@ async function run() {
     }
 
     if (process.env.OAK_MP_XML_TEST_PERFORMANCE === '1') {
-        await runPerformanceSuite(workspacePath, activationDuration);
+        await runPerformanceSuite(workspacePath, extensionApi);
         return;
     }
 

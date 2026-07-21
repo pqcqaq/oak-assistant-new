@@ -1,5 +1,6 @@
 import { isMpTemplateDocument } from '../support/paths';
 import { getClassDefinitions } from './style-navigation';
+import { startPerformance } from '../support/performance';
 import type * as vscodeTypes from 'vscode';
 import type { MetadataStore } from '../metadata/store';
 import type { VscodeApi, VscodeTextDocumentLike } from '../types';
@@ -62,17 +63,22 @@ class StyleLinksController {
     }
 
     update(editor: vscodeTypes.TextEditor): void {
-        if (!isMpTemplateDocument(editor.document)) {
-            this.clear(editor);
-            return;
-        }
+        const finish = startPerformance('decorations.style.update');
         try {
-            editor.setDecorations(
-                this.decorationType,
-                createStyleLinkRanges(this.metadataStore, editor.document)
-            );
-        } catch (_error) {
-            this.clear(editor);
+            if (!isMpTemplateDocument(editor.document)) {
+                this.clear(editor);
+                return;
+            }
+            try {
+                editor.setDecorations(
+                    this.decorationType,
+                    createStyleLinkRanges(this.metadataStore, editor.document)
+                );
+            } catch (_error) {
+                this.clear(editor);
+            }
+        } finally {
+            finish();
         }
     }
 

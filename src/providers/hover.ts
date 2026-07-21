@@ -170,9 +170,10 @@ function provideHover(
     }
 
     if (typeof metadataStore.getAnalysis === 'function') {
+        const analysis = metadataStore.getAnalysis(document);
         const styleHover = provideStyleHover(
             vscode,
-            metadataStore.getAnalysis(document),
+            analysis,
             position
         );
         if (styleHover) {
@@ -180,7 +181,7 @@ function provideHover(
         }
         const resourceHover = provideResourceHover(
             vscode,
-            metadataStore.getAnalysis(document),
+            analysis,
             position
         );
         if (resourceHover) {

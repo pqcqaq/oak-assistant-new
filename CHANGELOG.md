@@ -2,6 +2,12 @@
 
 All notable changes to the "oak-assistant" extension are documented in this file.
 
+## [3.2.7] - 2026-07-21
+
+- Added a reproducible real Extension Host performance matrix with structured cold/warm/cache-refresh samples for XML, WXML, Render, LESS, i18n, commands, decorations, and multi-project workflows.
+- Cached and coalesced i18n link resolution, reducing background link work by 48% and TypeScript definition requests by 25% in the complex workspace fixture.
+- Bypassed virtual TypeScript requests for metadata-owned tag/native completions, coalesced duplicate diagnostics, and removed redundant metadata reload analysis; the complete fixture improved by 9.1% without weakening type checking or navigation.
+
 ## [3.2.6] - 2026-07-21
 
 - Resolved recursive Render LESS imports through the nearest TypeScript project's `baseUrl` and `paths`, including extended tsconfig files and exact/wildcard alias pairs.

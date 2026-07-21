@@ -1,5 +1,62 @@
 # 虚拟 TSX 框架类型重构计划
 
+## 2026-07-21 Oak Assistant 3.2.7 发布
+
+### 阶段
+
+- [completed] V1：同步 manifest、lockfile、README、capabilities、CHANGELOG 和版本契约到 `3.2.7`。
+- [completed] V2：构建并打包 VSIX，核对性能 runtime 与 staging manifest。
+- [in_progress] V3：提交推送、创建并推送 `v3.2.7` tag、发布 Marketplace，并记录发布结果。
+
+### 约束
+
+- 复用刚完成的真实性能 Host、182/182 contracts、正常 Host 与 TS7 fallback，不重复重型测试。
+- 只发布 `oak-assistant-new`，不修改或推送 `oak-cli`。
+
+## 2026-07-21 插件性能重构与复测
+
+### 目标
+
+依据同日真实 Host 审计实施可证明的优化，在同一 VS Code、同一复杂 fixture 下对比各能力 P50/P95/total，保持补全、诊断、导航、装饰和多项目隔离功能不变。
+
+### 阶段
+
+- [completed] O1：锁定修改前结构化基线与函数级热点。
+- [completed] O2：实现 i18n definition 合并/缓存、metadata-only 补全短路、诊断 in-flight 去重和重复分析清理。
+- [completed] O3：补充正反测试，运行一次修改后真实 Host 性能矩阵。
+- [completed] O4：生成逐能力性能差异结论并完成全量回归。
+
+### 约束
+
+- 不以取消类型检查、source map、i18n 跳转或装饰能力换取速度。
+- 生产环境性能探针继续为低开销 no-op。
+- 修改前基线复用 `node_modules/.cache/oak-assistant-performance/latest.json`，不重复启动 Host。
+
+## 2026-07-21 插件真实 Host 性能能力矩阵
+
+### 目标
+
+把 `test:performance` 扩展为可复现的真实 VS Code Extension Host 性能矩阵，输出每项能力的 cold/warm/cache-refresh 耗时、样本数、P50/P95/max/total，并据此形成函数级优化与重构审计，不以 provider 内部直调替代编辑器链路。
+
+### 阶段
+
+- [completed] P1：运行现有真实 Host 基线，盘点已测与未测的插件能力、缓存与命令链路。
+- [completed] P2：补齐结构化性能报告、能力覆盖矩阵和缺失的真实 Host 操作采样。
+- [completed] P3：运行扩展后的复杂工作区基准，写入结果、优化优先级和重构建议。
+
+### 约束
+
+- 只通过真实 VS Code command/provider、诊断和编辑器切换测量，不伪造内部函数耗时。
+- 冷启动与预热缓存结果分开；不把开发机绝对数值当硬 SLA。
+- 功能断言必须和每个计时操作绑定，空结果或跨项目泄漏即失败。
+
+### 遇到的错误
+
+| 错误 | 尝试次数 | 处理 |
+| --- | ---: | --- |
+| PowerShell 环境没有 `head` / `tail` | 1 | 改用 `bat --line-range`，不再重复调用缺失命令 |
+| 首次 fixture 补丁的方法源码上下文不匹配 | 1 | 整个补丁未应用；读取精确行后拆成小块应用 |
+
 ## 2026-07-21 Oak Assistant 3.2.6 发布
 
 ### 阶段
