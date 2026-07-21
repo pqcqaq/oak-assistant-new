@@ -6,7 +6,7 @@
 
 - [completed] V1：更新 manifest、lockfile、README、CHANGELOG 和版本契约到 `3.2.4`。
 - [completed] V2：构建、打包 VSIX 并核对 staging manifest 与内置 Oak CLI helper scope runtime。
-- [in_progress] V3：提交推送插件，创建并推送 `v3.2.4` tag，发布 Marketplace。
+- [completed] V3：提交推送插件，创建并推送 `v3.2.4` tag，发布 Marketplace。
 
 ### 遇到的错误
 
