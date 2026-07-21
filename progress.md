@@ -7,6 +7,8 @@
 - 发布阶段复用刚完成的 LESS 定向 4/4、真实业务只读诊断和 normal/TS7 Host，不重复重型测试。
 - manifest、lockfile、README、CHANGELOG 和版本契约已同步到 `3.2.5`；`npm run build` 与 Marketplace 定向契约 4/4 通过。
 - `npm run package:vsix` 已生成 `oak-assistant-new-3.2.5.vsix`（749 files，6.08 MB）；包内 manifest 和 Oak CLI 局部 JSX 容器 runtime 已直接核对。
+- 插件修复与版本提交 `a71c56a` 已推送，注释 tag `v3.2.5` 已创建并推送。
+- `npm run publish:marketplace` 成功，Marketplace 已发布 `oak-team.oak-assistant-new v3.2.5`。
 
 ## 2026-07-21：Render LESS 局部 JSX 容器
 

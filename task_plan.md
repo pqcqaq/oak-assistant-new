@@ -6,7 +6,7 @@
 
 - [completed] V1：更新 manifest、lockfile、README、CHANGELOG 和版本契约到 `3.2.5`。
 - [completed] V2：构建、打包 VSIX 并核对内置 Oak CLI 局部 JSX 容器 runtime。
-- [in_progress] V3：提交推送插件，创建并推送 `v3.2.5` tag，发布 Marketplace。
+- [completed] V3：提交推送插件，创建并推送 `v3.2.5` tag，发布 Marketplace。
 
 ## 2026-07-21 Render LESS 局部 JSX 容器反向作用域
 
