@@ -5,6 +5,7 @@
 - 真实 VS Code Host 在 `TripSlayer/System.ts` 恢复原始源码后稳定复现 `System.translateState` 自冲突；直接 Program 审计进一步发现 48 个实体共有 14 条插件误报。
 - 已对齐 schemaBuilder：兼容 ActionDef 状态字段去重、primitive/本地值类型的 `T[]` 作为存储属性、普通反向关系不要求动态 `entity/entityId` 指针。
 - 实体专项 22/22 通过；TripSlayer Program 为 48 个实体、0 诊断。真实 Host 通过未保存缺失 Schema 红灯证明插件生效，恢复后全部 48 个实体零 `TS93xx`；TripSlayer `make:domain` 同时成功。
+- 发布提交 `dd1e5a5 fix: align entity diagnostics with schema builder`、注释 tag `v3.3.2` 已推送，并使用核验后的 VSIX 成功发布 Marketplace：`oak-team.oak-assistant-new v3.3.2`。
 
 ## 2026-07-22：Oak Assistant 3.3.1 发布
 
