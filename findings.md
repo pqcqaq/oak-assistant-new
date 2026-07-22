@@ -1,5 +1,11 @@
 # 虚拟 TSX 类型重构发现
 
+## 2026-07-22：实体数组与 ActionDef 继承
+
+- schemaBuilder 只把 `Array<EntitySchema>` 强制视为反向实体引用；括号数组 `T[]` 仅在 `T` 是已导入实体 Schema 时表示反向关系，否则是普通存储属性。因此 `string[]`、`Preference[]`、`DailyPrice[]` 不应产生反向关系诊断。
+- 一对多反向数组描述普通 Oak 关系，目标实体通过其 Schema 关系属性回指父实体，不要求目标使用动态 `entity + entityId` 指针对；该要求只适用于实体自身显式声明了其中一个动态指针字段的配对检查。
+- `oak-pay-business/System` 继承 general System 后用相同状态类型再次声明 `TranslateActionDef`；schemaBuilder 会按兼容枚举值合并 `translateState`。插件必须对 inherited ActionDef 状态值做兼容去重，而不是只按 descriptor owner 判冲突。
+
 ## 2026-07-22：i18n hover 换行
 
 - VS Code 的 `MarkdownString` 会把普通单换行当作同一段落内空格；locale 链接必须使用 Markdown 硬换行 `两个空格 + 换行`，才能稳定显示为上下两行。

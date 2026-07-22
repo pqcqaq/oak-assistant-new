@@ -1248,6 +1248,8 @@ async function main() {
                         ? performanceReportPath
                         : '',
                     OAK_MP_XML_TEST_LOCALE: locale || '',
+                    OAK_MP_XML_TEST_REAL_ENTITIES:
+                        process.env.OAK_MP_XML_TEST_REAL_ENTITIES || '',
                 },
                 launchArgs: [
                     workspace.path,

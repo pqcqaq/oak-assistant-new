@@ -1,5 +1,11 @@
 # oak-assistant 进度记录
 
+## 2026-07-22：实体继承与数组诊断对齐
+
+- 真实 VS Code Host 在 `TripSlayer/System.ts` 恢复原始源码后稳定复现 `System.translateState` 自冲突；直接 Program 审计进一步发现 48 个实体共有 14 条插件误报。
+- 已对齐 schemaBuilder：兼容 ActionDef 状态字段去重、primitive/本地值类型的 `T[]` 作为存储属性、普通反向关系不要求动态 `entity/entityId` 指针。
+- 实体专项 22/22 通过；TripSlayer Program 为 48 个实体、0 诊断。真实 Host 通过未保存缺失 Schema 红灯证明插件生效，恢复后全部 48 个实体零 `TS93xx`；TripSlayer `make:domain` 同时成功。
+
 ## 2026-07-22：Oak Assistant 3.3.1 发布
 
 - 真实 VS Code 1.129 Host 先以 Markdown 硬换行断言稳定复现 locale 值被折叠到一行，修复后 normal 与 TS7 fallback Host 全部通过。

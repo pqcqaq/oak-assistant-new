@@ -281,7 +281,7 @@ test('detects conflicting multi-inheritance attributes and local redeclarations'
     }
 });
 
-test('validates reverse arrays against entity/entityId targets', () => {
+test('accepts reverse arrays without requiring dynamic entity/entityId pointers', () => {
     const project = createProject({
         GoodPointer: `
             ${imports}
@@ -303,8 +303,36 @@ test('validates reverse arrays against entity/entityId targets', () => {
     });
     try {
         const diagnostics = diagnosticsFor(project, 'Owner');
-        assert.equal(diagnostics.filter((diagnostic) => diagnostic.code === ENTITY_DIAGNOSTIC_CODES.REVERSE_TARGET).length, 1);
-        assert.match(String(diagnostics.find((diagnostic) => diagnostic.code === ENTITY_DIAGNOSTIC_CODES.REVERSE_TARGET)?.messageText), /BadPointer/u);
+        assert.equal(diagnostics.some((diagnostic) => (
+            diagnostic.code === ENTITY_DIAGNOSTIC_CODES.REVERSE_TARGET
+            || diagnostic.code === ENTITY_DIAGNOSTIC_CODES.REVERSE_ARRAY
+        )), false);
+    } finally {
+        project.dispose();
+    }
+});
+
+test('treats bracket arrays of primitives and local value types as stored attributes', () => {
+    const project = createProject({
+        ArrayValues: `
+            ${imports}
+            type Preference = { name: string };
+            export interface Schema extends EntityShape {
+                names: string[];
+                preferences?: Preference[];
+            }
+            export const entityDesc: EntityDesc<Schema> = { locales: {
+                zh_CN: { attr: { names: '名称', preferences: '偏好' } },
+                en_US: { attr: { names: 'Names', preferences: 'Preferences' } },
+            } };
+        `,
+    });
+    try {
+        const diagnostics = diagnosticsFor(project, 'ArrayValues');
+        assert.equal(diagnostics.some((diagnostic) => (
+            diagnostic.code === ENTITY_DIAGNOSTIC_CODES.REVERSE_ARRAY
+            || diagnostic.code === ENTITY_DIAGNOSTIC_CODES.REVERSE_TARGET
+        )), false);
     } finally {
         project.dispose();
     }
@@ -370,6 +398,56 @@ test('adds ActionDef state attributes before empty-schema conflict and index che
         assert.equal(stateOnlyCodes.has(ENTITY_DIAGNOSTIC_CODES.EMPTY_ENTITY), false);
         assert.equal(stateOnlyCodes.has(ENTITY_DIAGNOSTIC_CODES.INDEX_ATTRIBUTE), false);
         assert.ok(codes(diagnosticsFor(project, 'StateConflict')).has(ENTITY_DIAGNOSTIC_CODES.ATTRIBUTE_CONFLICT));
+    } finally {
+        project.dispose();
+    }
+});
+
+test('deduplicates compatible ActionDef state attributes across inheritance', () => {
+    const project = createProject({
+        GeneralSystem: `
+            ${imports}
+            export interface Schema extends EntityShape { name: String<16>; }
+            export type TranslateAction = 'translate';
+            export type TranslateState = 'idle' | 'running';
+            export const TranslateActionDef: ActionDef<TranslateAction, TranslateState> = { actions: ['translate'], states: ['idle'] };
+            export type Action = TranslateAction;
+            export const entityDesc: EntityDesc<Schema> = { locales: {
+                zh_CN: { attr: { name: '名称' }, action: { translate: '翻译' }, v: { translateState: { idle: '空闲', running: '运行' } } },
+                en_US: { attr: { name: 'Name' }, action: { translate: 'Translate' }, v: { translateState: { idle: 'Idle', running: 'Running' } } },
+            } };
+        `,
+        PaySystem: `
+            ${imports}
+            import type { Schema as GeneralSchema, TranslateAction as GeneralAction, TranslateState as GeneralState } from './GeneralSystem';
+            export interface Schema extends GeneralSchema { payConfig: String<16>; }
+            export type TranslateAction = GeneralAction;
+            export type TranslateState = GeneralState;
+            export const TranslateActionDef: ActionDef<TranslateAction, TranslateState> = { actions: ['translate'], states: ['idle'] };
+            export type Action = TranslateAction;
+            export const entityDesc: EntityDesc<Schema> = { locales: {
+                zh_CN: { attr: { payConfig: '支付设置' }, action: { translate: '翻译' }, v: { translateState: { idle: '空闲', running: '运行' } } },
+                en_US: { attr: { payConfig: 'Pay config' }, action: { translate: 'Translate' }, v: { translateState: { idle: 'Idle', running: 'Running' } } },
+            } };
+        `,
+        System: `
+            ${imports}
+            import type { Schema as PaySchema } from './PaySystem';
+            export interface Schema extends PaySchema { local: String<8>; }
+            export const entityDesc: EntityDesc<Schema> = { locales: {
+                zh_CN: { attr: { local: '本地' } },
+                en_US: { attr: { local: 'Local' } },
+            } };
+        `,
+    });
+    try {
+        for (const entity of ['PaySystem', 'System']) {
+            assert.equal(
+                codes(diagnosticsFor(project, entity)).has(ENTITY_DIAGNOSTIC_CODES.ATTRIBUTE_CONFLICT),
+                false,
+                entity
+            );
+        }
     } finally {
         project.dispose();
     }
@@ -662,6 +740,36 @@ test('keeps document highlights stable while tsserver is replacing its Program',
     } finally {
         project.dispose();
     }
+});
+
+test('matches the compiler-accepted TripSlayer entity directory when available', (context) => {
+    const root = path.resolve(process.cwd(), '..', 'TripSlayer');
+    const configPath = path.join(root, 'tsconfig.lib.json');
+    if (!fs.existsSync(configPath)) {
+        context.skip(`TripSlayer is not available at ${root}.`);
+        return;
+    }
+    const config = ts.readConfigFile(configPath, ts.sys.readFile);
+    assert.equal(config.error, undefined, config.error
+        ? ts.flattenDiagnosticMessageText(config.error.messageText, '\n')
+        : undefined);
+    const parsed = ts.parseJsonConfigFileContent(
+        config.config,
+        ts.sys,
+        root,
+        {},
+        configPath
+    );
+    const program = ts.createProgram(parsed.fileNames, parsed.options);
+    const analysis = analyzeEntityProject(ts, program, root);
+    const diagnostics = Array.from(analysis.diagnosticsByFile.entries())
+        .flatMap(([fileName, entries]) => entries.map((diagnostic) => ({
+            code: diagnostic.code,
+            file: path.basename(fileName),
+            message: String(diagnostic.messageText),
+        })));
+    assert.equal(analysis.diagnosticsByFile.size, 48);
+    assert.deepEqual(diagnostics, []);
 });
 
 test('analyzes a warm 120-entity project without editor-scale latency', () => {

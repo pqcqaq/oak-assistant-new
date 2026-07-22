@@ -2,7 +2,7 @@
 
 oak-assistant 是面向 Oak 项目的 VS Code 编辑器扩展。它为 `src/entities/*.ts` 提供即时 Schema 语义诊断，并为 `index.xml`、`index.wxml` 以及 Oak 页面/组件目录中的 WXML 模板提供语法高亮、诊断、补全、悬浮、跳转、格式化和 TypeScript 级别的模板智能提示。
 
-当前项目是从 `oak-cli/tooling/vscode/oak-wechat-mp-xml` 拆出的独立插件项目，仓库目录保持为 `oak-assistant-new`，扩展市场 ID 为 `oak-team.oak-assistant-new`，用户显示名为 `Oak Assistant (oak-team)`，当前版本为 `3.3.1`。编辑器能力独立演进，但仍复用 Oak CLI 生成的 metadata、共享 WXML 分析器和虚拟 TSX runtime。
+当前项目是从 `oak-cli/tooling/vscode/oak-wechat-mp-xml` 拆出的独立插件项目，仓库目录保持为 `oak-assistant-new`，扩展市场 ID 为 `oak-team.oak-assistant-new`，用户显示名为 `Oak Assistant (oak-team)`，当前版本为 `3.3.2`。编辑器能力独立演进，但仍复用 Oak CLI 生成的 metadata、共享 WXML 分析器和虚拟 TSX runtime。
 
 ## 能力边界
 
@@ -70,6 +70,7 @@ oak-assistant 是面向 Oak 项目的 VS Code 编辑器扩展。它为 `src/enti
 - 诊断覆盖 Schema 缺失和继承形式、循环/多继承冲突、属性和反向指针、Action/State/ActionDef、Relation、entityDesc/locale、索引、继承元数据、系统保留名称及反向数组目标。
 - 同一实体的独立问题会一次返回为多条 `TS9300`–`TS9327` 诊断，不沿用 schemaBuilder 的“首错即停”；分析器内部异常使用 `TS9399` 显示在文件首部。
 - 依赖包的 `Schema as Alias` 继承会通过当前 TypeChecker 继续解析；ActionDef 自动产生的状态属性、Oak 固有索引字段和 diamond 继承均按 schemaBuilder 行为处理。
+- 等价继承的 ActionDef 状态字段按枚举值去重；`string[]`、本地值对象数组等 `T[]` 作为普通存储属性，只有元素实际解析到实体 `Schema` 时才作为反向关系。普通反向关系目标不要求声明动态 `entity/entityId` 指针。
 - 每条诊断使用 source `oak-assistant`，范围落在实体名、属性、继承项、ActionDef、locale/index 字段等实际节点；中英文消息随插件 locale 切换。
 - 每个 tsserver Program 按 Oak 项目根隔离，并按 `Program + projectVersion + locale revision` 缓存。打开父目录或多项目 workspace 时不会把另一个项目的实体、locale 或继承关系混入当前项目。
 - 这项能力只读取源码，不调用或修改 schemaBuilder，也不写入生成目录；`make:domain` 仍是最终生成和编译验证。TypeScript 7/tsgo 暂时不能加载 tsserver plugin，因此不提供完整实体语义诊断。
@@ -174,7 +175,7 @@ npm run package:vsix
 Extension Host 测试默认使用 VS Code `1.129.0`。可以通过 `OAK_VSCODE_EXECUTABLE` 指定本机 Code.exe；如果已经安装了打包后的扩展，可以通过 `OAK_MP_XML_EXTENSION_PATH` 让测试直接加载安装目录：
 
 ```powershell
-$env:OAK_MP_XML_EXTENSION_PATH = "$env:USERPROFILE\.vscode\extensions\oak-team.oak-assistant-new-3.3.1"
+$env:OAK_MP_XML_EXTENSION_PATH = "$env:USERPROFILE\.vscode\extensions\oak-team.oak-assistant-new-3.3.2"
 $env:OAK_VSCODE_EXECUTABLE = 'D:\Develop\Projects\oak\oak-cli\.vscode-test\vscode-win32-x64-archive-1.129.0\Code.exe'
 npm run test:vscode
 ```
@@ -185,7 +186,7 @@ npm run test:vscode
 
 ```powershell
 npm run package:vsix
-code --install-extension .\oak-assistant-new-3.3.1.vsix --force
+code --install-extension .\oak-assistant-new-3.3.2.vsix --force
 ```
 
 发布到 VS Code Marketplace 前配置 `VSCE_PAT`，然后执行 `npm run publish:marketplace`。该命令复用与本地打包相同的 staging 流程，先生成完整 VSIX，再以 `oak-team.oak-assistant-new` 身份发布。

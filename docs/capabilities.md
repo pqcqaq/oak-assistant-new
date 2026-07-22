@@ -2,7 +2,7 @@
 
 本文档是 `oak-assistant-new` 的完整能力和维护上下文。后续会话在修改插件、Oak CLI 的 WXML 共享层或 TypeScript 协议前，应先阅读本文档，再查看对应源码和契约测试。
 
-文档对应的当前版本：`oak-team.oak-assistant-new 3.3.1`。用户显示名为 `Oak Assistant (oak-team)`。当前 Oak CLI 工作区版本：`@xuchangzju/oak-cli 5.0.4`。
+文档对应的当前版本：`oak-team.oak-assistant-new 3.3.2`。用户显示名为 `Oak Assistant (oak-team)`。当前 Oak CLI 工作区版本：`@xuchangzju/oak-cli 5.0.4`。
 
 ## 1. 插件解决什么问题
 
@@ -259,6 +259,7 @@ Oak CLI template-checks 中的 `OAK_MP_XML_*` code 会转换为小写连字符�
 - configured project 完全使用 tsconfig 项目图；没有 tsconfig 的 inferred project 才通过 `getExternalFiles` 补充同一 `src/entities` 下未导入的兄弟实体。依赖包 Schema 只作为继承/属性来源，不向依赖文件发布项目诊断。
 - 按真实 schemaBuilder 行为检查 Schema 声明与 `Schema as Alias` 继承、循环和 diamond、多父/本地/ActionDef 属性冲突、`entity/entityId`、反向数组目标、Action/State/ActionDef、Relation、locale、索引、`recursiveDepth`/`localizedContent`/`style` 等元数据及继承冲突。
 - ActionDef 生成的 `iState`/`ableState` 等属性会在空实体、索引和 enum locale 检查前加入模型；`id`、`$$createAt$$`、`$$deleteAt$$` 等固有字段可以用于索引。
+- 继承链上同名且状态枚举兼容的 ActionDef 生成字段会按 schemaBuilder 去重；`T[]` 只有在 `T` 解析为实体 `Schema` 时才表示反向关系，primitive、本地 type alias 和值对象数组保留为普通存储属性。反向关系目标不需要动态 `entity/entityId` 字段对。
 - 同名等价继承索引按 warning 显示；不同定义、同字段同类型索引和多个全文索引按 error 显示。非 `zh_CN` locale 覆盖缺失是 warning，项目已有 `zh_CN` 但某实体缺失时是 error。
 - 一次 semantic diagnostics 请求返回当前文件所有可独立判断的问题，并按 source range/code 去重排序；不会因为第一条错误中止其他规则。
 - 项目快照以 `Program + projectVersion + locale revision` 缓存；同版本其他实体文件请求只读取已生成的 diagnostics Map，未保存编辑和 locale 切换都会失效。

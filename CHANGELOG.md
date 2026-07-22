@@ -4,6 +4,11 @@ All notable changes to the "oak-assistant" extension are documented in this file
 
 ## [Unreleased]
 
+## [3.3.2] - 2026-07-22
+
+- Fixed Entity Schema diagnostics to deduplicate compatible inherited ActionDef state fields, accept stored `T[]` value arrays, and stop requiring ordinary reverse-relation targets to declare dynamic `entity/entityId` pointers.
+- Added direct TripSlayer TypeScript Program and real VS Code Host regression coverage for all 48 compiler-accepted entities.
+
 ## [3.3.1] - 2026-07-22
 
 - Fixed i18n hover Markdown so every locale value renders on its own line while preserving clickable locale definitions.

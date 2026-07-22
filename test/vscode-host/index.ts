@@ -461,10 +461,11 @@ async function runEntityDiagnosticsHostSuite(workspacePath) {
         'inherited attribute conflict diagnostic'
     );
     const reverseDocument = await openEntity(workspacePath, 'ReferenceOwner');
-    await waitForEntityDiagnostics(
-        reverseDocument.uri,
-        (diagnostics) => diagnostics.some((diagnostic) => /^(?:TS)?9326$/u.test(String(diagnostic.code))),
-        'invalid reverse pointer target diagnostic'
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.deepEqual(
+        getEntityDiagnostics(reverseDocument.uri),
+        [],
+        'A reverse entity array must not require a dynamic entity/entityId pointer pair.'
     );
 
     const alphaRoot = path.join(workspacePath, 'projects', 'alpha');
@@ -507,6 +508,60 @@ async function runEntityDiagnosticsHostSuite(workspacePath) {
         'Oak entity diagnostics to return after restoring the invalid source'
     );
     console.log('PASS Oak entity diagnostics cover positive, negative, cross-file, nested-project, and unsaved-edit cases');
+}
+
+async function runRealEntityDiagnosticsHostSuite(workspacePath) {
+    const entitiesPath = path.join(workspacePath, 'src', 'entities');
+    const entityNames = fs.readdirSync(entitiesPath)
+        .filter((fileName) => /\.tsx?$/iu.test(fileName) && !/\.d\.ts$/iu.test(fileName))
+        .sort();
+    assert.ok(entityNames.length > 0, `No direct entities found in ${entitiesPath}.`);
+    const documents = [];
+    for (const entityName of entityNames) {
+        const document = await vscode.workspace.openTextDocument(
+            vscode.Uri.file(path.join(entitiesPath, entityName))
+        );
+        documents.push(document);
+        await vscode.window.showTextDocument(document, { preview: true, preserveFocus: true });
+    }
+    const systemDocument = documents.find((document) => (
+        path.basename(document.uri.fsPath).toLowerCase() === 'system.ts'
+    ));
+    assert.ok(systemDocument, 'TripSlayer System.ts fixture is required.');
+    await vscode.window.showTextDocument(systemDocument, { preview: false });
+    const originalSource = systemDocument.getText();
+    try {
+        const invalidSource = 'export const invalidEntity = true;\n';
+        assert.equal(await replaceDocument(systemDocument, invalidSource), true);
+        await waitForEntityDiagnostics(
+            systemDocument.uri,
+            (diagnostics) => diagnostics.some((diagnostic) => (
+                String(diagnostic.code) === '9300'
+            )),
+            'TripSlayer entity diagnostics to detect an unsaved missing Schema'
+        );
+    } finally {
+        assert.equal(await replaceDocument(systemDocument, originalSource), true);
+    }
+    await waitForEntityDiagnostics(
+        systemDocument.uri,
+        (diagnostics) => diagnostics.length === 0,
+        'TripSlayer System.ts diagnostics to clear after restoring valid source'
+    );
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const diagnostics = documents.flatMap((document) => (
+        getEntityDiagnostics(document.uri).map((diagnostic) => ({
+            code: String(diagnostic.code),
+            file: path.basename(document.uri.fsPath),
+            message: diagnostic.message,
+        }))
+    ));
+    assert.deepEqual(
+        diagnostics,
+        [],
+        `TripSlayer entities must have no Oak diagnostics: ${JSON.stringify(diagnostics)}`
+    );
+    console.log(`PASS real TripSlayer entity diagnostics (${documents.length} entities, zero TS93xx)`);
 }
 
 async function runPerformanceSuite(
@@ -1317,6 +1372,11 @@ async function run() {
             '选择 TypeScript 版本',
             '打开 TypeScript 设置',
         ]);
+    }
+
+    if (process.env.OAK_MP_XML_TEST_REAL_ENTITIES === '1') {
+        await runRealEntityDiagnosticsHostSuite(workspacePath);
+        return;
     }
 
     if (

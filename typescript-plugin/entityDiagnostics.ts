@@ -71,6 +71,7 @@ interface AttributeInfo {
     stringValues: string[];
     referencedEntity?: EntityDescriptor;
     reverseArray: boolean;
+    actionStateValues?: string[];
 }
 
 interface EntityDescriptor {
@@ -399,7 +400,9 @@ function resolveEntityFromTypeNode(
         return undefined;
     }
     const declaration = resolveAliasDeclaration(typescript, checker, node.typeName);
-    if (!declaration) {
+    if (!declaration
+        || !typescript.isInterfaceDeclaration(declaration)
+        || declaration.name.text !== 'Schema') {
         return undefined;
     }
     return descriptorsByFile.get(normalizeFileName(declaration.getSourceFile().fileName));
@@ -535,17 +538,9 @@ function validateSchemaAndAttributes(
                 }
             }
         } else if (typescript.isArrayTypeNode(member.type)) {
-            attribute.reverseArray = true;
             attribute.referencedEntity = resolveEntityFromTypeNode(typescript, checker, member.type.elementType, descriptorsByFile);
-            if (!attribute.referencedEntity) {
-                addIssue(descriptor, ENTITY_DIAGNOSTIC_CODES.REVERSE_ARRAY, member.type.elementType, 'diagnostic.entityReverseArrayInvalid', {
-                    file,
-                    name,
-                    detail: localize(
-                        `${member.type.elementType.getText(descriptor.sourceFile)} is not a resolvable entity Schema in this project`,
-                        `${member.type.elementType.getText(descriptor.sourceFile)} 不是当前项目中可解析的实体 Schema`
-                    ),
-                });
+            if (attribute.referencedEntity) {
+                attribute.reverseArray = true;
             }
         }
         if (stringValues.length > 0) {
@@ -609,7 +604,11 @@ function collectAllAttributes(
     const result = new Map<string, AttributeInfo[]>();
     const add = (attribute: AttributeInfo) => {
         const values = result.get(attribute.name) || [];
-        if (!values.some((entry) => entry.owner === attribute.owner)) {
+        const duplicatesOwner = values.some((entry) => entry.owner === attribute.owner);
+        const extendsCompatibleActionState = values.some((entry) => (
+            areActionStateAttributesCompatible(entry, attribute)
+        ));
+        if (!duplicatesOwner && !extendsCompatibleActionState) {
             values.push(attribute);
             result.set(attribute.name, values);
         }
@@ -620,6 +619,17 @@ function collectAllAttributes(
     descriptor.localAttributes.forEach(add);
     descriptor.generatedAttributes.forEach(add);
     return result;
+}
+
+function areActionStateAttributesCompatible(
+    inherited: AttributeInfo,
+    descendant: AttributeInfo
+): boolean {
+    const inheritedValues = inherited.actionStateValues;
+    const descendantValues = descendant.actionStateValues;
+    return !!inheritedValues?.length
+        && !!descendantValues?.length
+        && inheritedValues.every((value) => descendantValues.includes(value));
 }
 
 function getActionDefStateAttribute(
@@ -634,6 +644,7 @@ function getActionDefStateAttribute(
     }
     const name = getNameText(declaration.name) || declaration.name.getText(descriptor.sourceFile);
     const stateType = type.typeArguments[1];
+    const stateValues = collectStringLiteralValues(typescript, checker, stateType);
     const prefix = name.endsWith('ActionDef') ? name.slice(0, -'ActionDef'.length) : name;
     const stateAttributeName = prefix
         ? `${prefix[0].toLowerCase()}${prefix.slice(1)}State`
@@ -644,8 +655,9 @@ function getActionDefStateAttribute(
         nameNode: declaration.name,
         type: stateType,
         owner: descriptor,
-        stringValues: collectStringLiteralValues(typescript, checker, stateType) || [],
+        stringValues: stateValues || [],
         reverseArray: false,
+        actionStateValues: stateValues,
     };
 }
 
@@ -667,21 +679,19 @@ function collectGeneratedActionAttributes(
     });
 }
 
-function hasDeclaredActionStateAttribute(
+function hasIncompatibleDeclaredActionStateAttribute(
     descriptor: EntityDescriptor,
-    name: string,
-    visiting = new Set<EntityDescriptor>()
+    generatedAttribute: AttributeInfo
 ): boolean {
-    if (visiting.has(descriptor)) {
-        return false;
-    }
-    visiting.add(descriptor);
-    if (descriptor.localAttributes.has(name)) {
+    if (descriptor.localAttributes.has(generatedAttribute.name)) {
         return true;
     }
-    return descriptor.baseEntities.some((base) => (
-        collectAllAttributes(base, new Set(visiting)).has(name)
-    ));
+    return descriptor.baseEntities.some((base) => {
+        const inherited = collectAllAttributes(base).get(generatedAttribute.name) || [];
+        return inherited.some((attribute) => (
+            !areActionStateAttributesCompatible(attribute, generatedAttribute)
+        ));
+    });
 }
 
 function validateInheritance(
@@ -741,18 +751,6 @@ function validateInheritance(
             { file }
         );
     }
-    descriptor.localAttributes.forEach((attribute) => {
-        if (!attribute.reverseArray || !attribute.referencedEntity) {
-            return;
-        }
-        const targetAttributes = collectAllAttributes(attribute.referencedEntity);
-        if (!targetAttributes.has('entity') || !targetAttributes.has('entityId')) {
-            addIssue(descriptor, ENTITY_DIAGNOSTIC_CODES.REVERSE_TARGET, attribute.type, 'diagnostic.entityReverseTargetInvalid', {
-                file,
-                name: attribute.referencedEntity!.entityName,
-            });
-        }
-    });
     void typescript;
 }
 
@@ -891,7 +889,7 @@ function validateActionAndRelation(
             declaration
         );
         if (generatedStateAttribute) {
-            if (hasDeclaredActionStateAttribute(descriptor, generatedStateAttribute.name)) {
+            if (hasIncompatibleDeclaredActionStateAttribute(descriptor, generatedStateAttribute)) {
                 addIssue(descriptor, ENTITY_DIAGNOSTIC_CODES.ATTRIBUTE_CONFLICT, declaration.name, 'diagnostic.entityAttributeConflict', {
                     file,
                     name: generatedStateAttribute.name,
