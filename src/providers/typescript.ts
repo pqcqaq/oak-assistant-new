@@ -185,11 +185,11 @@ async function appendI18nDefinitions(
                 fragment: `L${targetPosition.line + 1},${targetPosition.character + 1}`,
             });
             markdown.appendMarkdown(
-                `[${escapeMarkdownLabel(`${definition.locale}: ${definition.value}`)}](${link.toString()})\n`
+                `[${escapeMarkdownLabel(`${definition.locale}: ${definition.value}`)}](${link.toString()})  \n`
             );
         } catch (_error) {
             markdown.appendMarkdown(
-                `${definition.locale}: ${definition.value}\n`
+                `${definition.locale}: ${definition.value}  \n`
             );
         }
     }

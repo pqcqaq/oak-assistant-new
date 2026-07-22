@@ -4,6 +4,11 @@ All notable changes to the "oak-assistant" extension are documented in this file
 
 ## [Unreleased]
 
+## [3.3.1] - 2026-07-22
+
+- Fixed i18n hover Markdown so every locale value renders on its own line while preserving clickable locale definitions.
+- Added real Extension Host assertions for Render, `this.t()`, XML, and WXML locale line breaks.
+
 ## [3.3.0] - 2026-07-22
 
 - Added cached tsserver diagnostics for direct `src/entities/*.ts(x)` files, covering Schema inheritance, attributes, Action/Relation definitions, locale, indexes, metadata, and reverse pointers with multiple precise `TS93xx` results per file.

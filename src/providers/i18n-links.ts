@@ -170,7 +170,7 @@ async function getI18nHover(
                 `[${path.basename(uri.fsPath, '.json')}: ${value.replace(
                     /[\\\[\]]/gu,
                     '\\$&'
-                )}](${link.toString()})\n`
+                )}](${link.toString()})  \n`
             );
         }
         return new vscode.Hover(markdown, range);

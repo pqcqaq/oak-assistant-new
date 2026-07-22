@@ -1484,6 +1484,11 @@ async function run() {
                 sharedHover,
                 /\[(?:zh_CN|en_US):[^\]]+\]\((?:file|command):/u
             );
+            assert.match(
+                sharedHover,
+                /\) {2}\r?\n\[(?:zh_CN|en_US):/u,
+                'Each i18n locale value must render on its own hover line.'
+            );
             if (project === 'alpha') {
                 const renderFunctionHover = await waitForHoverText(
                     nestedRenderDocument,
@@ -1522,6 +1527,11 @@ async function run() {
                 assert.match(
                     componentTranslationHover,
                     /\[(?:zh_CN|en_US):[^\]]+\]\((?:file|command):/u
+                );
+                assert.match(
+                    componentTranslationHover,
+                    /\) {2}\r?\n\[(?:zh_CN|en_US):/u,
+                    'Each this.t i18n locale value must render on its own hover line.'
                 );
                 const componentTranslationDefinitions = await vscode.commands.executeCommand(
                     'vscode.executeDefinitionProvider',
@@ -2938,6 +2948,11 @@ async function run() {
         xmlI18nHover,
         /\[(?:zh_CN|en_US):[^\]]+\]\((?:file|command):/u
     );
+    assert.match(
+        xmlI18nHover,
+        /\) {2}\r?\n\[(?:zh_CN|en_US):/u,
+        'Each XML i18n locale value must render on its own hover line.'
+    );
     const xmlI18nDefinitions = await vscode.commands.executeCommand(
         'vscode.executeDefinitionProvider',
         document.uri,
@@ -3005,6 +3020,11 @@ async function run() {
     assert.match(
         wxmlHover,
         /\[(?:zh_CN|en_US):[^\]]+\]\((?:file|command):/u
+    );
+    assert.match(
+        wxmlHover,
+        /\) {2}\r?\n\[(?:zh_CN|en_US):/u,
+        'Each WXML i18n locale value must render on its own hover line.'
     );
     console.log('PASS WXML extension render i18n diagnostics and hover');
 
