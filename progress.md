@@ -1,5 +1,11 @@
 # oak-assistant 进度记录
 
+## 2026-07-22：Oak Assistant 3.3.1 发布
+
+- 真实 VS Code 1.129 Host 先以 Markdown 硬换行断言稳定复现 locale 值被折叠到一行，修复后 normal 与 TS7 fallback Host 全部通过。
+- Render、XML/WXML 和 `this.t()` 的 i18n hover 现使用 Markdown 硬换行，每个 locale 各占一行且保留 JSON 定义链接。
+- 发布提交 `fc06e9f fix: preserve i18n hover line breaks`、注释 tag `v3.3.1` 已推送，并使用核验后的 VSIX 成功发布 Marketplace：`oak-team.oak-assistant-new v3.3.1`。
+
 ## 2026-07-22：实体 Schema 即时诊断
 
 - 已审计 schemaBuilder 的 215 个失败出口并归并为实体作者可理解的规则类别；两个现有 schemaBuilder 测试文件 39/39 通过。

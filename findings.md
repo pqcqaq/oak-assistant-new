@@ -1,5 +1,10 @@
 # 虚拟 TSX 类型重构发现
 
+## 2026-07-22：i18n hover 换行
+
+- VS Code 的 `MarkdownString` 会把普通单换行当作同一段落内空格；locale 链接必须使用 Markdown 硬换行 `两个空格 + 换行`，才能稳定显示为上下两行。
+- i18n hover 有两条生成路径：虚拟 TypeScript hover 的 definition 追加器，以及 `this.t()`/普通源码 key 的独立链接 provider；两处必须保持相同换行合同。
+
 ## 2026-07-22：实体 Schema 即时诊断
 
 - schemaBuilder 静态失败出口为 184 个 assert、31 个 throw；其中大量是生成阶段重复 AST 不变量，编辑器实现应按实体作者可修复的语义规则归并，而不是照搬出口。
