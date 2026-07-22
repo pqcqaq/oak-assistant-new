@@ -23,6 +23,7 @@
 - 最终 Host 功能断言通过后仍观察到 TypeScript 6 在切换刚打开实体时先请求 documentHighlights，而新 Program 尚未接纳文件；最终代理现对该瞬时窗口返回暂无高亮，避免 tsserver 抛异常，文件进入 Program 后继续使用原生高亮。
 - `getExternalFiles` 最终只服务 inferred project；configured project 完全由 tsconfig 管理文件图，避免插件与项目重复拥有实体源码。
 - 最终实体专项 19/19、完整 contracts 201/201、真实 VS Code 1.129 normal/TS7 Host 全部通过，且日志中不再出现 source-file 异常；VSIX 已确认携带完整实体诊断 runtime。
+- `3.3.0` 发布提交 `6053537 feat: add entity schema diagnostics` 已推送到 `main`，注释 tag `v3.3.0` 已推送，并使用核验后的 VSIX 成功发布 Marketplace：`oak-team.oak-assistant-new v3.3.0`。
 
 ## 2026-07-21：Oak Assistant 3.2.7 发布
 
