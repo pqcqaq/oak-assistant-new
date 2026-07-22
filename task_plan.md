@@ -1,5 +1,41 @@
 # 虚拟 TSX 框架类型重构计划
 
+## 2026-07-22 实体 Schema 即时诊断
+
+### 目标
+
+在 Oak Assistant 的 tsserver 插件中检查当前 TypeScript 项目所覆盖的 `src/entities/*.ts`，以可并列的编辑器诊断尽可能复现 `oak-domain/schemaBuilder` 的实体定义规则；先建立真实 VS Code Extension Host 正反 fixture，再实现共享、可缓存、可增量失效的诊断系统，不修改 `oak-domain/schemaBuilder`。
+
+### 阶段
+
+- [completed] E1：盘点插件 tsserver 架构、内置 Oak CLI 入口、项目归属和现有 Host harness；建立最小正反实体 fixture 并运行修复前真实 Host 红灯。
+- [completed] E2：设计并实现实体扫描、跨文件继承/关系上下文、规则分层、诊断码和缓存失效。
+- [completed] E3：扩展 Host 正反矩阵，覆盖单项目、多项目、多根工作区、未保存编辑、增删改和多个并列错误。
+- [completed] E4：运行专项、契约、真实 Host normal/TS7 边界与性能回归，审计与 schemaBuilder 的一致性和明确差异。
+
+### 约束
+
+- 不修改 `oak-domain/schemaBuilder`，也不复制其 1.2 万行生成器；抽取独立诊断语义并用 fixture 对齐行为。
+- 正常 TypeScript tsserver plugin 提供完整诊断；TypeScript 7/tsgo 无插件 API 时只保持现有明确降级，不伪造完整语义。
+- 诊断必须支持同一文件同时返回多个问题，并尽量落在实体名、属性、Action/Relation、locale/index 等精确节点。
+- 只扫描对应 TypeScript configured/inferred project 下的 `src/entities/*.ts`；多项目工作区按最近 tsconfig/package 边界隔离。
+- 重型真实 Host 按修复前一次、最终一次执行；中间优先跑轻量契约。
+
+### 遇到的错误
+
+| 错误 | 尝试次数 | 处理 |
+| --- | ---: | --- |
+| 读取历史规划文件时输出被终端截断 | 1 | 读取文件顶部当前状态并在顶部追加独立阶段，不改写历史内容 |
+| 首次 Host 红灯被历史版本断言 `3.2.7 !== 3.2.8` 提前阻断 | 1 | Host 改为读取当前 package manifest 版本，保留发布信息一致性检查但不再硬编码旧版本 |
+| manifest 动态版本首次使用 `../../package.json`，从编译后 `dist/test/vscode-host` 少返回一级 | 1 | 修正为 `../../../package.json`，不重复错误路径 |
+| 首次生产编译中 `getNameText` 参数未覆盖 TypeScript `QualifiedName` | 1 | 将只读名称提取入口扩大为任意 `ts.Node`，仅在节点存在字符串 `text` 时返回 |
+| installed VSIX layout 契约只放置 plugin 入口，新增实体模块和 `../src/i18n` 无法解析 | 1 | tsserver plugin 改为自包含 i18n loader；staging 与 installed-layout 契约复制完整编译 plugin 目录，locale 仍使用扩展根 JSON |
+| child plugin `getExternalFiles` 调用缺少 `ProgramUpdateLevel` | 1 | 外层签名接收并原样传递 updateLevel，保持 TypeScript plugin 合同兼容 |
+| 120 实体规模 fixture 使用 `Entity0` 等保留前缀，正确产生 120 条 TS9304 | 1 | fixture 改为非保留的 `Model0...`，保留前缀规则不放宽 |
+| 最终 Host 的实体唤醒 helper 调用 Render hover，Oak child plugin 对实体文件报 source file 不存在 | 1 | 删除无关 hover 唤醒，只通过打开实体和真实 Problems diagnostics 触发实体链路 |
+| configured project 在项目图加载期不应通过 `getExternalFiles` 重复接管实体 | 1 | 仅 inferred project 扫描未导入的兄弟实体；configured project 完全使用 tsconfig 项目图 |
+| TypeScript 6 切换新打开文件时先发 documentHighlights，但新 Program 尚未包含该文件 | 1 | 最终 LanguageService 代理先检查当前 Program；仅在这个瞬时窗口返回暂无高亮，后续请求正常委托原生服务 |
+
 ## 2026-07-21 Oak Assistant 3.2.7 发布
 
 ### 阶段

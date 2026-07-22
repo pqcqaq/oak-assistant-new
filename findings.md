@@ -1,5 +1,25 @@
 # 虚拟 TSX 类型重构发现
 
+## 2026-07-22：实体 Schema 即时诊断
+
+- schemaBuilder 静态失败出口为 184 个 assert、31 个 throw；其中大量是生成阶段重复 AST 不变量，编辑器实现应按实体作者可修复的语义规则归并，而不是照搬出口。
+- 目标必须是 tsserver configured project 级别的诊断，因为继承冲突、反向指针、locale 语言覆盖和关系引用都需要跨实体文件上下文；单文件正则无法正确实现。
+- 正常编辑体验要求一次返回所有可独立判断的错误，不能沿用 schemaBuilder 首错即停；规则执行器需要隔离单条规则异常并继续收集。
+- schemaBuilder 不主动收集 TypeScript 全量 diagnostics；实体诊断只补充 Oak 语义，原生 TS 语法/类型错误仍由 tsserver 自身负责。
+- 当前 `typescript-plugin/index.ts` 组合内置 Oak CLI 的 WXML 与 Render 两个 child plugin；最清晰的接入点是在这层再包一层实体诊断 language service，不需要修改 schemaBuilder 或复制 Oak CLI 加载逻辑。
+- VSIX 的 resolver 已固定只加载插件自身 `node_modules/@xuchangzju/oak-cli`，测试 workspace 还故意放置不可加载的假 Oak CLI，能够证明新能力不会依赖用户项目版本。
+- 真实 Host harness 已支持根项目、嵌套 alpha/beta package、正常 TypeScript 与 TS7 fallback；实体测试应直接通过 `vscode.languages.getDiagnostics()` 验证 tsserver 返回值，并在正常 Host 执行、TS7 明确跳过完整语义。
+- tsserver language service 只能在请求某个文件诊断时返回结果；实现可以对整个 `Program` 的 entities 建立项目快照，但最终按当前 `fileName` 返回该文件的全部 Oak 诊断。
+- 首次真实仓库审计发现 117 条误报集中在四个模型差异：Action 中间别名被重复累计、ActionDef 状态属性未进入 Schema、系统固有索引字段未放行、依赖包继承属性未解析；修复后 `oak-domain` 15、`oak-general-business` 58、`oak-pay-business` 47 个实体均为 0 条插件诊断。
+- `oak-general-business` 的 `jump_wxa` 证明名称规则必须复现当前 schemaBuilder 的宽松正则，不能擅自收紧为标准 camelCase；真正反例使用 schemaBuilder 也会拒绝的单字符属性。
+- schemaBuilder 对 locale 枚举的运行时对象只强制存在 `v` 区块，不逐个验证所有 Schema 字面量值；更严格的逐值检查会误报 Captcha.origin、OauthProvider.protocol 等既有合法文件。
+- 真实仓库单次项目分析耗时（TypeScript Program 已创建）为：oak-domain 145ms、oak-general-business 121ms、oak-pay-business 94ms；tsserver wrapper 按 Program/projectVersion 缓存，后续同版本文件诊断只查 Map。
+- configured project 不需要插件重复注入 `src/entities`：tsconfig 项目图已经拥有这些文件；只有 inferred project 需要扫描直接兄弟实体，才能在无 tsconfig 文件夹中完成跨实体检查。
+- TypeScript 6 在编辑器快速切换新文件时可能先发 documentHighlights，再把该文件加入新 Program；原生服务会对此抛 `Could not find source file`。最终 LanguageService 代理只在 Program 尚未包含目标文件的瞬时窗口返回 `undefined`，不拦截文件稳定后的高亮、定义或诊断。
+- ActionDef 状态字段必须先对本项目实体和继承依赖的全部 descriptor 统一生成，再执行继承、locale 和索引规则；逐文件边生成边验证会受文件顺序影响，也会漏掉项目外父 Schema 的生成状态字段。
+
+## 2026-07-21：插件性能重构
+
 ## 2026-07-21：插件性能重构
 
 - i18n link 的正确缓存键必须包含文档版本和 locale revision；只按 URI 缓存会在编辑 key 或 locale JSON 变化后保留错误下划线。

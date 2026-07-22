@@ -2,7 +2,7 @@
 
 本文档是 `oak-assistant-new` 的完整能力和维护上下文。后续会话在修改插件、Oak CLI 的 WXML 共享层或 TypeScript 协议前，应先阅读本文档，再查看对应源码和契约测试。
 
-文档对应的当前版本：`oak-team.oak-assistant-new 3.2.7`。用户显示名为 `Oak Assistant (oak-team)`。当前 Oak CLI 工作区版本：`@xuchangzju/oak-cli 5.0.4`。
+文档对应的当前版本：`oak-team.oak-assistant-new 3.3.0`。用户显示名为 `Oak Assistant (oak-team)`。当前 Oak CLI 工作区版本：`@xuchangzju/oak-cli 5.0.4`。
 
 ## 1. 插件解决什么问题
 
@@ -13,6 +13,7 @@
 - 把 WXML 中的数据、方法、循环变量、组件属性和模板声明连接回 TypeScript/LESS 源文件。
 - 在编辑器中尽早发现标签、属性、作用域、`wx:key`、LESS class、资源引用和类型错误。
 - 在 Oak CLI 编译小程序时复用同一套分析模型，形成编辑期和编译期一致的检查。
+- 在编辑 `src/entities/*.ts` 时即时显示接近 schemaBuilder 的 Oak 实体语义错误，不必等到 `make:domain` 才看到首个错误。
 
 插件不是小程序运行时，也不会执行 WXML 表达式；它把可静态分析的模板子集转换为 TypeScript 可理解的虚拟 TSX，并通过 source map 将结果映射回原始文件。
 
@@ -77,7 +78,7 @@ XML/WXML 文档
 | --- | --- | --- |
 | Oak CLI | 编译期 WXML/XML 检查、原生组件目录、metadata、虚拟 TSX、build diagnostics、共享分析器 | `oak-cli` 编译流程 |
 | VS Code 扩展 | 编辑器 provider、状态缓存、交互、i18n、诊断发布、source map 映射 | `oak-assistant-new` |
-| tsserver plugin | 为虚拟 TSX 创建临时 LanguageService 文件，提取 OakComponent context，调用 TypeChecker | `oak-cli/src/vscode/wechatMpTypeScript` |
+| tsserver plugin | 组合 WXML/Render child plugin，并基于当前 TypeChecker 为实体项目建立 Schema 语义快照 | `oak-assistant-new/typescript-plugin` + 内置 Oak CLI runtime |
 | TypeScript | 真实组件 props、data、methods、循环项、表达式和错误类型推导 | 当前工作区 TypeScript 项目 |
 
 Oak CLI 是 WXML 共享数据和编译期模型的权威来源。插件不应重新复制 native component catalog、虚拟 TSX 协议或 Oak 框架类型。
@@ -245,10 +246,27 @@ Rainbow Tags 对 XML/WXML 的开始标签和结束标签按 XML 嵌套深度使�
 | `oak-wxml-class-not-found` | class 没有在有效 LESS 选择器中找到 |
 | `oak-wxml-analysis-failed` | 分析器异常时发布的可见 fallback |
 | `TSxxxx` | 虚拟 TSX/TypeScript LanguageService 映射回来的类型诊断 |
+| `TS9300`–`TS9327` | Oak Entity Schema、继承、属性、Action/Relation、locale、索引和元数据诊断 |
+| `TS9399` | 实体诊断器内部分析失败的可见 fallback |
 
 Oak CLI template-checks 中的 `OAK_MP_XML_*` code 会转换为小写连字符形式后发布，例如 `OAK_MP_XML_UNKNOWN_NATIVE_ATTRIBUTE` 会显示为 `oak-mp-xml-unknown-native-attribute`。
 
-### 5.1 XML/WXML 标签结构
+### 5.1 Entity Schema
+
+实体诊断由独立 tsserver layer 负责，不调用或修改 schemaBuilder：
+
+- 文件范围是每个 Oak 项目直接的 `src/entities/*.ts`/`*.tsx`；`.d.ts` 和更深子目录不作为项目实体入口。
+- configured project 完全使用 tsconfig 项目图；没有 tsconfig 的 inferred project 才通过 `getExternalFiles` 补充同一 `src/entities` 下未导入的兄弟实体。依赖包 Schema 只作为继承/属性来源，不向依赖文件发布项目诊断。
+- 按真实 schemaBuilder 行为检查 Schema 声明与 `Schema as Alias` 继承、循环和 diamond、多父/本地/ActionDef 属性冲突、`entity/entityId`、反向数组目标、Action/State/ActionDef、Relation、locale、索引、`recursiveDepth`/`localizedContent`/`style` 等元数据及继承冲突。
+- ActionDef 生成的 `iState`/`ableState` 等属性会在空实体、索引和 enum locale 检查前加入模型；`id`、`$$createAt$$`、`$$deleteAt$$` 等固有字段可以用于索引。
+- 同名等价继承索引按 warning 显示；不同定义、同字段同类型索引和多个全文索引按 error 显示。非 `zh_CN` locale 覆盖缺失是 warning，项目已有 `zh_CN` 但某实体缺失时是 error。
+- 一次 semantic diagnostics 请求返回当前文件所有可独立判断的问题，并按 source range/code 去重排序；不会因为第一条错误中止其他规则。
+- 项目快照以 `Program + projectVersion + locale revision` 缓存；同版本其他实体文件请求只读取已生成的 diagnostics Map，未保存编辑和 locale 切换都会失效。
+- TypeScript 7/tsgo 无法加载当前 tsserver plugin API，因此沿用已有兼容警告，不伪造完整 Entity Schema 结果。
+
+后续 XML/WXML 小节编号顺延；以下能力仍保持不变。
+
+### 5.2 XML/WXML 标签结构
 
 - 未闭合开始标签。
 - 未闭合结束标签。
@@ -260,7 +278,7 @@ Oak CLI template-checks 中的 `OAK_MP_XML_*` code 会转换为小写连字符�
 - `<block>` 只允许 WXML 控制属性。
 - 注释、CDATA、inline WXS 和 Mustache 比较表达式不产生误报。
 
-### 5.2 WXML 控制属性和作用域
+### 5.3 WXML 控制属性和作用域
 
 - `wx:elif` 必须紧跟有 `wx:if` 或 `wx:elif` 的兄弟节点。
 - `wx:else` 必须紧跟有 `wx:if`/`wx:elif` 的兄弟节点，且不应带显式值。
@@ -270,7 +288,7 @@ Oak CLI template-checks 中的 `OAK_MP_XML_*` code 会转换为小写连字符�
 - 同一有效词法作用域中重复声明循环变量会给出精确诊断。
 - 嵌套循环支持遮蔽和父级作用域访问，不会把不同层级的同名变量混为一谈。
 
-### 5.3 `wx:key`
+### 5.4 `wx:key`
 
 - 有 `wx:for` 时检查 `wx:key` 是否存在。
 - 允许 `*this` 或合法字段名。
@@ -278,7 +296,7 @@ Oak CLI template-checks 中的 `OAK_MP_XML_*` code 会转换为小写连字符�
 - `wx:key` 不在循环作用域或使用不存在字段时给出诊断。
 - `wx:key` 的补全、悬浮和定义来自真实循环项类型。
 
-### 5.4 表达式和事件
+### 5.5 表达式和事件
 
 - WXML 中未在 `data`、`properties`、合法循环作用域或 Oak 注入上下文中声明的字段会警告。
 - `formData` 只返回字段但未提前在 `data` 中声明时给出专门警告。
@@ -286,7 +304,7 @@ Oak CLI template-checks 中的 `OAK_MP_XML_*` code 会转换为小写连字符�
 - 事件属性不再作为普通 string 值处理，因此函数语义颜色、补全、悬浮和跳转一致。
 - 编译器会注入的 `t`、分页、加载、导航和 Oak 生命周期成员会被视为合法上下文。
 
-### 5.5 组件属性类型
+### 5.6 组件属性类型
 
 - OakComponent 属性使用真实 TypeScript props 类型检查。
 - 原生微信 Component 属性使用 metadata/JS 扫描到的声明检查。
@@ -294,14 +312,14 @@ Oak CLI template-checks 中的 `OAK_MP_XML_*` code 会转换为小写连字符�
 - 组件来源无法解析时保留可用的 metadata/native fallback，不会让整个文件 provider 失效。
 - OakComponent 和 native Component 的 runtime 属性集合严格分开。
 
-### 5.6 原生组件属性
+### 5.7 原生组件属性
 
 - 未知属性会根据微信原生组件目录给出诊断。
 - 支持微信原生组件的通用属性、组件专属属性和事件属性。
 - 原生目录中的官方说明和 URL 可用于悬浮和候选文档。
 - 原生 `eventhandle`/`eventhandler` 属性会参与函数语义和事件检查。
 
-### 5.7 LESS class
+### 5.8 LESS class
 
 当模板存在静态 `class="..."` 时，插件会检查同级 `index.less` 的有效选择器集合：
 
@@ -320,7 +338,7 @@ Oak CLI template-checks 中的 `OAK_MP_XML_*` code 会转换为小写连字符�
 - 根目录 `tsconfig.*.paths.json`/相关 paths 配置。
 - `tsconfig/` 目录下的 paths 配置。
 
-### 5.8 相对资源和模板关系
+### 5.9 相对资源和模板关系
 
 对于以 `./` 或 `../` 开头的属性值，插件会解析相对文件：
 

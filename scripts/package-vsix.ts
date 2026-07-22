@@ -66,9 +66,10 @@ function stageTypeScriptServerPlugin() {
     );
     fs.rmSync(pluginRoot, { force: true, recursive: true });
     fs.mkdirSync(pluginRoot, { recursive: true });
-    fs.copyFileSync(
-        path.join(projectRoot, 'dist', 'typescript-plugin', 'index.js'),
-        path.join(pluginRoot, 'index.js')
+    fs.cpSync(
+        path.join(projectRoot, 'dist', 'typescript-plugin'),
+        pluginRoot,
+        { recursive: true }
     );
     fs.writeFileSync(
         path.join(pluginRoot, 'package.json'),

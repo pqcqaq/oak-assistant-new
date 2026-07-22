@@ -62,6 +62,166 @@ function createPerformanceComponentSet(projectRoot: string, count: number) {
     }
 }
 
+function createEntityDiagnosticsFixture(projectRoot: string, variant: 'root' | 'valid' | 'invalid') {
+    const srcPath = path.join(projectRoot, 'src');
+    const entitiesPath = path.join(srcPath, 'entities');
+    fs.mkdirSync(entitiesPath, { recursive: true });
+    if (variant !== 'root') {
+        fs.writeFileSync(
+            path.join(srcPath, 'entity-runtime.ts'),
+            [
+                'export interface EntityShape { id: String<36>; }',
+                'export type String<L extends number> = string;',
+                'export type EntityDesc<S> = unknown;',
+                '',
+            ].join('\n'),
+            'utf8'
+        );
+        fs.writeFileSync(
+            path.join(entitiesPath, 'ProjectEntity.ts'),
+            variant === 'valid'
+                ? [
+                    "import type { EntityDesc, EntityShape, String } from '../entity-runtime';",
+                    'export interface Schema extends EntityShape {',
+                    '    title: String<32>;',
+                    '}',
+                    'export const entityDesc: EntityDesc<Schema> = {',
+                    '    locales: {',
+                    "        zh_CN: { name: '项目实体', attr: { title: '标题' } },",
+                    "        en_US: { name: 'Project entity', attr: { title: 'Title' } },",
+                    '    },',
+                    '};',
+                    '',
+                ].join('\n')
+                : [
+                    "import type { EntityDesc, EntityShape, String } from '../entity-runtime';",
+                    'export interface Schema extends EntityShape {',
+                    '    x: String<64>;',
+                    '}',
+                    'export const entityDesc: EntityDesc<Schema> = {',
+                    '    locales: {',
+                    "        zh_CN: { name: '错误项目实体', attr: {} },",
+                    '    },',
+                    '};',
+                    '',
+                ].join('\n'),
+            'utf8'
+        );
+        return;
+    }
+
+    fs.writeFileSync(
+        path.join(srcPath, 'entity-runtime.ts'),
+        [
+            'export interface EntityShape { id: String<36>; }',
+            'export type String<L extends number> = string;',
+            'export type Int<L extends number> = number;',
+            'export type EntityDesc<S> = unknown;',
+            'export type ActionDef<A, S> = { actions: readonly A[]; states: readonly S[] };',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    const writeEntity = (name: string, lines: string[]) => {
+        fs.writeFileSync(path.join(entitiesPath, `${name}.ts`), `${lines.join('\n')}\n`, 'utf8');
+    };
+    writeEntity('Base', [
+        "import type { EntityDesc, EntityShape, String } from '../entity-runtime';",
+        'export interface Schema extends EntityShape {',
+        '    code: String<16>;',
+        "    kind: 'alpha' | 'beta';",
+        '}',
+        'export const entityDesc: EntityDesc<Schema> = {',
+        '    locales: {',
+        "        zh_CN: { name: '基础实体', attr: { code: '编码', kind: '类型' }, v: { kind: { alpha: '甲', beta: '乙' } } },",
+        "        en_US: { name: 'Base', attr: { code: 'Code', kind: 'Kind' }, v: { kind: { alpha: 'Alpha', beta: 'Beta' } } },",
+        '    },',
+        '};',
+    ]);
+    writeEntity('Valid', [
+        "import type { EntityDesc, String } from '../entity-runtime';",
+        "import type { Schema as BaseSchema } from './Base';",
+        'export interface Schema extends BaseSchema {',
+        '    title: String<32>;',
+        '}',
+        'export const entityDesc: EntityDesc<Schema> = {',
+        '    locales: {',
+        "        zh_CN: { name: '合法实体', attr: { title: '标题' } },",
+        "        en_US: { name: 'Valid entity', attr: { title: 'Title' } },",
+        '    },',
+        '};',
+    ]);
+    writeEntity('Invalid', [
+        "import type { ActionDef, EntityDesc, EntityShape, String } from '../entity-runtime';",
+        'export interface Schema extends EntityShape {',
+        '    x: String<32>;',
+        '    entity: String<64>;',
+        '    entityId: String<80>;',
+        "    brokenEnum: 'ok' | '' | 'bad$' | 'thisLiteralNameIsFarTooLong';",
+        '}',
+        "export type PaymentAction = 'createPayment' | 'createPayment' | 'BadAction' | 'x' | 'thisActionNameIsFarTooLong';",
+        "export type PaymentState = 'pending' | 'done';",
+        'export const WrongActionDef: ActionDef<PaymentAction, PaymentState> = {',
+        "    actions: ['createPayment'],",
+        "    states: ['pending'],",
+        '};',
+        'export type Action = PaymentAction;',
+        "export type Relation = 'owner' | 1;",
+        'export const entityDesc: EntityDesc<Schema> = {',
+        '    locales: {',
+        "        zh_CN: { name: '错误实体', attr: { x: '错误名称' } },",
+        '    },',
+        '    indexes: [',
+        "        { name: 'duplicate', attributes: [{ name: 'missingAttr' }] },",
+        "        { name: 'duplicate', attributes: [{ name: 'x' }] },",
+        '    ],',
+        '};',
+    ]);
+    writeEntity('MissingSchema', [
+        "export const note = 'missing Schema';",
+    ]);
+    writeEntity('CycleA', [
+        "import type { EntityDesc, String } from '../entity-runtime';",
+        "import type { Schema as CycleBSchema } from './CycleB';",
+        'export interface Schema extends CycleBSchema { attrA: String<8>; }',
+        "export const entityDesc: EntityDesc<Schema> = { locales: { zh_CN: { attr: { attrA: '甲' } }, en_US: { attr: { attrA: 'A' } } } };",
+    ]);
+    writeEntity('CycleB', [
+        "import type { EntityDesc, String } from '../entity-runtime';",
+        "import type { Schema as CycleASchema } from './CycleA';",
+        'export interface Schema extends CycleASchema { attrB: String<8>; }',
+        "export const entityDesc: EntityDesc<Schema> = { locales: { zh_CN: { attr: { attrB: '乙' } }, en_US: { attr: { attrB: 'B' } } } };",
+    ]);
+    for (const side of ['Left', 'Right']) {
+        writeEntity(side, [
+            "import type { EntityDesc, EntityShape, String } from '../entity-runtime';",
+            `export interface Schema extends EntityShape { shared: String<${side === 'Left' ? 16 : 32}>; }`,
+            `export const entityDesc: EntityDesc<Schema> = { locales: { zh_CN: { attr: { shared: '${side}' } }, en_US: { attr: { shared: '${side}' } } } };`,
+        ]);
+    }
+    writeEntity('Conflict', [
+        "import type { EntityDesc, String } from '../entity-runtime';",
+        "import type { Schema as LeftSchema } from './Left';",
+        "import type { Schema as RightSchema } from './Right';",
+        'export interface Schema extends LeftSchema, RightSchema { local: String<8>; }',
+        "export const entityDesc: EntityDesc<Schema> = { locales: { zh_CN: { attr: { local: '本地' } }, en_US: { attr: { local: 'Local' } } } };",
+    ]);
+    writeEntity('BrokenPointer', [
+        "import type { EntityDesc, EntityShape, String } from '../entity-runtime';",
+        'export interface Schema extends EntityShape { value: String<16>; }',
+        "export const entityDesc: EntityDesc<Schema> = { locales: { zh_CN: { attr: { value: '值' } }, en_US: { attr: { value: 'Value' } } } };",
+    ]);
+    writeEntity('ReferenceOwner', [
+        "import type { EntityDesc, EntityShape, String } from '../entity-runtime';",
+        "import type { Schema as BrokenPointerSchema } from './BrokenPointer';",
+        'export interface Schema extends EntityShape {',
+        '    name: String<16>;',
+        '    children: Array<BrokenPointerSchema>;',
+        '}',
+        "export const entityDesc: EntityDesc<Schema> = { locales: { zh_CN: { attr: { name: '名称', children: '子项' } }, en_US: { attr: { name: 'Name', children: 'Children' } } } };",
+    ]);
+}
+
 function createTestWorkspace(options: any = {}) {
     const workspacePath = fs.mkdtempSync(
         path.join(os.tmpdir(), 'oak-mp-xml-vscode-test-')
@@ -104,6 +264,7 @@ function createTestWorkspace(options: any = {}) {
         'diagnostics'
     );
     fs.mkdirSync(pagePath, { recursive: true });
+    createEntityDiagnosticsFixture(workspacePath, 'root');
     const templatePath = path.join(pagePath, 'index.xml');
     const wxmlTemplatePath = path.join(pagePath, 'index.wxml');
     const scriptPath = path.join(pagePath, 'index.ts');
@@ -777,6 +938,10 @@ function createTestWorkspace(options: any = {}) {
                 path.join(projectRoot, 'package.json'),
                 JSON.stringify({ name: projectName, version: '0.0.0-test' }, null, 2),
                 'utf8'
+            );
+            createEntityDiagnosticsFixture(
+                projectRoot,
+                projectName === 'alpha' ? 'valid' : 'invalid'
             );
             if (!options.rootProjectOnly) {
                 fs.writeFileSync(

@@ -2,6 +2,14 @@
 
 All notable changes to the "oak-assistant" extension are documented in this file.
 
+## [Unreleased]
+
+## [3.3.0] - 2026-07-22
+
+- Added cached tsserver diagnostics for direct `src/entities/*.ts(x)` files, covering Schema inheritance, attributes, Action/Relation definitions, locale, indexes, metadata, and reverse pointers with multiple precise `TS93xx` results per file.
+- Added inferred-project discovery, dependency Schema resolution, nested Oak project isolation, locale-aware cache invalidation, and visible analysis fallback diagnostics without changing schemaBuilder.
+- Added real VS Code Host coverage for positive/negative entities, cross-file cycles and conflicts, nested projects, unsaved edits, TypeScript 7 fallback, installed VSIX layout, and a warm 120-entity performance contract.
+
 ## [3.2.8] - 2026-07-22
 
 - Preserved precise Oak runtime WXML types such as `oakFullpath: string` when an editor TypeScript program cannot resolve the `WechatMiniprogram` property constraint.

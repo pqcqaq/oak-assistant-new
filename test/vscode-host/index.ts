@@ -17,6 +17,28 @@ function getOakDiagnostics(uri) {
         .filter((diagnostic) => diagnostic.source === DIAGNOSTIC_SOURCE);
 }
 
+function getEntityDiagnostics(uri) {
+    return vscode.languages.getDiagnostics(uri).filter((diagnostic) => (
+        /^(?:TS)?93\d{2}$/u.test(String(diagnostic.code || ''))
+    ));
+}
+
+async function waitForEntityDiagnostics(uri, predicate, description) {
+    const startedAt = Date.now();
+    let diagnostics = getEntityDiagnostics(uri);
+    while (!predicate(diagnostics)) {
+        if (Date.now() - startedAt >= DIAGNOSTIC_TIMEOUT) {
+            throw new Error([
+                `Timed out waiting for ${description}.`,
+                formatDiagnostics(vscode.languages.getDiagnostics(uri)) || '(no diagnostics)',
+            ].join('\n'));
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        diagnostics = getEntityDiagnostics(uri);
+    }
+    return diagnostics;
+}
+
 function formatDiagnostics(diagnostics) {
     return diagnostics
         .map((diagnostic) => `${diagnostic.severity}: ${diagnostic.message}`)
@@ -361,6 +383,130 @@ function reportPerformance(
             `${name} p95 ${p95.toFixed(2)}ms exceeded ${budget}ms regression budget.`
         );
     }
+}
+
+async function runEntityDiagnosticsHostSuite(workspacePath) {
+    const entityUri = (projectRoot, entity) => vscode.Uri.file(path.join(
+        projectRoot,
+        'src',
+        'entities',
+        `${entity}.ts`
+    ));
+    const openEntity = async (projectRoot, entity) => {
+        const uri = entityUri(projectRoot, entity);
+        const document = await vscode.workspace.openTextDocument(uri);
+        await vscode.window.showTextDocument(document, { preview: false });
+        return document;
+    };
+
+    const validDocument = await openEntity(workspacePath, 'Valid');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.deepEqual(
+        getEntityDiagnostics(validDocument.uri),
+        [],
+        `Valid entity must not have Oak schema diagnostics: ${formatDiagnostics(vscode.languages.getDiagnostics(validDocument.uri))}`
+    );
+
+    const invalidDocument = await openEntity(workspacePath, 'Invalid');
+    const invalidDiagnostics = await waitForEntityDiagnostics(
+        invalidDocument.uri,
+        (diagnostics) => diagnostics.length >= 10,
+        'multiple Oak entity diagnostics in one file'
+    );
+    const invalidCodes = new Set(invalidDiagnostics.map((diagnostic) => String(diagnostic.code)));
+    assert.ok(
+        invalidDiagnostics.every((diagnostic) => diagnostic.source === DIAGNOSTIC_SOURCE),
+        `Entity diagnostics must use ${DIAGNOSTIC_SOURCE} as their source.`
+    );
+    for (const code of ['TS9305', 'TS9308', 'TS9311', 'TS9313', 'TS9314', 'TS9318', 'TS9321', 'TS9322']) {
+        assert.ok(
+            invalidCodes.has(code) || invalidCodes.has(code.slice(2)),
+            `Expected ${code}, got ${Array.from(invalidCodes).join(', ')}`
+        );
+    }
+    assert.ok(
+        invalidDiagnostics.every((diagnostic) => diagnostic.range.end.isAfter(diagnostic.range.start)),
+        'Every Oak entity diagnostic must point to a concrete source range.'
+    );
+    const invalidNameDiagnostic = invalidDiagnostics.find((diagnostic) => (
+        /^(?:TS)?9305$/u.test(String(diagnostic.code))
+    ));
+    assert.equal(
+        invalidDocument.getText(invalidNameDiagnostic.range),
+        'x',
+        'Invalid attribute names must be diagnosed at the exact identifier.'
+    );
+    if (process.env.OAK_MP_XML_TEST_LOCALE) {
+        assert.match(invalidDiagnostics[0].message, /[\u3400-\u9fff]/u);
+    } else {
+        assert.doesNotMatch(invalidDiagnostics[0].message, /[\u3400-\u9fff]/u);
+    }
+
+    const missingSchemaDocument = await openEntity(workspacePath, 'MissingSchema');
+    await waitForEntityDiagnostics(
+        missingSchemaDocument.uri,
+        (diagnostics) => diagnostics.some((diagnostic) => /^(?:TS)?9300$/u.test(String(diagnostic.code))),
+        'missing Schema diagnostic'
+    );
+    const cycleDocument = await openEntity(workspacePath, 'CycleA');
+    await waitForEntityDiagnostics(
+        cycleDocument.uri,
+        (diagnostics) => diagnostics.some((diagnostic) => /^(?:TS)?9303$/u.test(String(diagnostic.code))),
+        'Schema inheritance cycle diagnostic'
+    );
+    const conflictDocument = await openEntity(workspacePath, 'Conflict');
+    await waitForEntityDiagnostics(
+        conflictDocument.uri,
+        (diagnostics) => diagnostics.some((diagnostic) => /^(?:TS)?9307$/u.test(String(diagnostic.code))),
+        'inherited attribute conflict diagnostic'
+    );
+    const reverseDocument = await openEntity(workspacePath, 'ReferenceOwner');
+    await waitForEntityDiagnostics(
+        reverseDocument.uri,
+        (diagnostics) => diagnostics.some((diagnostic) => /^(?:TS)?9326$/u.test(String(diagnostic.code))),
+        'invalid reverse pointer target diagnostic'
+    );
+
+    const alphaRoot = path.join(workspacePath, 'projects', 'alpha');
+    const betaRoot = path.join(workspacePath, 'projects', 'beta');
+    const alphaDocument = await openEntity(alphaRoot, 'ProjectEntity');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.deepEqual(
+        getEntityDiagnostics(alphaDocument.uri),
+        [],
+        'The valid alpha entity must not inherit beta diagnostics.'
+    );
+    const betaDocument = await openEntity(betaRoot, 'ProjectEntity');
+    await waitForEntityDiagnostics(
+        betaDocument.uri,
+        (diagnostics) => diagnostics.some((diagnostic) => /^(?:TS)?9305$/u.test(String(diagnostic.code)))
+            && diagnostics.some((diagnostic) => /^(?:TS)?9318$/u.test(String(diagnostic.code))),
+        'nested beta entity diagnostics'
+    );
+
+    const originalInvalid = invalidDocument.getText();
+    const fixedInvalid = [
+        "import type { EntityDesc, EntityShape, String } from '../entity-runtime';",
+        'export interface Schema extends EntityShape { title: String<32>; }',
+        "export const entityDesc: EntityDesc<Schema> = { locales: { zh_CN: { attr: { title: '标题' } }, en_US: { attr: { title: 'Title' } } } };",
+        '',
+    ].join('\n');
+    try {
+        assert.equal(await replaceDocument(invalidDocument, fixedInvalid), true);
+        await waitForEntityDiagnostics(
+            invalidDocument.uri,
+            (diagnostics) => diagnostics.length === 0,
+            'Oak entity diagnostics to clear after an unsaved fix'
+        );
+    } finally {
+        await replaceDocument(invalidDocument, originalInvalid);
+    }
+    await waitForEntityDiagnostics(
+        invalidDocument.uri,
+        (diagnostics) => diagnostics.length >= 10,
+        'Oak entity diagnostics to return after restoring the invalid source'
+    );
+    console.log('PASS Oak entity diagnostics cover positive, negative, cross-file, nested-project, and unsaved-edit cases');
 }
 
 async function runPerformanceSuite(
@@ -1079,7 +1225,10 @@ async function run() {
 
     const extension = vscode.extensions.getExtension(EXTENSION_ID);
     assert.ok(extension, `${EXTENSION_ID} was not loaded in the Extension Host.`);
-    assert.equal(extension.packageJSON.version, '3.2.7');
+    assert.equal(
+        extension.packageJSON.version,
+        runtimeRequire('../../../package.json').version
+    );
     assert.equal(
         extension.packageJSON.repository?.url,
         'https://github.com/pqcqaq/oak-assistant-new'
@@ -1168,6 +1317,14 @@ async function run() {
             '选择 TypeScript 版本',
             '打开 TypeScript 设置',
         ]);
+    }
+
+    if (
+        process.env.OAK_MP_XML_TEST_PERFORMANCE !== '1'
+        && process.env.OAK_MP_XML_TEST_TYPESCRIPT_FALLBACK !== '1'
+        && !process.env.OAK_MP_XML_TEST_DOCUMENT
+    ) {
+        await runEntityDiagnosticsHostSuite(workspacePath);
     }
 
     if (process.env.OAK_MP_XML_TEST_PERFORMANCE === '1') {

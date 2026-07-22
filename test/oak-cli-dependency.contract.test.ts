@@ -114,10 +114,19 @@ test('loads the compiled TypeScript server plugin from the installed VSIX layout
     try {
         fs.mkdirSync(pluginRoot, { recursive: true });
         fs.mkdirSync(path.dirname(resolverPath), { recursive: true });
-        fs.copyFileSync(
-            path.resolve(__dirname, '..', 'typescript-plugin', 'index.js'),
-            pluginPath
-        );
+        for (const fileName of ['index.js', 'entityDiagnostics.js', 'i18n.js']) {
+            fs.copyFileSync(
+                path.resolve(__dirname, '..', 'typescript-plugin', fileName),
+                path.join(pluginRoot, fileName)
+            );
+        }
+        for (const fileName of ['en_US.json', 'zh_CN.json']) {
+            fs.mkdirSync(path.join(extensionRoot, 'locales'), { recursive: true });
+            fs.copyFileSync(
+                path.resolve(__dirname, '..', '..', 'locales', fileName),
+                path.join(extensionRoot, 'locales', fileName)
+            );
+        }
         fs.copyFileSync(
             path.resolve(__dirname, '..', 'oak-cli-resolver.js'),
             resolverPath

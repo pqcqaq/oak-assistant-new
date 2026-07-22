@@ -2,6 +2,11 @@ import { createRequire } from 'node:module';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type * as ts from 'typescript/lib/tsserverlibrary';
+import { initializeI18n } from './i18n';
+import {
+    collectEntityExternalFiles,
+    createEntityDiagnosticsLanguageService,
+} from './entityDiagnostics';
 
 interface PluginModules {
     typescript: typeof import('typescript/lib/tsserverlibrary');
@@ -46,20 +51,48 @@ function oakWechatMpTypeScriptPlugin(modules: PluginModules): ts.server.PluginMo
                 ? info.config
                 : latestConfiguration;
             if (configuration !== undefined) {
+                const locale = configuration && typeof configuration === 'object'
+                    ? (configuration as { locale?: unknown }).locale
+                    : undefined;
+                initializeI18n(locale);
                 configureChild(wxmlPlugin, configuration);
                 configureChild(renderPlugin, configuration);
             }
             const wxmlLanguageService = wxmlPlugin.create(info);
-            return renderPlugin.create({
+            const renderLanguageService = renderPlugin.create({
                 ...info,
                 languageService: wxmlLanguageService,
             });
+            return createEntityDiagnosticsLanguageService(
+                modules.typescript,
+                info,
+                renderLanguageService
+            );
         },
         onConfigurationChanged(configuration: unknown): void {
             latestConfiguration = configuration;
+            const locale = configuration && typeof configuration === 'object'
+                ? (configuration as { locale?: unknown }).locale
+                : undefined;
+            initializeI18n(typeof locale === 'string' ? locale : undefined);
             childPlugins.forEach((plugin) => {
                 configureChild(plugin, configuration);
             });
+        },
+        getExternalFiles(
+            project: ts.server.Project,
+            updateLevel: ts.ProgramUpdateLevel
+        ): string[] {
+            const files = new Map<string, string>();
+            collectEntityExternalFiles(modules.typescript, project).forEach((fileName) => {
+                files.set(path.normalize(fileName).toLowerCase(), fileName);
+            });
+            childPlugins.forEach((plugin) => {
+                plugin.getExternalFiles?.(project, updateLevel).forEach((fileName) => {
+                    files.set(path.normalize(fileName).toLowerCase(), fileName);
+                });
+            });
+            return Array.from(files.values());
         },
     };
 }

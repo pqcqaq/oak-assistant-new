@@ -1,5 +1,31 @@
 # oak-assistant 进度记录
 
+## 2026-07-22：实体 Schema 即时诊断
+
+- 已审计 schemaBuilder 的 215 个失败出口并归并为实体作者可理解的规则类别；两个现有 schemaBuilder 测试文件 39/39 通过。
+- 已启动 E1：读取插件目录、Host harness 和规划历史，下一步建立真实 VS Code 实体项目 fixture 和修复前红灯。
+- 当前尚未修改生产诊断逻辑。
+- 已确认实现入口为 `typescript-plugin/index.ts` 的第三层 language-service wrapper；插件使用内置 Oak CLI，不依赖 workspace Oak CLI。
+- 已确认 Host 测试可直接观察 TypeScript 插件诊断，且现有 fixture 能扩展根项目和嵌套 package 场景。
+- 已新增真实 Host fixture：合法继承、单文件十余个并列错误、缺少 Schema、循环、多父属性冲突、无效反向指针，以及 alpha/beta 嵌套项目正反隔离。
+- Host 断言还覆盖每条诊断必须有具体 range，以及未保存修复后诊断清空、恢复源码后诊断重新出现；生产实现仍未修改，准备运行红灯。
+- 首次真实 Host 启动成功，但被既有 `3.2.7` 硬编码与当前 manifest `3.2.8` 不一致提前阻断；已改为对比运行时 package manifest，尚未把这次算作有效实体红灯。
+- 动态版本断言第一次相对路径少一级，第二次 Host 仍未到实体测试；已修正编译后路径并记录，不重复该调用形式。
+- 有效修复前红灯完成：真实 VS Code 1.129 Host 在 `Invalid.ts` 等待多个 `TS93xx` 时得到空诊断并超时；这证明 fixture 已进入真实 tsserver 项目且生产端尚无实体诊断。
+- E1 完成，E2 开始。
+- 首次实现编译发现 8 处同源 TS2345：TypeReference 的 `typeName` 可能是 QualifiedName；已收口到一个通用 `ts.Node` 名称提取器修复。
+- 完整 contracts 首轮 181/182；唯一失败是 installed VSIX 最小布局没有新实体模块/i18n 路径。已将 tsserver i18n loader 收口到 plugin 包内，并让 staging/契约复制完整编译 plugin 文件。
+- 新增 `getExternalFiles`，使没有 tsconfig 或未显式 include 的项目也把直接 `src/entities/*.ts(x)` 加入 tsserver；首次编译补齐 child plugin 所需的 updateLevel 参数。
+- 使用真实 schemaBuilder 对 general 进行只读复核并修正插件过严规则；随后插件只读分析 oak-domain/general/pay 共 120 个真实实体，三库均为 0 诊断，单次分析分别为 145/121/94ms。
+- 规模契约首轮因 `Entity0...` 命中系统保留前缀产生 120 条正确诊断，已将 fixture 改为非保留 `Model0...`；生产规则不变。
+- 实体专项现为 19/19，覆盖 inferred/configured project、正反 Schema、并列错误、diamond/cycle、依赖继承、外部父 Schema 的 ActionDef 状态属性、反向数组、索引/元数据继承、locale severity/i18n revision、Program 切换保护和 120 实体性能。
+- README、capabilities 和 Unreleased changelog 已记录 TS9300-TS9327/TS9399、缓存、项目隔离和 TS7 边界；E2/E3/E4 完成。
+- 最终 Host 功能断言通过后仍观察到 TypeScript 6 在切换刚打开实体时先请求 documentHighlights，而新 Program 尚未接纳文件；最终代理现对该瞬时窗口返回暂无高亮，避免 tsserver 抛异常，文件进入 Program 后继续使用原生高亮。
+- `getExternalFiles` 最终只服务 inferred project；configured project 完全由 tsconfig 管理文件图，避免插件与项目重复拥有实体源码。
+- 最终实体专项 19/19、完整 contracts 201/201、真实 VS Code 1.129 normal/TS7 Host 全部通过，且日志中不再出现 source-file 异常；VSIX 已确认携带完整实体诊断 runtime。
+
+## 2026-07-21：Oak Assistant 3.2.7 发布
+
 ## 2026-07-21：Oak Assistant 3.2.7 发布
 
 - 用户要求发布性能重构后的新版，补丁版本确定为 `3.2.7`。
