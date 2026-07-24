@@ -15,7 +15,7 @@ test('uses the official oak-assistant marketplace identity', () => {
     assert.equal(manifest.name, 'oak-assistant-new');
     assert.equal(manifest.displayName, 'Oak Assistant (oak-team)');
     assert.equal(manifest.description, '%extension.description%');
-    assert.equal(manifest.version, '3.5.0');
+    assert.equal(manifest.version, '3.6.0');
     assert.equal(manifest.publisher, 'oak-team');
     assert.equal(manifest.icon, 'assets/oak_tree.png');
     assert.deepEqual(manifest.repository, {
@@ -47,6 +47,16 @@ test('publishes commands and settings under the oak-assistant namespace', () => 
 
     assert.ok(commandIds.length > 0);
     assert.ok(commandIds.every((command: string) => command.startsWith('oak-assistant.')));
+    assert.ok(commandIds.includes('oak-assistant.createOakComponent'));
+    const createComponentMenu = manifest.contributes.menus['explorer/context'].find(
+        (item: { command: string }) => item.command === 'oak-assistant.createOakComponent'
+    );
+    assert.ok(createComponentMenu);
+    assert.match(createComponentMenu.when, /explorerResourceIsFolder/u);
+    assert.match(createComponentMenu.when, /src\\\/components/u);
+    assert.match(createComponentMenu.when, /src\\\/pages/u);
+    assert.doesNotMatch(createComponentMenu.when, /\.\*components/u);
+    assert.doesNotMatch(createComponentMenu.when, /\.\*pages/u);
     assert.ok(configurationKeys.length > 0);
     assert.ok(configurationKeys.every((key) => key.startsWith('oak-assistant.')));
     assert.equal(manifest.contributes.configuration.title, 'oak-assistant');

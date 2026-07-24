@@ -4,6 +4,12 @@ All notable changes to the "oak-assistant" extension are documented in this file
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-07-25
+
+- Added an Explorer context command that is shown only for folders under an Oak project's `src/components` or `src/pages` tree and creates current Oak component/page templates through a guided name, entity, Single/List, and multi-platform flow.
+- Added project-local plus recursive Oak dependency entity discovery with nested-project isolation, virtual-component fallback, safe relative paths, deterministic Web PC/Mini Program/Native/Desktop file sets, and no-overwrite behavior.
+- Added focused generator contracts and real VS Code 1.129 multi-project Extension Host coverage for command registration, recursive dependency candidates, page/component config selection, render naming, and generated files.
+
 ## [3.5.0] - 2026-07-25
 
 - Added automatic Render props inheritance when a local component default-imports an Oak component as `OakComponent` and directly re-exports it, allowing the local Web, Web PC, Native, and Desktop Render to reuse the original component logic without manual props declarations.

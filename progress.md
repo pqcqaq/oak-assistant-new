@@ -1,5 +1,22 @@
 # oak-assistant 进度记录
 
+## 2026-07-25：Oak Assistant 3.6.0 发布
+
+- 右键创建 Oak 组件能力已完成最终发布验证：完整契约 `211/211`、真实 VS Code 1.129 normal/TS7 Host 均通过；发布阶段构建和 11 个市场/生成器定向契约再次通过。
+- 已生成并核验 `oak-assistant-new-3.6.0.vsix`：manifest 为 `oak-team.oak-assistant-new v3.6.0`，新命令与 generator 运行时代码均已包含。
+
+## 2026-07-25：右键创建 Oak 组件
+
+- 已建立 C1-C4 计划；先审计扩展命令/菜单、真实 Host 和 Oak CLI 现有组件生成能力，再建立修复前 Host 红灯。
+- 实体范围已按用户补充调整为“当前项目 + Oak 业务依赖递归实体”，虚拟组件为首项，多项目按右键目标隔离。
+- 已审计旧插件原型、当前扩展激活入口、Oak CLI `add`、当前四平台组件实例和 Host harness；决定在插件内实现生产 generator，使用当前 Oak 文件命名和 page/component config API。
+- 准备新增真实 Host fixture：根项目两层依赖实体、alpha/beta 独立依赖实体、命令注册与真实文件生成；先运行一次得到生产命令缺失红灯。
+- 修复前 `npm run test:vscode` 已真实启动 VS Code 1.129，扩展和内置 Oak CLI 正常加载，新增套件在 `oak-assistant.createOakComponent must be registered` 处退出 1；C1 红灯成立。
+- 已实现纯文件系统 generator、VS Code 四步交互、精确 Explorer 菜单、运行时项目校验、中英文提示、递归 Oak 依赖实体发现和四平台当前模板；C2/C3 完成。
+- 新增 generator 5 组契约及 manifest/i18n 定向回归，当前 21/21 通过；README、capabilities 和 Unreleased changelog 已同步，进入最终全量 contracts 与真实 Host。
+- Generator 最终专项为 7/7，核心行覆盖率 97.71%、分支覆盖率 91.21%；写入失败回滚、依赖环、缺包、realpath 失败和禁止覆盖均已覆盖。
+- `npm run test:contracts` 最终 211/211 通过；最后一次 `npm run test:vscode` 正常 TypeScript 与 TS7 fallback 两个真实 Host 均退出码 0，正常 Host 明确通过 Oak 组件创建命令和项目隔离套件。C4 完成。
+
 ## 2026-07-25：Oak Assistant 3.5.0 发布
 
 - 复用组件 Render Props 注入和发布提交 `0a4323b chore: release 3.5.0` 已推送到 `main`，注释 tag `v3.5.0` 已推送。

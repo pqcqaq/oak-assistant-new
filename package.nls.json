@@ -5,6 +5,7 @@
     "command.showCurrentProps": "oak-assistant: Show Current Component Props",
     "command.pickCurrentProp": "oak-assistant: Pick Current Component Prop",
     "command.toggleComponentTagHover": "oak-assistant: Toggle Component Tag Hover",
+    "command.createOakComponent": "oak-assistant: Create Oak Component",
     "configuration.metadataPath": "Workspace-relative path or paths to oak-cli generated mini-program component metadata.",
     "configuration.hoverComponentTags": "Show declared props when hovering mini-program component tag names. Disable when it interferes with Ctrl+click navigation.",
     "configuration.rainbowTags.enabled": "Color XML and WXML tag syntax by nesting depth with a muted theme-aware palette.",

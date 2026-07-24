@@ -1,5 +1,50 @@
 # 虚拟 TSX 框架类型重构计划
 
+## 2026-07-25 Oak Assistant 3.6.0 发布
+
+### 目标
+
+将右键创建 Oak 组件能力作为次版本 `3.6.0` 发布，完成定向发布验证、提交推送、注释 tag 与 Marketplace 发布，并保持仓库干净。
+
+### 阶段
+
+- [completed] P1：更新版本号、CHANGELOG、README 和发布契约。
+- [completed] P2：执行构建、定向契约、VSIX 打包及包内容核验。
+- [in_progress] P3：提交并推送 `main`，创建并推送 `v3.6.0` 注释 tag。
+- [pending] P4：发布 Marketplace，记录结果并确认仓库干净同步。
+
+## 2026-07-25 右键创建 Oak 组件
+
+### 目标
+
+在 VS Code 资源管理器中，仅当右键目标位于某个 Oak 项目的 `src/components` 或 `src/pages` 子树时显示“创建 Oak 组件”；通过组件相对路径、递归依赖实体、List/Single 和多平台选择生成规范化组件模板，并在多项目/多根工作区中严格归属到右键所在项目。
+
+### 阶段
+
+- [completed] C1：审计现有扩展命令、菜单、真实 Host harness 与 Oak CLI 组件模板/API，建立修复前真实 VS Code Host 红灯。
+- [completed] C2：实现目标项目识别、本地与递归 Oak 依赖实体发现、输入/单选/多选交互及路径安全校验。
+- [completed] C3：实现 Web PC、小程序、Native、Desktop 的组合模板生成、文件并集合并和规范化 Render 函数名。
+- [completed] C4：补齐单项目、多项目、多根、依赖递归、非法路径、取消/冲突和平台组合测试，运行最终真实 Host 与契约回归。
+
+### 约束
+
+- 菜单可见性只允许 `src/components/**` 与 `src/pages/**`；项目根、`src`、`entities`、其他目录和非 Oak 项目都不显示。
+- 右键目录作为创建基准；右键文件时使用其所在目录，并且最终目标必须仍在同一 `components/pages` 根内。
+- 实体候选首项固定为虚拟组件，随后包含本项目实体以及 `package.json` Oak 业务依赖递归发现的实体；按右键目标项目隔离。
+- 平台是可多选 QuickPick；公共 `index.ts` / `index.config.ts` 只生成一次，多个平台的文件集合并且不得静默覆盖已有文件。
+- 重型真实 VS Code Host 只在实现前和最终各运行一次，中间使用定向契约测试。
+
+### 遇到的错误
+
+| 错误 | 尝试次数 | 处理 |
+| --- | ---: | --- |
+| 读取历史规划文件时合并输出被截断 | 1 | 已读取顶部当前状态；在文件顶部追加独立任务阶段，不改写历史内容 |
+| 首次同时补丁三个规划文件时误用了 `findings.md` 标题 | 1 | 整组补丁未应用；读取真实标题后按文件分别应用 |
+| 首轮跨仓库样例搜索包含不存在的 `test_demo2/src/components` | 1 | 改用现存 TripSlayer、oak-general-business、oak-pay-business、oak-tutorial-todo 样例 |
+| PowerShell 环境没有 `head`，Render 名称抽样命令失败 | 1 | 不再调用 `head`；后续使用 `rg` 限定目录/模式和输出上限 |
+| `rg` 默认正则不支持负向前瞻 | 1 | 改用明确样例文件验证虚拟组件，不依赖复杂否定正则 |
+| 修复前 Host 启动日志出现既有 `Error mutex already exists` | 1 | Extension Host 仍正常启动并到达新增断言；红灯根因明确为创建命令未注册，不对该环境噪音做代码处理 |
+
 ## 2026-07-24 复用组件 Render Props 注入
 
 ### 目标

@@ -1,5 +1,19 @@
 # 虚拟 TSX 类型重构发现
 
+## 2026-07-25 右键创建 Oak 组件
+
+- 用户要求资源管理器右键菜单仅在项目 `src/components` / `src/pages` 范围出现，交互顺序为组件相对路径、实体、List/Single、多平台。
+- 实体候选不能只扫描本项目 `src/entities`；必须沿 Oak 业务依赖递归扫描，同时保持多项目边界和虚拟组件首项。
+- 需要先审计 Oak CLI 已有生成模板与公开 API，再决定插件只做交互还是同时拥有模板；目标是避免两套 Oak 组件规范漂移。
+- 旧 `oak-assistant` 有 `createOakComponent.ts` 原型和 Handlebars 模板，但菜单正则会误匹配任意包含 `components/pages` 的路径，实体是单项目全局缓存，输出仍是 `index.json/styles.module.less` 旧规范且无 Desktop；不能直接搬运。
+- 当前 Oak CLI `add` 负责平台工作区，不提供单组件 generator 公共 API；本能力属于 VS Code 交互和文件创建，核心实现放在插件内，模板按当前 Oak 仓库实例校准。
+- 当前平台文件约定确认：Web PC 为 `web.pc.tsx + web.pc.module.less`，MP 为 `index.xml + index.less`，Native 为 `render.native.tsx + render.native.scss`，Desktop 为 `render.desktop.tsx + render.desktop.module.less`。
+- `pages` 与 `components` 的配置入口不同，分别使用 `CreatePageConfig` 和 `CreateComponentConfig`；虚拟 OakComponent 可以省略 `entity`，仍可设置 `isList`。
+- 菜单 `when` 应精确要求 `explorerResourceIsFolder` 且 `resourcePath` 命中 `/src/components(?:/|$)` 或 `/src/pages(?:/|$)`；命令运行时仍需通过最近项目根二次校验。
+- 最终实体递归从项目依赖出发，只继续深入带 Oak package/business metadata 或实际 entities 的包；支持嵌套 `node_modules`、hoist、`oak.business.dependencies` 对象/数组和 `src/es/lib entities`，避免遍历 React 等无关依赖的完整依赖图。
+- 真实 Host 通过同一生产命令的可选结构化请求参数绕过人工 QuickPick，仅用于可重复自动化；普通右键调用仍严格执行名称、实体、Single/List、平台四步原生 VS Code 输入流程。
+- 文件写入先确认目标目录不存在，所有文件使用 `wx` 创建；中途失败只逐个删除本轮新文件和空目录，不递归删除用户目录。
+
 ## 2026-07-24：复用组件 Render Props 注入
 
 - Web/Desktop 运行时已有 `reuse-oak-component`：仅识别本地标识符名为 `OakComponent` 的直接 `export default OakComponent`，编译后向原组件传入 `#resetRender`；`page.react.tsx` 会优先使用该本地 Render。

@@ -9,6 +9,37 @@
         "disabled": "disabled",
         "wechatDocumentation": "WeChat documentation"
     },
+    "componentCreation": {
+        "nameTitle": "Create Oak component: name",
+        "namePrompt": "Enter a path relative to the selected folder, for example mobile/upsert.",
+        "entityTitle": "Create Oak component: entity",
+        "entityPrompt": "Select an entity, or keep the component virtual.",
+        "virtualEntity": "Virtual component",
+        "virtualEntityDescription": "Not bound to a specific entity",
+        "typeTitle": "Create Oak component: type",
+        "typePrompt": "Select the Oak component node type.",
+        "single": "Single component",
+        "singleDescription": "Uses a single-record Oak node",
+        "list": "List component",
+        "listDescription": "Uses a list Oak node",
+        "platformTitle": "Create Oak component: platforms",
+        "platformPrompt": "Select one or more render platforms.",
+        "platform": {
+            "webPc": "Web PC",
+            "miniProgram": "WeChat Mini Program",
+            "native": "React Native",
+            "desktop": "Desktop"
+        },
+        "success": "Created Oak component {name} at {path}.",
+        "error": {
+            "missingTarget": "Run this command from a folder under src/components or src/pages.",
+            "invalidTarget": "The selected folder is not inside an Oak project's src/components or src/pages. {message}",
+            "invalidPath": "Enter a relative component path such as mobile/upsert. {message}",
+            "invalidEntity": "The selected entity does not belong to this Oak project or its recursive dependencies. {message}",
+            "missingPlatform": "Select at least one platform. {message}",
+            "targetExists": "The target component already exists; no files were overwritten. {message}"
+        }
+    },
     "source": {
         "oakRuntime": "Oak runtime",
         "wxmlBuiltin": "WXML built-in",

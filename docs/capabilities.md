@@ -531,6 +531,7 @@ Oak CLI 相关源码和生成产物：
 
 ### 9.2 命令
 
+- `oak-assistant: Create Oak Component`：仅在资源管理器 `src/components/**` / `src/pages/**` 文件夹菜单出现。依次输入相对路径，选择虚拟或当前项目/递归 Oak 依赖实体、Single/List 类型及 Web PC/微信小程序/Native/Desktop 多个平台；按当前目录类型生成 `CreateComponentConfig` 或 `CreatePageConfig`，且不覆盖已有目标。
 - `oak-assistant: Reload Metadata`：清理并重新读取 metadata，刷新打开文档诊断。
 - `oak-assistant: Show Status`：显示当前文档是否受支持、项目根目录、metadata 路径、组件数量和当前补全上下文。
 - `oak-assistant: Show Current Props`：显示光标所在标签的属性来源和属性名。
@@ -595,7 +596,7 @@ VS Code manifest 文案使用：
 
 ## 12. 测试和验证
 
-当前插件契约/单元测试基线：`170/170`。
+当前插件契约/单元测试基线：`211/211`。
 
 主要命令：
 
@@ -609,6 +610,7 @@ npm run package:vsix
 测试覆盖：
 
 - metadata、workspace 根目录和多项目隔离。
+- 右键组件生成的精确目录范围、递归依赖实体、路径安全、平台文件组合、禁止覆盖和真实 Host 命令链路。
 - native/Oak 组件标签、属性、类型、枚举、布尔值和事件。
 - `componentGenerics` 的 default/true 声明、传统 JSON 配置和真实 Extension Host TypeScript 链路。
 - WXML 标签、重复属性、控制指令、循环作用域和 `wx:key`。

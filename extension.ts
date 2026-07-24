@@ -94,6 +94,14 @@ import {
 import type { VscodeTextDocumentLike } from './src/types';
 import type { MetadataStore as MetadataStoreType } from './src/metadata/store';
 import type { DebugArtifactPaths } from './src/support/debug-artifacts';
+import { registerCreateOakComponentCommand } from './src/commands/create-oak-component';
+import {
+    createOakComponent,
+    createOakComponentPlan,
+    discoverOakEntityCandidates,
+    normalizeOakComponentName,
+    resolveOakComponentCreationTarget,
+} from './src/oak/component-creation';
 
 
 const XML_DOCUMENT_SELECTOR = TEMPLATE_LANGUAGES.flatMap((language) => (
@@ -242,6 +250,7 @@ function registerCommands(
     context: ExtensionContext,
     metadataStore: MetadataStoreType
 ): void {
+    registerCreateOakComponentCommand(context);
     context.subscriptions.push(
         vscode.commands.registerCommand('oak-assistant.reloadMetadata', () => {
             safeReloadMetadata(metadataStore);
@@ -607,6 +616,8 @@ const __test = {
     createBuiltinAttributeProp,
     createComponentAliases,
     collectI18nCallRanges,
+    createOakComponent,
+    createOakComponentPlan,
     createPropAliases,
     createPropCompletionNames,
     createSemanticTokensBuilder,
@@ -635,12 +646,15 @@ const __test = {
     isComponentTagHoverEnabled,
     isXmlFormattingDocument,
     normalizeMetadataComponents,
+    normalizeOakComponentName,
     pickCurrentProp,
     publishTypeScriptServerErrorDiagnostic,
     provideCompletionItems,
     provideDefinition,
     provideHover,
     safeUpdateDiagnostics,
+    discoverOakEntityCandidates,
+    resolveOakComponentCreationTarget,
     showTypeScriptCompatibilityWarning,
     toggleComponentTagHover,
     writeProjectDebugArtifacts,

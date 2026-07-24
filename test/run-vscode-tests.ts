@@ -222,6 +222,88 @@ function createEntityDiagnosticsFixture(projectRoot: string, variant: 'root' | '
     ]);
 }
 
+function toFixtureTypeName(value: string): string {
+    return value
+        .split(/[^A-Za-z0-9]+/u)
+        .filter(Boolean)
+        .map((part) => `${part[0].toUpperCase()}${part.slice(1)}`)
+        .join('');
+}
+
+function createComponentCreationDependencyFixture(
+    projectRoot: string,
+    projectName: string
+): void {
+    const packageFilePath = path.join(projectRoot, 'package.json');
+    const currentPackage = fs.existsSync(packageFilePath)
+        ? JSON.parse(fs.readFileSync(packageFilePath, 'utf8'))
+        : {};
+    const dependencyA = `@fixture/${projectName}-business-a`;
+    const dependencyB = `@fixture/${projectName}-business-b`;
+    fs.writeFileSync(packageFilePath, JSON.stringify({
+        ...currentPackage,
+        name: currentPackage.name || `fixture-${projectName}`,
+        version: currentPackage.version || '0.0.0-test',
+        dependencies: {
+            ...currentPackage.dependencies,
+            [dependencyA]: '1.0.0',
+        },
+    }, null, 2), 'utf8');
+    fs.writeFileSync(path.join(projectRoot, 'oak.config.json'), '{}\n', 'utf8');
+    fs.mkdirSync(path.join(projectRoot, 'src', 'components'), { recursive: true });
+    fs.mkdirSync(path.join(projectRoot, 'src', 'pages'), { recursive: true });
+
+    const dependencyARoot = path.join(
+        projectRoot,
+        'node_modules',
+        '@fixture',
+        `${projectName}-business-a`
+    );
+    const dependencyBRoot = path.join(
+        dependencyARoot,
+        'node_modules',
+        '@fixture',
+        `${projectName}-business-b`
+    );
+    const writeDependency = (
+        dependencyRoot: string,
+        packageName: string,
+        nestedDependencies: Record<string, string>,
+        entityName: string
+    ) => {
+        fs.mkdirSync(path.join(dependencyRoot, 'src', 'entities'), { recursive: true });
+        fs.writeFileSync(path.join(dependencyRoot, 'package.json'), JSON.stringify({
+            name: packageName,
+            version: '1.0.0',
+            dependencies: nestedDependencies,
+            oak: {
+                package: true,
+                business: {
+                    module: true,
+                },
+            },
+        }, null, 2), 'utf8');
+        fs.writeFileSync(
+            path.join(dependencyRoot, 'src', 'entities', `${entityName}.ts`),
+            'export interface Schema { id: string; }\n',
+            'utf8'
+        );
+    };
+    const typePrefix = toFixtureTypeName(projectName);
+    writeDependency(
+        dependencyARoot,
+        dependencyA,
+        { [dependencyB]: '1.0.0' },
+        `${typePrefix}DependencyA`
+    );
+    writeDependency(
+        dependencyBRoot,
+        dependencyB,
+        {},
+        `${typePrefix}DependencyB`
+    );
+}
+
 function createTestWorkspace(options: any = {}) {
     const workspacePath = fs.mkdtempSync(
         path.join(os.tmpdir(), 'oak-mp-xml-vscode-test-')
@@ -265,6 +347,7 @@ function createTestWorkspace(options: any = {}) {
     );
     fs.mkdirSync(pagePath, { recursive: true });
     createEntityDiagnosticsFixture(workspacePath, 'root');
+    createComponentCreationDependencyFixture(workspacePath, 'root');
     const templatePath = path.join(pagePath, 'index.xml');
     const wxmlTemplatePath = path.join(pagePath, 'index.wxml');
     const scriptPath = path.join(pagePath, 'index.ts');
@@ -1086,6 +1169,7 @@ function createTestWorkspace(options: any = {}) {
                 projectRoot,
                 projectName === 'alpha' ? 'valid' : 'invalid'
             );
+            createComponentCreationDependencyFixture(projectRoot, projectName);
             if (!options.rootProjectOnly) {
                 fs.writeFileSync(
                     path.join(projectRoot, 'tsconfig.json'),

@@ -9,6 +9,37 @@
         "disabled": "已禁用",
         "wechatDocumentation": "微信官方文档"
     },
+    "componentCreation": {
+        "nameTitle": "创建 Oak 组件：组件名称",
+        "namePrompt": "请输入相对于当前目录的组件路径，例如 mobile/upsert。",
+        "entityTitle": "创建 Oak 组件：关联实体",
+        "entityPrompt": "请选择实体，或使用虚拟组件。",
+        "virtualEntity": "虚拟组件",
+        "virtualEntityDescription": "不绑定具体实体",
+        "typeTitle": "创建 Oak 组件：组件类型",
+        "typePrompt": "请选择 Oak 节点类型。",
+        "single": "Single 组件",
+        "singleDescription": "使用单记录 Oak 节点",
+        "list": "List 组件",
+        "listDescription": "使用列表 Oak 节点",
+        "platformTitle": "创建 Oak 组件：目标平台",
+        "platformPrompt": "请选择一个或多个 Render 平台。",
+        "platform": {
+            "webPc": "Web PC",
+            "miniProgram": "微信小程序",
+            "native": "React Native",
+            "desktop": "Desktop"
+        },
+        "success": "已在 {path} 创建 Oak 组件 {name}。",
+        "error": {
+            "missingTarget": "请在 src/components 或 src/pages 下的文件夹上执行此命令。",
+            "invalidTarget": "所选文件夹不在 Oak 项目的 src/components 或 src/pages 内。{message}",
+            "invalidPath": "请输入 mobile/upsert 形式的相对组件路径。{message}",
+            "invalidEntity": "所选实体不属于当前 Oak 项目或其递归依赖。{message}",
+            "missingPlatform": "请至少选择一个平台。{message}",
+            "targetExists": "目标组件已经存在，未覆盖任何文件。{message}"
+        }
+    },
     "source": {
         "oakRuntime": "Oak 运行时",
         "wxmlBuiltin": "WXML 内置",

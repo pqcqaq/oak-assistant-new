@@ -1274,6 +1274,128 @@ async function runPerformanceSuite(
     console.log('PASS real VS Code complex-workspace performance suite');
 }
 
+async function runCreateOakComponentHostSuite(workspacePath, extensionApi) {
+    const command = 'oak-assistant.createOakComponent';
+    const commands = await vscode.commands.getCommands(true);
+    assert.ok(commands.includes(command), `${command} must be registered.`);
+
+    const componentsPath = path.join(workspacePath, 'src', 'components');
+    const rootContext = extensionApi.resolveOakComponentCreationTarget(componentsPath);
+    assert.equal(rootContext.projectRoot, workspacePath);
+    assert.equal(rootContext.sourceKind, 'components');
+    assert.equal(
+        extensionApi.resolveOakComponentCreationTarget(
+            path.join(workspacePath, 'src', 'entities')
+        ),
+        undefined
+    );
+
+    const rootCandidates = await extensionApi.discoverOakEntityCandidates(rootContext);
+    assert.equal(rootCandidates[0].entityName, undefined);
+    assert.ok(rootCandidates.some((candidate) => candidate.entityName === 'base'));
+    assert.ok(rootCandidates.some((candidate) => candidate.entityName === 'rootDependencyA'));
+    assert.ok(rootCandidates.some((candidate) => candidate.entityName === 'rootDependencyB'));
+
+    const createResult = await vscode.commands.executeCommand(
+        command,
+        vscode.Uri.file(componentsPath),
+        {
+            componentPath: 'mobile/upsert',
+            entityName: 'rootDependencyB',
+            isList: false,
+            platforms: ['webPc', 'miniProgram', 'native', 'desktop'],
+        }
+    );
+    assert.ok(createResult, 'Expected component creation to return a result.');
+    const componentPath = path.join(componentsPath, 'mobile', 'upsert');
+    const expectedFiles = [
+        'index.ts',
+        'index.config.ts',
+        'web.pc.tsx',
+        'web.pc.module.less',
+        'index.xml',
+        'index.less',
+        'render.native.tsx',
+        'render.native.scss',
+        'render.desktop.tsx',
+        'render.desktop.module.less',
+    ];
+    assert.deepEqual(
+        fs.readdirSync(componentPath).sort(),
+        expectedFiles.slice().sort()
+    );
+    assert.match(
+        fs.readFileSync(path.join(componentPath, 'index.ts'), 'utf8'),
+        /entity: 'rootDependencyB'[\s\S]*isList: false/u
+    );
+    assert.match(
+        fs.readFileSync(path.join(componentPath, 'index.config.ts'), 'utf8'),
+        /CreateComponentConfig[\s\S]*mp: \{\}/u
+    );
+    for (const renderFile of [
+        'web.pc.tsx',
+        'render.native.tsx',
+        'render.desktop.tsx',
+    ]) {
+        assert.match(
+            fs.readFileSync(path.join(componentPath, renderFile), 'utf8'),
+            /export default function MobileUpsert\(props\)/u
+        );
+    }
+
+    const pageResult = await vscode.commands.executeCommand(
+        command,
+        vscode.Uri.file(path.join(workspacePath, 'src', 'pages')),
+        {
+            componentPath: 'generated/detail',
+            entityName: undefined,
+            isList: true,
+            platforms: ['webPc'],
+        }
+    );
+    assert.ok(pageResult, 'Expected page creation to return a result.');
+    const pagePath = path.join(workspacePath, 'src', 'pages', 'generated', 'detail');
+    assert.match(
+        fs.readFileSync(path.join(pagePath, 'index.config.ts'), 'utf8'),
+        /CreatePageConfig/u
+    );
+    assert.doesNotMatch(
+        fs.readFileSync(path.join(pagePath, 'index.ts'), 'utf8'),
+        /entity:/u
+    );
+    assert.match(
+        fs.readFileSync(path.join(pagePath, 'index.ts'), 'utf8'),
+        /isList: true/u
+    );
+
+    for (const project of ['alpha', 'beta']) {
+        const projectComponentsPath = path.join(
+            workspacePath,
+            'projects',
+            project,
+            'src',
+            'components'
+        );
+        const context = extensionApi.resolveOakComponentCreationTarget(
+            projectComponentsPath
+        );
+        assert.equal(
+            context.projectRoot,
+            path.join(workspacePath, 'projects', project)
+        );
+        const candidates = await extensionApi.discoverOakEntityCandidates(context);
+        const names = candidates.map((candidate) => candidate.entityName).filter(Boolean);
+        assert.ok(names.includes(`${project}DependencyA`));
+        assert.ok(names.includes(`${project}DependencyB`));
+        assert.equal(
+            names.includes(`${project === 'alpha' ? 'beta' : 'alpha'}DependencyA`),
+            false
+        );
+        assert.equal(names.includes('rootDependencyA'), false);
+    }
+    console.log('PASS real VS Code Oak component creation command and project isolation');
+}
+
 async function run() {
     const workspacePath = process.env.OAK_MP_XML_TEST_WORKSPACE;
     assert.ok(workspacePath, 'OAK_MP_XML_TEST_WORKSPACE is required.');
@@ -1377,6 +1499,14 @@ async function run() {
     if (process.env.OAK_MP_XML_TEST_REAL_ENTITIES === '1') {
         await runRealEntityDiagnosticsHostSuite(workspacePath);
         return;
+    }
+
+    if (
+        process.env.OAK_MP_XML_TEST_MULTI_PROJECT === '1'
+        && process.env.OAK_MP_XML_TEST_PERFORMANCE !== '1'
+        && !process.env.OAK_MP_XML_TEST_DOCUMENT
+    ) {
+        await runCreateOakComponentHostSuite(workspacePath, extensionApi);
     }
 
     if (
