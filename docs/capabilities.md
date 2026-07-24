@@ -2,7 +2,7 @@
 
 本文档是 `oak-assistant-new` 的完整能力和维护上下文。后续会话在修改插件、Oak CLI 的 WXML 共享层或 TypeScript 协议前，应先阅读本文档，再查看对应源码和契约测试。
 
-文档对应的当前版本：`oak-team.oak-assistant-new 3.4.0`。用户显示名为 `Oak Assistant (oak-team)`。当前 Oak CLI 工作区版本：`@xuchangzju/oak-cli 5.0.6`。
+文档对应的当前版本：`oak-team.oak-assistant-new 3.5.0`。用户显示名为 `Oak Assistant (oak-team)`。当前 Oak CLI 工作区版本：`@xuchangzju/oak-cli 5.0.6`。
 
 ## 1. 插件解决什么问题
 
@@ -386,6 +386,8 @@ src/pages/demo/index.__oak_wxml.tsx
 
 标准 Oak Render 同样使用 Oak CLI 的虚拟 TypeScript 模块。Web Render 的 `*.less` 保留嵌套 selector scope；Native/iOS/Android Render 的 `.scss` / `.sass` 先经 Dart Sass 编译，只暴露 React Native transformer 可导出的独立 class，并将每个值声明为 `ViewStyle & TextStyle & ImageStyle`。变量、partials、`@use`、imports、项目 alias、补全、hover、定义跳转和依赖失效均复用这一链路。
 
+当组件入口以名为 `OakComponent` 的 default import 引入另一个 Oak 组件并直接 default export 时，Render contract 会继续跟随原组件。linked source 递归复用原 `OakComponent({...})` 的 TypeChecker 分析；发布包则从对应平台 Render `.d.ts` 恢复 data/methods，支持 Web PC 到 Web、系统 Native/Desktop 到通用平台的 fallback。该 contract 同时供 tsserver 和 tscBuilder 使用，并按 Program、组件和平台缓存。
+
 ### 6.3 OakComponent context 提取
 
 tsserver plugin 收到请求后：
@@ -670,6 +672,6 @@ node --test tooling/vscode/oak-wechat-mp-xml/test/typescript.contract.test.js
 | `scripts/package-vsix.ts` | VSIX staging 和发布包内容控制 |
 | `test/` | 契约测试、TypeScript 测试和 Extension Host 测试 |
 
-## 16. 待实施：非小程序 Render Props 自动推导
+## 16. 非小程序 Render Props 自动推导
 
-Web、Web PC 和 Native render 从同级 `index.ts` 自动获得 `WebComponentProps` 的能力目前处于设计阶段，尚未进入本插件或 Oak CLI 的生产实现。完整的可行性结论、编译器/tsserver 方案、测试矩阵、里程碑和验收标准见 [`render-props-type-inference-design.md`](render-props-type-inference-design.md)。
+Web、Web PC、Native 和 Desktop render 已能从同级 `index.ts` 自动获得完整 props。直接 `OakComponent({...})` 入口从 formData、data、properties 和 methods 推导；复用组件入口继续使用原组件的源码分析或发布 Render 声明。编辑器提供 props 展开 hover、data/methods 补全、诊断和定义跳转，编译器默认不改变未声明 props 的 `.d.ts`，显式使用 `--emit-injection-types` 时才输出推导 contract。原始设计、测试矩阵和实现背景见 [`render-props-type-inference-design.md`](render-props-type-inference-design.md)。

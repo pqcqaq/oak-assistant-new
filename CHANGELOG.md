@@ -4,6 +4,13 @@ All notable changes to the "oak-assistant" extension are documented in this file
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-07-25
+
+- Added automatic Render props inheritance when a local component default-imports an Oak component as `OakComponent` and directly re-exports it, allowing the local Web, Web PC, Native, and Desktop Render to reuse the original component logic without manual props declarations.
+- Recovered precise data and methods from linked source components or published platform Render declarations, with completion, expanded props hover, diagnostics, definition navigation, platform fallback, cycle protection, and per-project caching.
+- Preserved declaration emit behavior: default builds keep untyped props as `any`, while `--emit-injection-types` emits stable public module references without virtual paths or Windows absolute imports.
+- Added real tscBuilder, consuming declaration, TypeScript Language Service, and VS Code 1.129 Extension Host coverage; the Render gate passes with 95.17% line coverage.
+
 ## [3.4.0] - 2026-07-24
 
 - Added precise virtual `.scss` / `.sass` module types for Native, iOS, and Android Oak Render files, with React Native-compatible `ViewStyle & TextStyle & ImageStyle` values.
