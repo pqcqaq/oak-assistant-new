@@ -1,5 +1,16 @@
 # 虚拟 TSX 类型重构发现
 
+## 2026-07-24：复用组件 Render Props 注入
+
+- Web/Desktop 运行时已有 `reuse-oak-component`：仅识别本地标识符名为 `OakComponent` 的直接 `export default OakComponent`，编译后向原组件传入 `#resetRender`；`page.react.tsx` 会优先使用该本地 Render。
+- 当前类型链不支持该入口：`getComponentOptions()` 只识别本地 `export default OakComponent({...})`，`createOakRenderCompilerEnvironment()` 在 contract 缺失时直接跳过虚拟 Render，因此本地覆写 Render 无法获得 data/methods 注入。
+- 正常发布的 `oak-general-business` 不包含 `src/components`，但开启 `--emit-injection-types` 后的 `es/components/**/web*.d.ts` 已包含完整 `WebComponentProps<data, methods>`；`index.d.ts` 只包含外部 React props，不能单独恢复内部 Render contract。
+- 修复前真实 VS Code 1.129 Host 已稳定红灯：普通 render 的 props hover 完整，而复用组件本地 render 显示 `(parameter) props: any`，在首个 `reusedCount` hover 断言处失败。
+- TypeScript 的真实模块解析已在 TripSlayer `tsconfig.es.json` 下确认：`@oak-general-business/components/user/info`、`/web`、`/web.pc` 分别解析到 general 的 `es/components/user/info/*.d.ts`，因此无需猜测 `es/lib` 物理目录。
+- 发布包 `index.d.ts` 只描述外部 React properties，不能恢复内部 Render data/methods；开启 `--emit-injection-types` 后的各平台 Render `.d.ts` 才是完整且稳定的复用 contract 来源。
+- VS Code 1.129 的 completion label 会把可选属性展示为 `reusedEnabled?`；TypeScript Language Service 的原始 symbol 名仍是 `reusedEnabled`，Host 测试应兼容 UI 展示后缀，不能把它误判为类型丢失。
+
+
 ## 2026-07-22：实体数组与 ActionDef 继承
 
 - schemaBuilder 只把 `Array<EntitySchema>` 强制视为反向实体引用；括号数组 `T[]` 仅在 `T` 是已导入实体 Schema 时表示反向关系，否则是普通存储属性。因此 `string[]`、`Preference[]`、`DailyPrice[]` 不应产生反向关系诊断。

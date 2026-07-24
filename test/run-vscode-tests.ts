@@ -505,6 +505,81 @@ function createTestWorkspace(options: any = {}) {
         ].join('\n'),
         'utf8'
     );
+    const reusablePackagePath = path.join(
+        workspacePath,
+        'node_modules',
+        '@fixture',
+        'general',
+        'components',
+        'reusable'
+    );
+    fs.mkdirSync(reusablePackagePath, { recursive: true });
+    fs.writeFileSync(
+        path.join(workspacePath, 'node_modules', '@fixture', 'general', 'package.json'),
+        JSON.stringify({
+            name: '@fixture/general',
+            version: '1.0.0',
+        }, null, 2),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(reusablePackagePath, 'index.d.ts'),
+        [
+            'export type ReusedExternalProps = { title?: string };',
+            'declare const OakComponent: (props: ReusedExternalProps) => unknown;',
+            'export default OakComponent;',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(reusablePackagePath, 'web.d.ts'),
+        [
+            "import type { WebComponentProps } from 'oak-frontend-base';",
+            'export type ReusedEntityDict = { reused: { Schema: { id: string; name: string } } };',
+            'export default function Render(props: WebComponentProps<',
+            '    ReusedEntityDict,',
+            "    'reused',",
+            '    false,',
+            '    { reusedCount: number; reusedSummary: string; reusedEnabled?: boolean },',
+            '    { submitReused(value: string): Promise<number>; resetReused(): void }',
+            '>): unknown;',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    const reusedRenderPath = path.join(
+        workspacePath,
+        'src',
+        'components',
+        'reusedRender'
+    );
+    fs.mkdirSync(reusedRenderPath, { recursive: true });
+    fs.writeFileSync(
+        path.join(reusedRenderPath, 'index.ts'),
+        [
+            "import OakComponent from '@fixture/general/components/reusable';",
+            'export default OakComponent;',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(reusedRenderPath, 'web.tsx'),
+        [
+            'export default function Render(props) {',
+            '    props.data.reusedCount.toFixed();',
+            '    props.data.reusedSummary.toUpperCase();',
+            '    props.data.reusedEnabled?.valueOf();',
+            '    props.methods.submitReused(props.data.reusedSummary);',
+            '    props.methods.resetReused();',
+            '    props.data.missingReused;',
+            '    return null;',
+            '}',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
     fs.writeFileSync(
         path.join(workspacePath, 'src', 'native-styles.d.ts'),
         [

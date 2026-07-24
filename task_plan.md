@@ -1,5 +1,32 @@
 # 虚拟 TSX 框架类型重构计划
 
+## 2026-07-24 复用组件 Render Props 注入
+
+### 目标
+
+让项目组件可以通过 `import OakComponent from '@oak-general-business/components/...'; export default OakComponent;` 复用依赖组件的全部 OakComponent 逻辑，同时让同目录自定义 Render 获得与原组件一致的精确 `WebComponentProps` / Native props 自动注入、补全、hover、定义与编译诊断。
+
+### 阶段
+
+- [completed] R1：建立真实 VS Code Host 红灯，覆盖已发布依赖包只有 `es/lib .d.ts` 的核心失败场景。
+- [completed] R2：在 Oak CLI 中解析复用组件默认导入，继承原 Render contract，保持缓存、source map、debug 和 emit 行为稳定。
+- [completed] R3：补充 tscBuilder 正反契约，覆盖平台 fallback、别名/重导出、循环、缺失声明、类型定义与 diagnostics。
+- [completed] R4：执行最终专项、覆盖率、真实 Host 和消费项目构建，审计性能及工作区差异。
+
+### 约束
+
+- 运行时现有 `#resetRender` 行为不改；本任务只补齐类型/编辑器/编译链路。
+- 精确匹配运行时支持的复用入口，不把任意 default export 误判为 Oak 组件。
+- 已发布包不包含 `src/components`，必须能从 `es/lib` 声明产物恢复内部 Render props；linked source 仍要支持。
+- 重型真实 Host 只在修复前和最终各运行一次，中间使用定向编译器契约。
+
+### 实现方案
+
+- 源码依赖：TypeChecker 跟随名为 `OakComponent` 的 default import，递归查找原组件的 `OakComponent({...})`，继续使用现有 formData/data/properties/methods 精确推导和 source map。
+- 发布依赖：当 npm 包只有 `.d.ts` 时，根据本地 Render 平台解析依赖的 `web.pc`、`web`、`render.native`、`render.desktop` 等声明，从 default Render 首参恢复完整 props，并生成 `Parameters<typeof import("公开模块").default>[0]` contract。
+- 缓存分层：源码 contract 仍按组件/Program 只分析一次；发布声明按组件与平台缓存，避免平台 fallback 互相污染，也不退化已有多平台性能。
+- 声明 emit：不开 `--emit-injection-types` 时保持原行为；开启后复用 Render 的 `.d.ts` 输出稳定公开包模块引用，不输出虚拟文件名或 Windows 绝对路径。
+
 ## 2026-07-22 实体 Schema 即时诊断
 
 ### 目标

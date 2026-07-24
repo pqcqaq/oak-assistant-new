@@ -1,5 +1,17 @@
 # oak-assistant 进度记录
 
+## 2026-07-24：复用组件 Render Props 注入
+
+- 已确认 Web/Desktop 运行时的 `#resetRender` 复用链路存在，但 Oak CLI 的 Render contract 分析只支持本地直接 `OakComponent({...})`，导致复用 general 组件时本地 Render 没有自动 props 类型。
+- 已建立四阶段计划；下一步先在真实 VS Code Host 中加入已发布 `.d.ts` 依赖包 fixture 并得到修复前红灯，不提前修改生产实现。
+- 修复前真实 Host 已完成：复用 render hover 为 `(parameter) props: any`，新增 fixture 在 `reusedCount` 精确断言处失败；R1 红灯成立，开始 R2。
+- Oak CLI 已实现两级恢复：linked source 递归继承原 OakComponent 分析，published package 从平台 Render `.d.ts` 恢复 props；严格匹配运行时支持的 default import `OakComponent` + 直接 default export 形态，并有循环保护。
+- Oak CLI 专项覆盖发布声明、两层源码复用、web.pc/web fallback、Native、错误声明跳过、别名/本地变量/包装导出拒绝、循环、缓存只分析一次、diagnostics/completion/definition 和 declaration emit。
+- 独立临时项目通过真实 `oak-cli build --target tsc`：默认输出仍为 `props: any`；开启 `--emit-injection-types` 后输出公开模块 `Parameters<typeof import(...).default>[0]`，消费编译零诊断、无绝对路径。
+- 修复后隔离 VS Code 1.129 normal/TS7 Host 全部通过；复用 Render 的 props hover 展开全部 data/methods，可选字段及 methods 有候选，缺失字段产生 TS2339，成员定义跳到依赖 `web.d.ts`。
+- 最终 Render 门禁 68/68 通过；总行覆盖率 95.17%、函数覆盖率 98.09%，本次核心 `renderContract` 行覆盖率 95.90%。
+
+
 ## 2026-07-24：Native Sass 类型注入
 
 - 修复前已在 `oak-tutorial-todo/src/components/todo/upsert/render.native.tsx` 和真实 VS Code Host 中复现 8 个 `TS2769`：普通 `*.scss` 声明把 `styles.*` 错误收窄为 `string`，不能传给 React Native `StyleProp`。

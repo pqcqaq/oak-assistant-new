@@ -1886,6 +1886,84 @@ async function run() {
             );
         }
         console.log('PASS render props hover exposes complete inferred data and methods');
+        const reusedRenderPath = path.join(
+            workspacePath,
+            'src',
+            'components',
+            'reusedRender',
+            'web.tsx'
+        );
+        const reusedRenderDocument = await vscode.workspace.openTextDocument(
+            vscode.Uri.file(reusedRenderPath)
+        );
+        await vscode.window.showTextDocument(reusedRenderDocument, { preview: false });
+        const reusedPropsHover = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            reusedRenderDocument.uri,
+            reusedRenderDocument.positionAt(
+                reusedRenderDocument.getText().indexOf('props') + 2
+            )
+        );
+        const reusedPropsHoverText = getHoverText(reusedPropsHover);
+        for (const field of [
+            'reusedCount',
+            'reusedSummary',
+            'reusedEnabled',
+            'submitReused',
+            'resetReused',
+        ]) {
+            assert.match(
+                reusedPropsHoverText,
+                new RegExp(`\\b${field}\\b`, 'u'),
+                `Expected reused props hover to expose ${field}, got: ${reusedPropsHoverText}`
+            );
+        }
+        const reusedDataCompletions = await waitForCompletion(
+            reusedRenderDocument,
+            'props.data.reusedCount',
+            'reusedSummary',
+            'props.data.'.length
+        );
+        assert.ok(reusedDataCompletions.includes('reusedSummary'));
+        assert.ok(
+            reusedDataCompletions.some((label) => label.replace(/\?$/u, '') === 'reusedEnabled'),
+            `Expected reusedEnabled completion, got: ${reusedDataCompletions.join(', ')}`
+        );
+        const reusedMethodCompletions = await waitForCompletion(
+            reusedRenderDocument,
+            'props.methods.submitReused',
+            'resetReused',
+            'props.methods.'.length
+        );
+        assert.ok(reusedMethodCompletions.includes('submitReused'));
+        for (const member of ['reusedCount', 'submitReused']) {
+            const memberOffset = reusedRenderDocument.getText().indexOf(member);
+            const definitions = await vscode.commands.executeCommand(
+                'vscode.executeDefinitionProvider',
+                reusedRenderDocument.uri,
+                reusedRenderDocument.positionAt(memberOffset + 2)
+            );
+            assert.ok(definitions?.length, `Expected a definition for ${member}.`);
+            const targets = definitions.map(getDefinitionTarget);
+            assert.ok(
+                targets.some((target) => /reusable[\\/]web\.d\.ts$/u.test(target.uri.fsPath)),
+                `Expected ${member} to resolve into the reused Render declaration.`
+            );
+        }
+        const reusedDiagnostics = await waitForTypeScriptDiagnostics(
+            reusedRenderDocument.uri,
+            (current) => current.some((diagnostic) => (
+                String(diagnostic.code) === '2339'
+                && reusedRenderDocument.getText(diagnostic.range) === 'missingReused'
+            )),
+            'reused Oak component render props diagnostics'
+        );
+        assert.equal(
+            reusedDiagnostics.some((diagnostic) => String(diagnostic.code) === '7006'),
+            false,
+            `Reused render props must not remain implicit any: ${formatDiagnostics(reusedDiagnostics)}`
+        );
+        console.log('PASS reused Oak component Render inherits published props types');
         const renderCompletions = await waitForCompletion(
             renderDocument,
             'data.',
