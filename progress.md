@@ -6,6 +6,7 @@
 - Oak CLI 现对 Native/iOS/Android Render 的 `.scss` / `.sass` 使用 Dart Sass 编译并生成 `OakNativeScssType`，class 值为 `ViewStyle & TextStyle & ImageStyle`；复用既有 Render 虚拟模块、source map、缓存、补全、hover、定义跳转、debug 和 `--check-style-less` 链路。
 - Native Sass 专项、真实 tscBuilder 构建、完整 Render 门禁 62/62、真实 Extension Host 和 `oak-tutorial-todo npm run build:es` 均通过；Render 门禁行覆盖率 95.08%、函数覆盖率 98.23%。
 - 插件生产依赖显式固定 `sass@1.101.0`，确保 VSIX 内置 Oak CLI runtime 不依赖用户项目或相邻开发仓库提供 Sass。
+- Oak CLI 提交 `0d06504 feat: add Native Sass render types`、插件提交 `c5f2ecb feat: add Native Sass style diagnostics` 和注释 tag `v3.4.0` 已推送；Marketplace 已成功发布 `oak-team.oak-assistant-new v3.4.0`。
 
 ## 2026-07-22：实体继承与数组诊断对齐
 
