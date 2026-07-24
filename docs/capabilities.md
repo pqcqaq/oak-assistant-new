@@ -2,7 +2,7 @@
 
 本文档是 `oak-assistant-new` 的完整能力和维护上下文。后续会话在修改插件、Oak CLI 的 WXML 共享层或 TypeScript 协议前，应先阅读本文档，再查看对应源码和契约测试。
 
-文档对应的当前版本：`oak-team.oak-assistant-new 3.3.2`。用户显示名为 `Oak Assistant (oak-team)`。当前 Oak CLI 工作区版本：`@xuchangzju/oak-cli 5.0.4`。
+文档对应的当前版本：`oak-team.oak-assistant-new 3.4.0`。用户显示名为 `Oak Assistant (oak-team)`。当前 Oak CLI 工作区版本：`@xuchangzju/oak-cli 5.0.6`。
 
 ## 1. 插件解决什么问题
 
@@ -384,6 +384,8 @@ src/pages/demo/index.__oak_wxml.tsx
 - TypeScript definition 映射回同级 TypeScript/组件源文件。
 - source map 包含标准 `mappings`、`sourcesContent` 和 Oak 扩展字段 `x_oakMappings`。
 
+标准 Oak Render 同样使用 Oak CLI 的虚拟 TypeScript 模块。Web Render 的 `*.less` 保留嵌套 selector scope；Native/iOS/Android Render 的 `.scss` / `.sass` 先经 Dart Sass 编译，只暴露 React Native transformer 可导出的独立 class，并将每个值声明为 `ViewStyle & TextStyle & ImageStyle`。变量、partials、`@use`、imports、项目 alias、补全、hover、定义跳转和依赖失效均复用这一链路。
+
 ### 6.3 OakComponent context 提取
 
 tsserver plugin 收到请求后：
@@ -497,6 +499,8 @@ Oak CLI 在 `start:mp`/小程序 build 中会使用相同的共享 WXML/LESS/nat
 - 生成虚拟 TSX 并运行 TypeScript diagnostics。
 - 把错误按照 tscBuilder 风格映射回 XML/WXML。
 - 输出统一的诊断 code、文件位置和用户可读消息。
+
+对 tscBuilder/Vite diagnostics 显式传入 `--check-style-less` 时，同一入口还会检查 Web Render LESS Module 和 Native Render SCSS/Sass；未传入时保持默认构建行为。
 
 插件通过 `@xuchangzju/oak-cli` 的公开导出消费这些能力，不应恢复复制完整 `oak-cli-lib` 或运行时同步副本。
 

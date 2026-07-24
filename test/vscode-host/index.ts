@@ -2094,6 +2094,79 @@ async function run() {
             fs.writeFileSync(styleFileName, originalStyleSource, 'utf8');
         }
         console.log('PASS Render LESS module types diagnose, complete, hover, and navigate');
+        const nativeRenderPath = path.join(
+            workspacePath,
+            'src',
+            'components',
+            'renderProbe',
+            'render.native.tsx'
+        );
+        const nativeRenderDocument = await vscode.workspace.openTextDocument(nativeRenderPath);
+        await vscode.window.showTextDocument(nativeRenderDocument, { preview: false });
+        const nativeStyleDiagnostics = await waitForTypeScriptDiagnostics(
+            nativeRenderDocument.uri,
+            (current) => current.some((diagnostic) => (
+                String(diagnostic.code) === '2339'
+                && nativeRenderDocument.getText(diagnostic.range) === 'missing'
+            )),
+            'render Native SCSS module diagnostics'
+        );
+        for (const code of ['2307', '2345', '2769']) {
+            assert.equal(
+                nativeStyleDiagnostics.some((diagnostic) => String(diagnostic.code) === code),
+                false,
+                `Native SCSS injection must remove TS${code}: ${nativeStyleDiagnostics
+                    .map((diagnostic) => `${diagnostic.code}:${diagnostic.message}`)
+                    .join('\n')}`
+            );
+        }
+        const nativeStyleCompletions = await waitForCompletion(
+            nativeRenderDocument,
+            'Styles.missing',
+            'form',
+            'Styles.'.length
+        );
+        for (const className of ['form', 'label', 'icon', 'shared', 'hyphenClass']) {
+            assert.ok(
+                nativeStyleCompletions.includes(className),
+                `Expected Native SCSS completion ${className}: ${nativeStyleCompletions.join(', ')}`
+            );
+        }
+        assert.equal(nativeStyleCompletions.includes('nested'), false);
+        const nativeStyleOffset = nativeRenderDocument.getText().indexOf('Styles.form')
+            + 'Styles.'.length + 2;
+        const nativeStyleHover = await waitForHoverText(
+            nativeRenderDocument,
+            nativeStyleOffset,
+            (text) => /display: flex/u.test(text),
+            'render Native SCSS module hover'
+        );
+        assert.match(nativeStyleHover, /gap: 18px/u);
+        const nativeStyleDefinitions = await vscode.commands.executeCommand(
+            'vscode.executeDefinitionProvider',
+            nativeRenderDocument.uri,
+            nativeRenderDocument.positionAt(nativeStyleOffset)
+        );
+        assert.ok(nativeStyleDefinitions?.length, 'Expected Native SCSS class definition.');
+        const nativeStyleTarget = getDefinitionTarget(nativeStyleDefinitions[0]);
+        assert.match(nativeStyleTarget.uri.fsPath, /renderProbe[\\/]render\.native\.scss$/u);
+        const nativeStyleTargetDocument = await vscode.workspace.openTextDocument(
+            nativeStyleTarget.uri
+        );
+        assert.equal(nativeStyleTargetDocument.getText(nativeStyleTarget.range), 'form');
+        const nativeImportOffset = nativeRenderDocument.getText().indexOf("'./render.native.scss'")
+            + 3;
+        const nativeImportDefinitions = await vscode.commands.executeCommand(
+            'vscode.executeDefinitionProvider',
+            nativeRenderDocument.uri,
+            nativeRenderDocument.positionAt(nativeImportOffset)
+        );
+        assert.ok(nativeImportDefinitions?.length, 'Expected Native SCSS import definition.');
+        assert.match(
+            getDefinitionTarget(nativeImportDefinitions[0]).uri.fsPath,
+            /renderProbe[\\/]render\.native\.scss$/u
+        );
+        console.log('PASS Render Native SCSS types diagnose, complete, hover, and navigate');
         const selectorRenderPath = path.join(
             workspacePath,
             'src',

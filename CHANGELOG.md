@@ -4,6 +4,12 @@ All notable changes to the "oak-assistant" extension are documented in this file
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-07-24
+
+- Added precise virtual `.scss` / `.sass` module types for Native, iOS, and Android Oak Render files, with React Native-compatible `ViewStyle & TextStyle & ImageStyle` values.
+- Added Dart Sass compilation for variables, partials, `@use`, imports, aliases, source definitions, dependency invalidation, completion, hover, navigation, debug output, and `--check-style-less` build diagnostics.
+- Added focused Oak CLI contracts, a real tscBuilder project, a consuming Oak application build, and real VS Code Extension Host regression coverage for Native Sass styles.
+
 ## [3.3.2] - 2026-07-22
 
 - Fixed Entity Schema diagnostics to deduplicate compatible inherited ActionDef state fields, accept stored `T[]` value arrays, and stop requiring ordinary reverse-relation targets to declare dynamic `entity/entityId` pointers.

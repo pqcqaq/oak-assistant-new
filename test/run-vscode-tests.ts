@@ -506,6 +506,74 @@ function createTestWorkspace(options: any = {}) {
         'utf8'
     );
     fs.writeFileSync(
+        path.join(workspacePath, 'src', 'native-styles.d.ts'),
+        [
+            "declare module 'react-native' {",
+            '    export interface ViewStyle { display?: \'flex\' | \'none\'; gap?: number; }',
+            '    export interface TextStyle { color?: string; }',
+            '    export interface ImageStyle { resizeMode?: \'cover\'; }',
+            '    export type StyleProp<T> = T | null | false | ReadonlyArray<StyleProp<T>>;',
+            '    export interface ViewProps { style?: StyleProp<ViewStyle>; }',
+            '    export interface TextProps { style?: StyleProp<TextStyle>; }',
+            '    export interface ImageProps { style?: StyleProp<ImageStyle>; }',
+            '    export function View(props: ViewProps): any;',
+            '    export function Text(props: TextProps): any;',
+            '    export function Image(props: ImageProps): any;',
+            '}',
+            "declare module '*.scss' {",
+            '    const styles: Readonly<Record<string, string>>;',
+            '    export default styles;',
+            '}',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(renderProbePath, 'render.native.tsx'),
+        [
+            "import { Image, Text, View } from 'react-native';",
+            "import Styles from './render.native.scss';",
+            'export default function Render(props) {',
+            '    props.data.count.toFixed();',
+            '    Styles.missing;',
+            '    return (',
+            '        <View style={Styles.form}>',
+            '            <Text style={Styles.label}>Native</Text>',
+            '            <Image style={Styles.icon} />',
+            '            <View style={Styles.shared} />',
+            '        </View>',
+            '    );',
+            '}',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(renderProbePath, '_native-shared.scss'),
+        [
+            '$shared-color: #334455;',
+            '.shared { display: flex; }',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(renderProbePath, 'render.native.scss'),
+        [
+            "@use './native-shared';",
+            '$spacing: 18px;',
+            '.form { display: flex; gap: $spacing; }',
+            '.label { color: native-shared.$shared-color; }',
+            '.icon { resize-mode: cover; }',
+            '.hyphen-class { display: flex; }',
+            '.container {',
+            '    .nested { color: red; }',
+            '}',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    fs.writeFileSync(
         path.join(renderProbePath, 'shared.module.less'),
         [
             '@import "@fixture-theme/palette.less";',

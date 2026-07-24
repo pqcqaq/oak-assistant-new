@@ -2,7 +2,7 @@
     "name": "oak-assistant-new",
     "displayName": "Oak Assistant (oak-team)",
     "description": "%extension.description%",
-    "version": "3.3.2",
+    "version": "3.4.0",
     "publisher": "oak-team",
     "license": "GPL-3.0-or-later",
     "icon": "assets/oak_tree.png",
@@ -20,11 +20,11 @@
         "Other"
     ],
     "devDependencies": {
-        "@xuchangzju/oak-cli": "file:../oak-cli",
         "@types/node": "^26.1.1",
         "@types/vscode": "^1.80.0",
         "@vscode/test-electron": "^2.5.2",
-        "@vscode/vsce": "^3.9.2"
+        "@vscode/vsce": "^3.9.2",
+        "@xuchangzju/oak-cli": "file:../oak-cli"
     },
     "dependencies": {
         "@jridgewell/gen-mapping": "^0.3.13",
@@ -32,6 +32,7 @@
         "less": "^4.4.2",
         "oak-wechat-mp-typescript-plugin": "file:./typescript-plugin",
         "postcss-selector-parser": "^6.1.2",
+        "sass": "1.101.0",
         "tslib": "^2.4.0",
         "typescript": "^5.2.2"
     },
