@@ -1,5 +1,10 @@
 # oak-assistant 进度记录
 
+## 2026-07-25：Oak Assistant 3.5.0 发布
+
+- 复用组件 Render Props 注入和发布提交 `0a4323b chore: release 3.5.0` 已推送到 `main`，注释 tag `v3.5.0` 已推送。
+- 已使用核验后的 `oak-assistant-new-3.5.0.vsix` 成功发布 Marketplace：`oak-team.oak-assistant-new v3.5.0`。
+
 ## 2026-07-24：复用组件 Render Props 注入
 
 - 已确认 Web/Desktop 运行时的 `#resetRender` 复用链路存在，但 Oak CLI 的 Render contract 分析只支持本地直接 `OakComponent({...})`，导致复用 general 组件时本地 Render 没有自动 props 类型。
