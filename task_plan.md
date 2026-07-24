@@ -10,8 +10,8 @@
 
 - [completed] P1：更新版本号、CHANGELOG、README 和发布契约。
 - [completed] P2：执行构建、定向契约、VSIX 打包及包内容核验。
-- [in_progress] P3：提交并推送 `main`，创建并推送 `v3.6.0` 注释 tag。
-- [pending] P4：发布 Marketplace，记录结果并确认仓库干净同步。
+- [completed] P3：提交并推送 `main`，创建并推送 `v3.6.0` 注释 tag。
+- [completed] P4：发布 Marketplace，记录结果并确认仓库干净同步。
 
 ## 2026-07-25 右键创建 Oak 组件
 

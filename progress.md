@@ -4,6 +4,7 @@
 
 - 右键创建 Oak 组件能力已完成最终发布验证：完整契约 `211/211`、真实 VS Code 1.129 normal/TS7 Host 均通过；发布阶段构建和 11 个市场/生成器定向契约再次通过。
 - 已生成并核验 `oak-assistant-new-3.6.0.vsix`：manifest 为 `oak-team.oak-assistant-new v3.6.0`，新命令与 generator 运行时代码均已包含。
+- 功能与发布提交 `0888cf1 feat: add Oak component creation workflow` 已推送到 `main`，注释 tag `v3.6.0` 已推送；核验后的 VSIX 已成功发布 Marketplace。
 
 ## 2026-07-25：右键创建 Oak 组件
 
