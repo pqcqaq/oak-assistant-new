@@ -44,8 +44,8 @@
 
 - [completed] P1：确认组件源码复用属于新增功能，版本按 minor 从 `3.6.0` 升至 `3.7.0`。
 - [completed] P2：同步 manifest、lockfile、README、CHANGELOG 和版本契约，执行发布构建与 VSIX 内容核验。
-- [in_progress] P3：提交并推送发布元数据，创建并推送 `v3.7.0` 注释 tag。
-- [pending] P4：发布 Marketplace 并确认最终仓库状态。
+- [completed] P3：提交并推送发布元数据，创建并推送 `v3.7.0` 注释 tag。
+- [completed] P4：发布 Marketplace 并确认最终仓库状态。
 
 ### 遇到的错误
 

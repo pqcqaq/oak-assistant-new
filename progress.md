@@ -5,6 +5,7 @@
 - 已确认 VSIX 固定打包 Oak CLI runtime，Marketplace `3.6.0` 不会自动获得新的 `componentReuse` 能力；本次按新增功能发布 `3.7.0`。
 - 已同步 `package.json`、`package-lock.json`、README 安装示例、递归发布源码语义、CHANGELOG 和版本契约；进入发布构建与 VSIX 内容核验。
 - `npm run package:vsix` 已通过并生成 `oak-assistant-new-3.7.0.vsix`（7.67 MB）；归档 manifest 为 `oak-team.oak-assistant-new@3.7.0`，内置 `componentReuse/index`、`compilerPlugin` 的 JS 与 `.d.ts`，Marketplace 定向契约 4/4 通过。
+- 发布提交 `5aeedb3 chore: release 3.7.0` 已推送至 `main`，注释 tag `v3.7.0` 已推送；`npm run publish:marketplace` 成功发布 `oak-team.oak-assistant-new v3.7.0`。VSCE 仍提示 929 个文件应考虑 bundling，这是既有包体性能建议，不影响本次发布成功。
 
 ## 2026-07-25：统一复用组件虚拟 index.ts
 
