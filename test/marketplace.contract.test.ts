@@ -73,6 +73,8 @@ test('publishes commands and settings under the oak-assistant namespace', () => 
     assert.match(stagingScript, /'@xuchangzju\/oak-cli': oakCliManifest\.version/u);
     assert.match(stagingScript, /fs\.rmSync\(packageRoot/u);
     assert.match(stagingScript, /name !== '@xuchangzju\/oak-cli'/u);
+    assert.match(stagingScript, /lib', 'vscode', 'componentReuse/u);
+    assert.match(stagingScript, /'\.\/component-reuse\/runtime'/u);
 });
 
 test('keeps internal Oak TypeScript runtime identifiers stable', () => {

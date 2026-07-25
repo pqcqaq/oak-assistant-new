@@ -62,6 +62,21 @@ function findOakComponentObjectLiteral(
     return result;
 }
 
+function isReusedOakComponentSource(sourceFile: ts.SourceFile): boolean {
+    const hasDefaultImport = sourceFile.statements.some((statement) => (
+        ts.isImportDeclaration(statement)
+        && statement.importClause?.name?.text === 'OakComponent'
+        && ts.isStringLiteral(statement.moduleSpecifier)
+    ));
+    const hasDefaultExport = sourceFile.statements.some((statement) => (
+        ts.isExportAssignment(statement)
+        && !statement.isExportEquals
+        && ts.isIdentifier(statement.expression)
+        && statement.expression.text === 'OakComponent'
+    ));
+    return hasDefaultImport && hasDefaultExport;
+}
+
 function collectObjectMemberNames(objectLiteral: ts.ObjectLiteralExpression): string[] {
     const names: string[] = [];
     objectLiteral.properties.forEach((property) => {
@@ -156,6 +171,9 @@ function analyzeOakComponentSource(
             dataEntries: [],
             methodEntries: [],
             formDataEntries: [],
+            source: isReusedOakComponentSource(sourceFile)
+                ? 'component-reuse'
+                : undefined,
         };
     }
 

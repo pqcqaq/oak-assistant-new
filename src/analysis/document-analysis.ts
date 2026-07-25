@@ -377,13 +377,19 @@ function analyzeTemplateDocument(
         wxmlAnalysis,
         componentAnalysis,
     });
+    const useTypeScriptSymbolDiagnostics =
+        componentAnalysis.source === 'component-reuse';
     const diagnostics = [
         ...wxmlAnalysis.diagnostics,
         ...referenceAnalysis.diagnostics,
         ...resourceAnalysis.diagnostics,
         ...styleAnalysis.diagnostics,
-        ...createUndeclaredDataDiagnostics(vscode, linking, scriptFilePath),
-        ...createUnresolvedDiagnostics(vscode, linking, scriptFilePath),
+        ...useTypeScriptSymbolDiagnostics
+            ? []
+            : createUndeclaredDataDiagnostics(vscode, linking, scriptFilePath),
+        ...useTypeScriptSymbolDiagnostics
+            ? []
+            : createUnresolvedDiagnostics(vscode, linking, scriptFilePath),
     ];
 
     return {

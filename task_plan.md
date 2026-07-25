@@ -1,5 +1,43 @@
 # 虚拟 TSX 框架类型重构计划
 
+## 2026-07-25 统一复用组件虚拟 index.ts
+
+### 目标
+
+将 `import OakComponent from '<component>'; export default OakComponent;` 统一展开为最终被复用组件的 `OakComponent({...})` 虚拟 `index.ts`，由当前组件继续提供 Web、Native、Desktop Render 和小程序 XML/config/style；Web、Native、Desktop、MP、tscBuilder、tsserver 和 XML/WXML 共用同一递归展开规则，并移除 React `#resetRender` 特例。
+
+### 阶段
+
+- [completed] R1：记录架构约束，建立四平台构建、tscBuilder、真实 VS Code/XML 和递归复用的修复前红灯与性能基线。
+- [completed] R2：在 Oak CLI TS/lib 公共层实现递归源码展开、模块路径拼接、循环检测、缓存、source map、debug 和发布源码发现。
+- [completed] R3：让 Vite/Webpack/Metro/tscBuilder/tsserver 使用统一虚拟 `index.ts`，删除 React `#resetRender` 运行时分支。
+- [completed] R4：更新 Oak 业务库发布清单为 `src/components/**/index.ts`，补齐本地/发布包/多层/循环/缺源/多项目/热更新正反测试。
+- [completed] R5：完成核心代码 95%+ 覆盖率、性能对比、真实 VS Code Host、Web/Native/Desktop/MP 构建及可用设备验证，审计所有仓库差异；Android 物理设备缺失作为环境阻塞明确记录。
+
+### 约束
+
+- 只复用最终 `index.ts` 逻辑；当前组件自己的 `index.config.ts`、Render、XML、style 和 locales 不继承。
+- 多层复用递归到最终直接 `OakComponent({...})`，绝不复制中间 import/export 壳；循环必须产生可定位错误。
+- 发布库仅新增 `src/components/**/index.ts`；最终源码的相对模块引用按复用入口模块路径直接 join/normalize，裸模块名不改写。
+- 编译器内部以当前 wrapper `index.ts` 身份替换源码，定义/source map 指向最终源 `index.ts`；不向用户源码目录写入替换文件。
+- 插件按 Program/project version 和依赖版本缓存；补全、hover、诊断请求不得重复扫描包或组件树。
+- 重型真实 Host 和平台构建只在修复前与最终运行；中间使用定向单元/契约测试。
+
+### 遇到的错误
+
+| 错误 | 尝试次数 | 处理 |
+| --- | ---: | --- |
+| 隔离 worktree 缺少 `@types/vscode`，首次真实 Host 未进入测试链路 | 1 | 改用同版本且依赖完整的主仓库启动 VS Code 1.129 Host |
+| PowerShell 中复杂 `rg` 引号和 glob 未按预期解析 | 3 | 改用简单固定模式、`-g` 参数和精确路径，不再重复复杂内联正则 |
+| 首次接入后 Render 全量契约超过 180 秒超时 | 1 | 增加直接 OakComponent 零额外 Program 快路径，中间改跑定向测试 |
+| 隔离 worktree 仅有 `@types/vscode`、缺少三个运行依赖，无法完整编译 | 1 | 将插件改动迁入依赖完整且已发布 3.6.0 的主仓库后继续，不伪报旧 worktree 构建成功 |
+| Android 真机构建在 Gradle 配置阶段找不到 SDK | 1 | 不修改消费项目 SDK 配置；改用真实 Metro bundle 验证 Native 变换链，并在结果中明确 Android 真机环境阻塞 |
+| 首轮最终 Host 中复用组件 Render 正常，但 XML 字段 hover 为 `any` | 1 | 读取真实虚拟 TSX 后确认复用上下文已生成；补齐 Host fixture 缺失的 Oak 框架类型，hover 恢复精确类型 |
+| XML 精确类型恢复后仍出现 wrapper 静态扫描误报 | 1 | 严格识别复用 wrapper，旧静态符号诊断交给 tsserver，保留结构、资源、样式等独立检查 |
+| Host 最终诊断断言只接受数字 `2339` | 1 | 对齐插件既有字符串诊断码 `TS2339`，并增加旧静态误报码消失断言 |
+| 收尾只读命令使用当前 PowerShell 未安装的 `tail`，以及让 `fd` 扫描不存在的 `desktop` 目录 | 1 | 不重复失败命令；改用 `bat --line-range` 和现存目录完成审计，未修改任何文件 |
+| 收尾时误用不存在的异步 cell id 调用 `wait` | 1 | 该调用立即失败且未启动任务；随后对真实测试 cell 等待并取得完整通过结果 |
+
 ## 2026-07-25 Oak Assistant 3.6.0 发布
 
 ### 目标

@@ -1,5 +1,33 @@
 # oak-assistant 进度记录
 
+## 2026-07-25：统一复用组件虚拟 index.ts
+
+- 已完成 R1 架构入口审计并创建可追溯设计文档：确认 Babel 五处平台配置、tscBuilder CompilerHost、Render/WXML 共享 componentContext、Oak Assistant 内置 runtime 四条接入链路。
+- 修复前真实 MP 构建已复现 `@oak/web-render-runtime` 无法解析；真实 VS Code 1.129 对发布包复用 XML 生成 fallback context，两条红灯成立。
+- 统一展开器与 CompilerHost 定向门禁 11/11 通过；核心目录行覆盖率 100%、分支覆盖率 96.37%、函数覆盖率 96.92%，超过 95% 要求。
+- Web、MP、Native、Desktop 共用 Babel 适配契约 2/2 通过，四个平台均展开为最终 `OakComponent({...})`，且输出不含 `#resetRender` 或 `@oak/web-render-runtime`。
+- Render 复用/source map/debug 契约 4/4、XML/WXML 上下文 1/1、tscBuilder/CLI 参数组合 9/9 通过。
+- 新增缓存反例并修复：包 module 目录变化、首次缺文件后恢复、同 Program 多组件共享派生 Program，定向 3/3 通过。
+- general/pay 发布清单只增加 `src/components/**/index.ts`，`npm pack --dry-run` 成功；未发布 Render/config/style/locales。
+- frontend 已删除运行时 `#resetRender` 分支；插件 Host fixture 已升级为发布源码提供真实 data/methods，声明文件故意提供不相干类型，以证明新链路没有回退到旧 `.d.ts` 方案。
+- 插件侧改动已迁入依赖完整的最新 3.6.0 `main` 工作树；下一步运行最终契约、真实 Host和各平台构建。
+- 最新插件主仓库 `npm run build` 与 Marketplace 定向契约 4/4 通过。
+- tutorial 真实 `build:es` 通过；修复前失败的 MP Vite 构建现于 6.78 秒完成，模板类型检查 0 个 TS 提示，产物不再解析 `@oak/web-render-runtime`。
+- tutorial Web staging Vite 构建于 9.78 秒完成；Desktop renderer 于 8.99 秒完成，并成功生成 Windows x64 Electron NSIS 安装包。
+- Android 构建在 Gradle 配置阶段因未设置 Android SDK 终止，尚未进入 Metro；下一步用真实 Metro bundle 验证 Native 编译链，Android 设备安装保留为环境阻塞。
+- 真实 Metro Android production bundle 已成功生成；`upsert2` 在 bundle 中直接展开为最终 `OakComponent({...})`，且不含 `#resetRender`。
+- 最终核心覆盖率：组件复用公共层 12/12，行 100%、分支 97.46%、函数 96.97%；Oak CLI 复用相关定向回归 83/83，插件完整契约 211/211。
+- 最终真实 VS Code 1.129 Host 首轮形成有效红灯：Render 已读取发布源码，XML 虚拟 TSX 也含精确字段，但 Host fixture 缺少 Oak 框架上下文类型使交叉类型退化为 `any`；补齐 fixture 后 hover 恢复 `number`。
+- 同轮发现 wrapper 被旧静态 WXML 链接器误报；新增严格复用形态识别，普通组件仍保留快速静态诊断，复用组件由 tsserver 输出精确 `TS2339`。专项 2/2、完整插件契约 212/212 通过。
+- 最终真实 VS Code 1.129 normal/TS7 fallback Host 全部通过，明确覆盖复用 Render/XML 的 hover、补全、诊断、定义和旧误报消失；VSIX 3.6.0 staging 成功，包内含完整 `componentReuse`、Render 和 XML runtime。
+- 性能微基准为 cold 9.055ms、warm P50 0.113ms、P95 0.131ms、源码刷新 1.747ms；同 Program 多组件共享一个派生 Program，五平台批次只解析一次 tsconfig。
+- Android SDK/Gradle 已进入真实 native 编译，因本机 Java/Android 36 jlink 链失败未完成 APK；真实 Metro production bundle 成功，但 `adb devices -l` 无设备，无法执行物理 Android 安装。Web、MP、Desktop 和 Windows Electron 安装包构建均通过。
+- 最终仓库审计完成：oak-cli、oak-frontend-base、oak-general-business、oak-pay-business 和 oak-assistant-new 的预期差异均通过 `git diff --check`；tutorial 只剩任务前已有的 VS Code/微信配置与 `src/components/group/upsert2` 用户样例，未清理或覆盖。
+- Oak 可复用知识已同步：将旧的“发布包继承平台 Render `.d.ts`”说明修正为递归展开发布的 `src/components/**/index.ts`，提交 `0369b3c docs: document recursive component source reuse` 已推送至 oak-skills `master`。
+- 最终设备复核再次执行 `adb devices -l`，设备列表仍为空；因此交付结论明确区分“真实 VS Code Host、平台构建/打包已通过”和“物理 Android 安装未执行”，不把 Metro/Gradle 构建等同于真机测试。
+- 收尾只读审计曾两次使用环境不支持/不存在的输入：PowerShell 无 `tail`，以及 `fd` 包含不存在的 `desktop` 目录；均未修改文件，随后改用 `bat --line-range` 和现有目录完成核对。
+- 收尾门禁再次通过：`npm run test:component-reuse` 为 12/12，行 100%、分支 97.46%、函数 96.97%；`npm run test:contracts` 为 212/212。期间一次误用不存在的异步 cell id 调用 `wait` 立即失败，未启动命令、未影响文件，随后用真实测试 cell 正常完成。
+
 ## 2026-07-25：Oak Assistant 3.6.0 发布
 
 - 右键创建 Oak 组件能力已完成最终发布验证：完整契约 `211/211`、真实 VS Code 1.129 normal/TS7 Host 均通过；发布阶段构建和 11 个市场/生成器定向契约再次通过。

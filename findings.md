@@ -1,5 +1,24 @@
 # 虚拟 TSX 类型重构发现
 
+## 2026-07-25 统一复用组件虚拟 index.ts
+
+- 架构方案已落到 `oak-cli/docs/oak-component-source-reuse.md`：公共递归展开器作为唯一语义层，CompilerHost、Babel、Render/WXML 和 tsserver 只做宿主适配。
+- `--disablePropsInject` 只关闭 Render 参数类型注入，不能关闭组件源码展开；否则移除 `#resetRender` 后编译产物会退化为错误的组件引用。
+- 路径重写规则以真实解析目标为依据：同一 package root 重定位相对路径，跨 package root 使用目标包 `module`/`main` 所在的 `es`/`lib` 公开子路径；任何产物禁止 Windows 绝对路径。
+- tsserver 不覆盖用户正在编辑的 wrapper snapshot；WXML 与 Render 通过按基础 Program 缓存的派生分析 Program 读取展开源码，避免 wrapper 的光标位置和原生 import 导航失真。
+- 真实 `oak-tutorial-todo/src/components/group/upsert2` MP 构建稳定失败：MP Vite 错误执行旧 React 复用插件，注入 `@oak/web-render-runtime`；生成的部分产物同时包含原 `OakComponent({...})` 和 React wrapper。
+- 用户确定复用边界：只继承最终 `index.ts` 逻辑；config、Render、XML、style、locales 全由当前组件提供，`t(...)` 继续按当前组件 i18n 检查。
+- 发布包只需包含 `src/components/**/index.ts`。已审计 general 154 个、pay 62 个直接 OakComponent 入口，均为 `index.ts`，没有 `index.tsx` OakComponent 入口；helper/type/value import 改写到既有 es/lib 产物。
+- 多层复用递归到最终直接实现；中间 import/default-export 壳不会进入虚拟源码。
+- 缓存审计发现并修复三项编辑态问题：package manifest 变化后公开路径不刷新、首次模块缺失后解析负缓存不恢复、同一 Program 每个复用组件各建一份完整派生 Program。当前同基础 Program 所有复用组件共享一份派生 Program。
+- Vite 构建日志中的 `Maximum call stack size exceeded` 可用纯 TypeScript、完全绕过 Oak Render/复用代码稳定复现，属于 tutorial 当前深类型项目诊断限制；`build:es --stackSize 4096` 正常通过，本次不把它归因到复用展开器。
+- Babel 五平台批次的 tsconfig 解析已从每组件一次收口为每配置版本一次；配置 mtime/size 变化会清理旧配置和 expander，watch 场景仍可刷新。
+- 真实 VS Code 1.129 Host 最终证明 Render 与 XML/WXML 都使用发布包 `src/components/**/index.ts`：字段 hover/补全为精确类型，缺失字段由 `TS2339` 定位，定义跳到最终源码。首轮 `any` 来自 Host fixture 缺少真实 Oak 框架上下文类型，并非复用解析失败。
+- 插件旧静态 WXML 链接器无法仅从 wrapper 文本判断依赖字段；复用形态现在跳过旧符号误报并交由 tsserver 精确检查，WXML 结构、资源和样式检查仍独立执行。
+- 组件展开微基准：cold 9.055ms，warm P50 0.113ms、P95 0.131ms，最终源码变化刷新 1.747ms；100 次热请求命中 100 次，热路径约为 cold 的 1/80。
+- 发布复用的稳定契约不是平台 Render `.d.ts`，而是业务包随 npm 包携带的 `src/components/**/index.ts`；Oak CLI 递归展开到最终 `OakComponent({...})`，中间 wrapper 不参与合同，消费组件继续拥有本地 Render/XML/config/style/locales。该结论已同步到 oak-skills `0369b3c`。
+- “真机验证”必须单独满足设备连接和安装运行条件。当前 `adb devices -l` 为空，Android 36/GraalVM `jlink` 又在第三方 Native 编译阶段失败；已有 VS Code Extension Host、Metro production bundle、Web/MP/Desktop/Electron 构建结果不能表述为物理 Android 真机通过。
+
 ## 2026-07-25 右键创建 Oak 组件
 
 - 用户要求资源管理器右键菜单仅在项目 `src/components` / `src/pages` 范围出现，交互顺序为组件相对路径、实体、List/Single、多平台。

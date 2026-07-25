@@ -600,6 +600,7 @@ function createTestWorkspace(options: any = {}) {
     fs.writeFileSync(
         path.join(workspacePath, 'node_modules', '@fixture', 'general', 'package.json'),
         JSON.stringify({
+            module: 'es/index',
             name: '@fixture/general',
             version: '1.0.0',
         }, null, 2),
@@ -619,14 +620,63 @@ function createTestWorkspace(options: any = {}) {
         path.join(reusablePackagePath, 'web.d.ts'),
         [
             "import type { WebComponentProps } from 'oak-frontend-base';",
-            'export type ReusedEntityDict = { reused: { Schema: { id: string; name: string } } };',
+            'export type ReusedEntityDict = { declarationOnly: { Schema: { id: string } } };',
             'export default function Render(props: WebComponentProps<',
             '    ReusedEntityDict,',
-            "    'reused',",
+            "    'declarationOnly',",
             '    false,',
-            '    { reusedCount: number; reusedSummary: string; reusedEnabled?: boolean },',
-            '    { submitReused(value: string): Promise<number>; resetReused(): void }',
+            '    { declarationOnly: true },',
+            '    {}',
             '>): unknown;',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    const reusableSourcePath = path.join(
+        workspacePath,
+        'node_modules',
+        '@fixture',
+        'general',
+        'src',
+        'components',
+        'reusable'
+    );
+    fs.mkdirSync(reusableSourcePath, { recursive: true });
+    fs.mkdirSync(
+        path.join(workspacePath, 'node_modules', '@fixture', 'general', 'es'),
+        { recursive: true }
+    );
+    fs.writeFileSync(
+        path.join(workspacePath, 'node_modules', '@fixture', 'general', 'es', 'framework.d.ts'),
+        [
+            'export type OakComponentOption<IsList extends boolean, ED, T, Cxt, FrontCxt, AD, FD, FormedData, TData, TProperty, TMethod, EMethod = {}> = {',
+            '    entity?: T; isList?: IsList; data?: TData; properties?: TProperty;',
+            '    formData?: () => FormedData; methods?: TMethod;',
+            '};',
+            'export declare function OakComponent<IsList extends boolean, ED, T, Cxt, FrontCxt, AD, FD, FormedData, TData, TProperty, TMethod, EMethod = {}>(options: OakComponentOption<IsList, ED, T, Cxt, FrontCxt, AD, FD, FormedData, TData, TProperty, TMethod, EMethod>): unknown;',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(reusableSourcePath, 'index.ts'),
+        [
+            "import { OakComponent } from '../../framework';",
+            'type ReusedEntityDict = { reused: { Schema: { id: string; name: string } } };',
+            'type ReusedData = { reusedCount: number };',
+            'type ReusedProperties = { reusedEnabled?: boolean };',
+            'type ReusedMethods = { submitReused(value: string): Promise<number>; resetReused(): void };',
+            'export default OakComponent<false, ReusedEntityDict, "reused", {}, {}, {}, {}, { reusedSummary: string }, ReusedData, ReusedProperties, ReusedMethods>({',
+            "    entity: 'reused',",
+            '    isList: false,',
+            '    data: { reusedCount: 1 },',
+            '    properties: { reusedEnabled: false },',
+            "    formData: () => ({ reusedSummary: 'ready' }),",
+            '    methods: {',
+            '        async submitReused(value: string) { return value.length; },',
+            '        resetReused() {},',
+            '    },',
+            '});',
             '',
         ].join('\n'),
         'utf8'
@@ -661,6 +711,11 @@ function createTestWorkspace(options: any = {}) {
             '}',
             '',
         ].join('\n'),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(reusedRenderPath, 'index.xml'),
+        '<view>{{reusedCount}} {{reusedSummary}} {{missingReusedXml}}</view>\n',
         'utf8'
     );
     fs.writeFileSync(
@@ -1362,6 +1417,11 @@ function createTestWorkspace(options: any = {}) {
         path.join(frontendBasePath, 'index.d.ts'),
         [
             'export type ComponentProps<ED, T, TProperty> = TProperty & { width?: string; oakPath?: string; oakId?: string };',
+            'export type Pagination = Record<string, unknown>;',
+            'export type OakComponentData<ED, T> = { oakFullpath: string; oakLoading: boolean; oakExecuting: boolean };',
+            'export type OakCommonComponentMethods<ED, T> = Record<string, (...args: unknown[]) => unknown>;',
+            'export type OakListComponentMethods<ED, T> = Record<string, (...args: unknown[]) => unknown>;',
+            'export type OakSingleComponentMethods<ED, T> = Record<string, (...args: unknown[]) => unknown>;',
             'export type RowWithActions<ED, T extends keyof ED> = ED[T] extends { Schema: infer Schema } ? Schema & { "#oakLegalActions": unknown[]; "#oakLegalCascadeActions": {} } : never;',
             'export type WebComponentProps<ED, T, IsList extends boolean, TData, TMethod> = {',
             '    data: TData;',

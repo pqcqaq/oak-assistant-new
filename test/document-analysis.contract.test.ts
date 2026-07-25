@@ -105,6 +105,47 @@ export default OakComponent({
     );
 });
 
+test('document analyzer leaves reused component symbols to the TypeScript source context', () => {
+    const vscode = createVscodeStub();
+    const templatePath = path.join('D:/repo/src/components/reused', 'index.xml');
+    const scriptPath = path.join('D:/repo/src/components/reused', 'index.ts');
+    const document = createDocument(
+        '<view>{{reusedCount}} {{missingReused}}</view>',
+        { fsPath: templatePath }
+    );
+    const files = new Map([
+        [
+            scriptPath,
+            [
+                "import OakComponent from '@fixture/general/components/reused';",
+                'export default OakComponent;',
+            ].join('\n'),
+        ],
+    ]);
+    const analysis = analyzeTemplateDocument(document, {
+        vscode,
+        fileSystem: {
+            existsSync(filePath) {
+                return files.has(filePath);
+            },
+            readFileSync(filePath) {
+                return files.get(filePath);
+            },
+        },
+    });
+
+    assert.equal(analysis.componentAnalysis.source, 'component-reuse');
+    assert.equal(
+        analysis.diagnostics.some((diagnostic) => (
+            diagnostic.code === 'oak-wxml-undeclared-data'
+        )),
+        false
+    );
+    assert.ok(
+        analysis.linking.unresolved.some((entry) => entry.name === 'reusedCount')
+    );
+});
+
 test('document analyzer accepts compiler injected i18n translation calls', () => {
     const vscode = createVscodeStub();
     const templatePath = path.join('D:/repo/src/components/demo', 'index.xml');

@@ -1416,6 +1416,8 @@ async function run() {
     const oakCliPublicExports = [
         'render-types/runtime',
         'render-types/runtime/tsserverPlugin',
+        'component-reuse/runtime',
+        'component-reuse/runtime/compilerPlugin',
         'wechat-mp/runtime',
         'wechat-mp/shared/native-components',
         'wechat-mp/shared/less-classes',
@@ -2076,8 +2078,11 @@ async function run() {
             assert.ok(definitions?.length, `Expected a definition for ${member}.`);
             const targets = definitions.map(getDefinitionTarget);
             assert.ok(
-                targets.some((target) => /reusable[\\/]web\.d\.ts$/u.test(target.uri.fsPath)),
-                `Expected ${member} to resolve into the reused Render declaration.`
+                targets.some((target) => (
+                    /general[\\/]src[\\/]components[\\/]reusable[\\/]index\.ts$/u
+                        .test(target.uri.fsPath)
+                )),
+                `Expected ${member} to resolve into the reused component source.`
             );
         }
         const reusedDiagnostics = await waitForTypeScriptDiagnostics(
@@ -2093,7 +2098,52 @@ async function run() {
             false,
             `Reused render props must not remain implicit any: ${formatDiagnostics(reusedDiagnostics)}`
         );
-        console.log('PASS reused Oak component Render inherits published props types');
+        const reusedTemplatePath = path.join(
+            workspacePath,
+            'src',
+            'components',
+            'reusedRender',
+            'index.xml'
+        );
+        const reusedTemplateDocument = await vscode.workspace.openTextDocument(
+            vscode.Uri.file(reusedTemplatePath)
+        );
+        await vscode.window.showTextDocument(reusedTemplateDocument, { preview: false });
+        const reusedTemplateHover = await waitForHoverText(
+            reusedTemplateDocument,
+            reusedTemplateDocument.getText().indexOf('reusedCount') + 2,
+            (text) => /number/u.test(text),
+            'reused Oak component XML source context'
+        );
+        assert.match(reusedTemplateHover, /number/u);
+        const reusedTemplateDiagnostics = await waitForTypeScriptDiagnostics(
+            reusedTemplateDocument.uri,
+            (current) => current.some((diagnostic) => (
+                String(diagnostic.code) === 'TS2339'
+                && reusedTemplateDocument.getText(diagnostic.range) === 'missingReusedXml'
+            )),
+            'reused Oak component XML diagnostics'
+        );
+        assert.ok(reusedTemplateDiagnostics.some((diagnostic) => (
+            String(diagnostic.code) === 'TS2339'
+            && reusedTemplateDocument.getText(diagnostic.range) === 'missingReusedXml'
+        )));
+        assert.equal(reusedTemplateDiagnostics.some((diagnostic) => (
+            String(diagnostic.code).startsWith('oak-wxml-undeclared-')
+        )), false);
+        const reusedTemplateDefinitions = await vscode.commands.executeCommand(
+            'vscode.executeDefinitionProvider',
+            reusedTemplateDocument.uri,
+            reusedTemplateDocument.positionAt(
+                reusedTemplateDocument.getText().indexOf('reusedSummary') + 2
+            )
+        );
+        assert.ok(reusedTemplateDefinitions?.length);
+        assert.ok(reusedTemplateDefinitions.map(getDefinitionTarget).some((target) => (
+            /general[\\/]src[\\/]components[\\/]reusable[\\/]index\.ts$/u
+                .test(target.uri.fsPath)
+        )));
+        console.log('PASS reused Oak component Render and XML inherit published source types');
         const renderCompletions = await waitForCompletion(
             renderDocument,
             'data.',
