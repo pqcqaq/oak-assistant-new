@@ -8,6 +8,15 @@ const readJson = (relativePath: string) => JSON.parse(
     fs.readFileSync(path.join(projectRoot, relativePath), 'utf8')
 );
 
+function resourcePathPatterns(whenClause: string): RegExp[] {
+    const patterns: RegExp[] = [];
+    const expression = /resourcePath\s*=~\s*\/((?:\\.|[^/])*)\//gu;
+    for (const match of whenClause.matchAll(expression)) {
+        patterns.push(new RegExp(match[1]));
+    }
+    return patterns;
+}
+
 test('uses the official oak-assistant marketplace identity', () => {
     const manifest = readJson('package.json');
     const lock = readJson('package-lock.json');
@@ -15,7 +24,7 @@ test('uses the official oak-assistant marketplace identity', () => {
     assert.equal(manifest.name, 'oak-assistant-new');
     assert.equal(manifest.displayName, 'Oak Assistant (oak-team)');
     assert.equal(manifest.description, '%extension.description%');
-    assert.equal(manifest.version, '3.7.2');
+    assert.equal(manifest.version, '3.7.3');
     assert.equal(manifest.publisher, 'oak-team');
     assert.equal(manifest.icon, 'assets/oak_tree.png');
     assert.deepEqual(manifest.repository, {
@@ -69,10 +78,33 @@ test('publishes commands and settings under the oak-assistant namespace', () => 
     );
     assert.ok(createComponentMenu);
     assert.match(createComponentMenu.when, /explorerResourceIsFolder/u);
-    assert.match(createComponentMenu.when, /src\\\/components/u);
-    assert.match(createComponentMenu.when, /src\\\/pages/u);
+    assert.match(createComponentMenu.when, /components/u);
+    assert.match(createComponentMenu.when, /pages/u);
     assert.doesNotMatch(createComponentMenu.when, /\.\*components/u);
     assert.doesNotMatch(createComponentMenu.when, /\.\*pages/u);
+    const matchesOakSourceFolder = (resourcePath: string) => resourcePathPatterns(
+        createComponentMenu.when
+    ).some((pattern) => pattern.test(resourcePath));
+    assert.equal(
+        matchesOakSourceFolder('D:\\Develop\\Projects\\oak\\TripSlayer\\src\\components\\common'),
+        true,
+        'The Explorer menu must match Windows component paths.'
+    );
+    assert.equal(
+        matchesOakSourceFolder('/workspace/TripSlayer/src/components/common'),
+        true,
+        'The Explorer menu must match POSIX component paths.'
+    );
+    assert.equal(
+        matchesOakSourceFolder('D:\\Develop\\Projects\\oak\\TripSlayer\\src\\pages\\frontend'),
+        true,
+        'The Explorer menu must match Windows page paths.'
+    );
+    assert.equal(
+        matchesOakSourceFolder('D:\\Develop\\Projects\\oak\\TripSlayer\\src\\entities'),
+        false,
+        'The Explorer menu must stay scoped to src/components and src/pages.'
+    );
     assert.ok(configurationKeys.length > 0);
     assert.ok(configurationKeys.every((key) => key.startsWith('oak-assistant.')));
     assert.equal(manifest.contributes.configuration.title, 'oak-assistant');

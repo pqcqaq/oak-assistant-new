@@ -2,7 +2,7 @@
     "name": "oak-assistant-new",
     "displayName": "Oak Assistant (oak-team)",
     "description": "%extension.description%",
-    "version": "3.7.2",
+    "version": "3.7.3",
     "publisher": "oak-team",
     "license": "GPL-3.0-or-later",
     "icon": "assets/oak_tree.png",
@@ -123,7 +123,7 @@
                 {
                     "command": "oak-assistant.createOakComponent",
                     "group": "navigation@10",
-                    "when": "explorerResourceIsFolder && (resourcePath =~ /\\/src\\/components(\\/|$)/ || resourcePath =~ /\\/src\\/pages(\\/|$)/)"
+                    "when": "explorerResourceIsFolder && (resourcePath =~ /[\\\\\\/]src[\\\\\\/]components([\\\\\\/]|$)/ || resourcePath =~ /[\\\\\\/]src[\\\\\\/]pages([\\\\\\/]|$)/)"
                 }
             ]
         },

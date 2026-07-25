@@ -14,6 +14,18 @@ Oak Assistant 的重要变更均同时使用英文和中文记录。
 
 - 暂无未发布变更。
 
+## [3.7.3] - 2026-07-25
+
+### English
+
+- Fixed the Explorer "Create Oak Component" menu visibility on Windows by matching both backslash and slash resource paths.
+- Added regression coverage for Windows and POSIX component/page paths while keeping the command scoped to `src/components` and `src/pages`.
+
+### 中文
+
+- 修复 Windows 下资源管理器“创建 Oak 组件”菜单不显示的问题，现在同时匹配反斜杠和正斜杠路径。
+- 增加 Windows、POSIX 组件/页面路径回归测试，并继续将命令限制在 `src/components` 和 `src/pages` 范围内。
+
 ## [3.7.2] - 2026-07-25
 
 ### English
