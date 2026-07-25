@@ -1,5 +1,31 @@
 # 虚拟 TSX 框架类型重构计划
 
+## 2026-07-25 复用 Render 合同 rootDir 修复
+
+### 目标
+
+复用组件的 Render 类型必须由消费组件当前目录下的虚拟 `index.ts` 和虚拟合同产生；依赖包最终 `src/components/**/index.ts` 只提供展开源码及定义/source map 来源，绝不能作为消费项目 Program 的虚拟 root file，从而避免跨出 `rootDir` 的 TS6059。
+
+### 阶段
+
+- [completed] F1：新增严格 `rootDir` Oak CLI 编译红灯和真实 VS Code 1.129 Host 红灯，复现外部虚拟合同 TS6059。
+- [completed] F2：拆分消费组件合同身份与最终源码定义位置，重定位虚拟合同和 import，同时保持字段定义跳转到依赖源码。
+- [completed] F3：补齐本地/发布包/多层复用、rootDir、source map、debug、诊断和缓存正反测试，运行 Oak CLI 专项门禁。
+- [completed] F4：运行最终真实 VS Code Host 与 TripSlayer 实际编译，确认 TS6059 消失并审计性能/工作区差异。
+
+### 验证结果
+
+- Oak CLI 聚焦复用/rootDir 回归：7/7 通过，覆盖发布包、链接源码、多级复用、平台回退、声明输出和严格 `rootDir`。
+- Oak CLI Render 全量门禁在修正一条过时身份断言前为 69/70；修正后受影响的本地多级复用与 rootDir 用例 2/2 通过。报告覆盖率为行 95.21%、函数 98.10%、分支 88.63%。
+- 真实 VS Code 1.129 normal 与 TypeScript 7 fallback Host 均通过：Render/XML hover、补全、诊断、定义跳转和 TS6059 缺失均已验证。
+- TripSlayer `npm run build:es` 已确认原始 TS6059 消失；剩余 EntityDict/业务兼容错误和一个既有 XML warning 与本修复无关，未改动消费项目。
+
+### 遇到的错误
+
+| 错误 | 尝试次数 | 处理 |
+| --- | ---: | --- |
+| 首次并行只读审计脚本存在 JavaScript 字符串语法错误 | 1 | 命令均未执行；拆成简单独立调用继续，未修改文件 |
+
 ## 2026-07-25 统一复用组件虚拟 index.ts
 
 ### 目标

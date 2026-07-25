@@ -1,5 +1,16 @@
 # 虚拟 TSX 类型重构发现
 
+## 2026-07-25 复用 Render 合同 rootDir 缺陷
+
+- 正确身份应分为消费 wrapper、消费目录虚拟合同、依赖最终源码三项；前两项属于 TripSlayer Program，第三项只用于展开输入和 source map/definition。
+- 当前 `createOakRenderContractFromAnalysis` 使用 `reuseExpansion.sourceFileName` 生成 `contract.fileName`，并把同一路径写入 `contract.indexFileName`；`createOakRenderContract` 的平台缓存分支又依据该字段重建合同路径，导致虚拟合同落到 general 源码目录。
+- `createOakVirtualRender` 按错误的 `contract.fileName` 生成相对 import，CompilerHost 再把合同注册为 root file，因此任何带 `rootDir` 的消费项目都会得到 TS6059。debug cache 只是内存虚拟输入的镜像，不是报错根因。
+- 旧复用测试只覆盖 `noEmit`、类型能力和定义来源，并明确断言 `contract.indexFileName === sourceIndex`；没有设置严格 `rootDir`，因而把错误耦合固化成预期。
+- 修复后的合同身份保持以下不变量：`indexFileName` 是消费 wrapper 的真实 `index.ts`，`contract.fileName` 是该 wrapper 旁边的虚拟平台合同，`sourceIndexFileName` 是最终复用源码。只有前两者会进入消费项目 Program；最后一项仅用于 source map、诊断和定义跳转。
+- `createOakRenderContractFromAnalysis` 必须显式接收消费侧 `indexFileName`，不能从 `analysis.sourceFile.fileName` 推断合同位置，因为本地多级复用的 analysis source 可能已经是最终源文件。
+- 严格 rootDir fixture 将外部包放在临时目录并通过 `node_modules` junction 暴露，显式把生成合同加入 rootNames；修复前稳定得到 TS6059，修复后合同目录与消费组件目录一致，最终源码路径仍位于外部包并可跳转。
+- 真实 Host 使用轮询等待新 configured project 的 hover 完成，避免 `(loading...)` 瞬态造成误报；最终同时验证了 Render 和 XML 的成员定义指向外部包最终 `src/components/**/index.ts`，而不是消费 wrapper 或虚拟合同。
+
 ## 2026-07-25 统一复用组件虚拟 index.ts
 
 - 架构方案已落到 `oak-cli/docs/oak-component-source-reuse.md`：公共递归展开器作为唯一语义层，CompilerHost、Babel、Render/WXML 和 tsserver 只做宿主适配。

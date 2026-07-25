@@ -588,17 +588,28 @@ function createTestWorkspace(options: any = {}) {
         ].join('\n'),
         'utf8'
     );
-    const reusablePackagePath = path.join(
+    const reusablePackageRoot = `${workspacePath}-general-source`;
+    const linkedReusablePackageRoot = path.join(
         workspacePath,
         'node_modules',
         '@fixture',
-        'general',
+        'general'
+    );
+    fs.mkdirSync(path.dirname(linkedReusablePackageRoot), { recursive: true });
+    fs.mkdirSync(reusablePackageRoot, { recursive: true });
+    fs.symlinkSync(
+        reusablePackageRoot,
+        linkedReusablePackageRoot,
+        'junction'
+    );
+    const reusablePackagePath = path.join(
+        reusablePackageRoot,
         'components',
         'reusable'
     );
     fs.mkdirSync(reusablePackagePath, { recursive: true });
     fs.writeFileSync(
-        path.join(workspacePath, 'node_modules', '@fixture', 'general', 'package.json'),
+        path.join(reusablePackageRoot, 'package.json'),
         JSON.stringify({
             module: 'es/index',
             name: '@fixture/general',
@@ -633,21 +644,18 @@ function createTestWorkspace(options: any = {}) {
         'utf8'
     );
     const reusableSourcePath = path.join(
-        workspacePath,
-        'node_modules',
-        '@fixture',
-        'general',
+        reusablePackageRoot,
         'src',
         'components',
         'reusable'
     );
     fs.mkdirSync(reusableSourcePath, { recursive: true });
     fs.mkdirSync(
-        path.join(workspacePath, 'node_modules', '@fixture', 'general', 'es'),
+        path.join(reusablePackageRoot, 'es'),
         { recursive: true }
     );
     fs.writeFileSync(
-        path.join(workspacePath, 'node_modules', '@fixture', 'general', 'es', 'framework.d.ts'),
+        path.join(reusablePackageRoot, 'es', 'framework.d.ts'),
         [
             'export type OakComponentOption<IsList extends boolean, ED, T, Cxt, FrontCxt, AD, FD, FormedData, TData, TProperty, TMethod, EMethod = {}> = {',
             '    entity?: T; isList?: IsList; data?: TData; properties?: TProperty;',
@@ -711,6 +719,24 @@ function createTestWorkspace(options: any = {}) {
             '}',
             '',
         ].join('\n'),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(reusedRenderPath, 'tsconfig.json'),
+        JSON.stringify({
+            compilerOptions: {
+                declaration: true,
+                jsx: 'preserve',
+                module: 'esnext',
+                moduleResolution: 'bundler',
+                outDir: './out',
+                rootDir: '.',
+                skipLibCheck: true,
+                strict: true,
+                target: 'esnext',
+            },
+            include: ['index.ts', 'web.tsx'],
+        }, null, 2),
         'utf8'
     );
     fs.writeFileSync(
@@ -1561,6 +1587,10 @@ async function main() {
         if (!existingWorkspace) {
             workspaces.forEach((workspace) => {
                 fs.rmSync(workspace.path, {
+                    force: true,
+                    recursive: true,
+                });
+                fs.rmSync(`${workspace.path}-general-source`, {
                     force: true,
                     recursive: true,
                 });

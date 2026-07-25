@@ -1,5 +1,16 @@
 # oak-assistant 进度记录
 
+## 2026-07-25：复用 Render 合同 rootDir 修复
+
+- 已用真实 TripSlayer debug 虚拟文件确认：`web.pc.__oak_render.tsx` 错误 import `oak-general-business/src/components/mobile/upsert/index.__oak_render_web_pc_types`，该虚拟合同被加入 TripSlayer Program 后越过 `rootDir`，产生 TS6059。
+- 根因位于 Oak CLI `renderContract.ts`：复用分析已保持 TripSlayer wrapper 的虚拟 `SourceFile.fileName`，但合同生成又用 `reuseExpansion.sourceFileName` 同时设置合同文件路径和定义来源，破坏了消费组件文件身份。
+- F1 红灯已完成：Oak CLI fixture 在严格 `rootDir` 下真实产生 TS6059，VS Code 1.129 Host 复用 Render 首轮也稳定暴露问题。
+- 已修复 `OakRenderContract` 身份模型：`indexFileName` 与 `contract.fileName` 始终属于消费 wrapper；新增 `sourceIndexFileName` 仅用于最终源码定义、诊断映射和 debug source map。平台缓存重建也改用消费 wrapper，避免再次把合同放入依赖包 `src`。
+- 已同步更新 `compilerPlugin.ts`、`debugArtifacts.ts`、`tsserverPlugin.ts` 和编译产物 `lib`，保留字段 hover/补全/定义跳转到最终复用源码的行为。
+- 聚焦 Oak CLI 回归 `node --test --test-name-pattern=reused tooling/plugins/render-types.contract.test.js`：7/7 通过，耗时 49.9 秒；覆盖发布包、链接源码、多级复用、平台 fallback、emit 声明和严格 rootDir。
+- 真实 VS Code 1.129 normal/TS7 fallback Host 均通过，复用 Render 与 XML 的精确类型、补全、诊断、定义跳转保持正常，并明确无 TS6059。TripSlayer `npm run build:es` 已不再出现依赖源码目录下的虚拟合同 TS6059，但仍有任务前的业务 EntityDict 错误和 XML warning。
+- 全量 Render 门禁曾因一条旧断言把 `indexFileName` 误当最终源码而报 69/70；更新期望后受影响用例 2/2 通过，既有报告覆盖率为行 95.21%、函数 98.10%、分支 88.63%。
+
 ## 2026-07-25：Oak Assistant 3.7.0 发布
 
 - 已确认 VSIX 固定打包 Oak CLI runtime，Marketplace `3.6.0` 不会自动获得新的 `componentReuse` 能力；本次按新增功能发布 `3.7.0`。

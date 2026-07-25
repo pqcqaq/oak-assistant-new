@@ -2029,21 +2029,22 @@ async function run() {
             vscode.Uri.file(reusedRenderPath)
         );
         await vscode.window.showTextDocument(reusedRenderDocument, { preview: false });
-        const reusedPropsHover = await vscode.commands.executeCommand(
-            'vscode.executeHoverProvider',
-            reusedRenderDocument.uri,
-            reusedRenderDocument.positionAt(
-                reusedRenderDocument.getText().indexOf('props') + 2
-            )
-        );
-        const reusedPropsHoverText = getHoverText(reusedPropsHover);
-        for (const field of [
+        const reusedFields = [
             'reusedCount',
             'reusedSummary',
             'reusedEnabled',
             'submitReused',
             'resetReused',
-        ]) {
+        ];
+        const reusedPropsHoverText = await waitForHoverText(
+            reusedRenderDocument,
+            reusedRenderDocument.getText().indexOf('props') + 2,
+            (text) => reusedFields.every((field) => (
+                new RegExp(`\\b${field}\\b`, 'u').test(text)
+            )),
+            'reused Oak component props contract'
+        );
+        for (const field of reusedFields) {
             assert.match(
                 reusedPropsHoverText,
                 new RegExp(`\\b${field}\\b`, 'u'),
@@ -2068,6 +2069,13 @@ async function run() {
             'props.methods.'.length
         );
         assert.ok(reusedMethodCompletions.includes('submitReused'));
+        const reusedSourceIndexPath = path.join(
+            `${workspacePath}-general-source`,
+            'src',
+            'components',
+            'reusable',
+            'index.ts'
+        ).toLowerCase();
         for (const member of ['reusedCount', 'submitReused']) {
             const memberOffset = reusedRenderDocument.getText().indexOf(member);
             const definitions = await vscode.commands.executeCommand(
@@ -2079,8 +2087,8 @@ async function run() {
             const targets = definitions.map(getDefinitionTarget);
             assert.ok(
                 targets.some((target) => (
-                    /general[\\/]src[\\/]components[\\/]reusable[\\/]index\.ts$/u
-                        .test(target.uri.fsPath)
+                    path.resolve(target.uri.fsPath).toLowerCase()
+                        === path.resolve(reusedSourceIndexPath).toLowerCase()
                 )),
                 `Expected ${member} to resolve into the reused component source.`
             );
@@ -2097,6 +2105,11 @@ async function run() {
             reusedDiagnostics.some((diagnostic) => String(diagnostic.code) === '7006'),
             false,
             `Reused render props must not remain implicit any: ${formatDiagnostics(reusedDiagnostics)}`
+        );
+        assert.equal(
+            reusedDiagnostics.some((diagnostic) => String(diagnostic.code) === '6059'),
+            false,
+            `Reused render contracts must stay inside the consuming rootDir: ${formatDiagnostics(reusedDiagnostics)}`
         );
         const reusedTemplatePath = path.join(
             workspacePath,
@@ -2140,8 +2153,8 @@ async function run() {
         );
         assert.ok(reusedTemplateDefinitions?.length);
         assert.ok(reusedTemplateDefinitions.map(getDefinitionTarget).some((target) => (
-            /general[\\/]src[\\/]components[\\/]reusable[\\/]index\.ts$/u
-                .test(target.uri.fsPath)
+            path.resolve(target.uri.fsPath).toLowerCase()
+                === path.resolve(reusedSourceIndexPath).toLowerCase()
         )));
         console.log('PASS reused Oak component Render and XML inherit published source types');
         const renderCompletions = await waitForCompletion(
