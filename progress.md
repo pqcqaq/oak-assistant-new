@@ -1,5 +1,11 @@
 # oak-assistant 进度记录
 
+## 2026-07-25：Oak Assistant 3.7.0 发布
+
+- 已确认 VSIX 固定打包 Oak CLI runtime，Marketplace `3.6.0` 不会自动获得新的 `componentReuse` 能力；本次按新增功能发布 `3.7.0`。
+- 已同步 `package.json`、`package-lock.json`、README 安装示例、递归发布源码语义、CHANGELOG 和版本契约；进入发布构建与 VSIX 内容核验。
+- `npm run package:vsix` 已通过并生成 `oak-assistant-new-3.7.0.vsix`（7.67 MB）；归档 manifest 为 `oak-team.oak-assistant-new@3.7.0`，内置 `componentReuse/index`、`compilerPlugin` 的 JS 与 `.d.ts`，Marketplace 定向契约 4/4 通过。
+
 ## 2026-07-25：统一复用组件虚拟 index.ts
 
 - 已完成 R1 架构入口审计并创建可追溯设计文档：确认 Babel 五处平台配置、tscBuilder CompilerHost、Render/WXML 共享 componentContext、Oak Assistant 内置 runtime 四条接入链路。

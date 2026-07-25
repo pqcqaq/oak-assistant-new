@@ -38,6 +38,21 @@
 | 收尾只读命令使用当前 PowerShell 未安装的 `tail`，以及让 `fd` 扫描不存在的 `desktop` 目录 | 1 | 不重复失败命令；改用 `bat --line-range` 和现存目录完成审计，未修改任何文件 |
 | 收尾时误用不存在的异步 cell id 调用 `wait` | 1 | 该调用立即失败且未启动任务；随后对真实测试 cell 等待并取得完整通过结果 |
 
+## 2026-07-25 Oak Assistant 3.7.0 发布
+
+### 阶段
+
+- [completed] P1：确认组件源码复用属于新增功能，版本按 minor 从 `3.6.0` 升至 `3.7.0`。
+- [completed] P2：同步 manifest、lockfile、README、CHANGELOG 和版本契约，执行发布构建与 VSIX 内容核验。
+- [in_progress] P3：提交并推送发布元数据，创建并推送 `v3.7.0` 注释 tag。
+- [pending] P4：发布 Marketplace 并确认最终仓库状态。
+
+### 遇到的错误
+
+| 错误 | 尝试次数 | 处理 |
+| --- | ---: | --- |
+| Windows 下将 `package*.json` 直接传给 `rg` 被解析为非法路径 | 1 | 改用显式 `package.json package-lock.json`，未修改文件 |
+
 ## 2026-07-25 Oak Assistant 3.6.0 发布
 
 ### 目标

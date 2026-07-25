@@ -4,6 +4,12 @@ All notable changes to the "oak-assistant" extension are documented in this file
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-07-25
+
+- Added recursive Oak component source reuse from published `src/components/**/index.ts` across Web, Mini Program, Native, Desktop, Render props, and XML/WXML TypeScript analysis, while preserving each consuming component's local Render, config, styles, and locales.
+- Bundled the Oak CLI `componentReuse` runtime and source maps into the VSIX, including stable module-path rewriting, multi-level reuse, cycle/missing-source diagnostics, dependency invalidation, and cached TypeScript analysis.
+- Fixed reused XML/WXML components to use precise tsserver symbol diagnostics instead of legacy wrapper-only undeclared-field warnings, with real VS Code 1.129 hover, completion, diagnostics, and definition coverage.
+
 ## [3.6.0] - 2026-07-25
 
 - Added an Explorer context command that is shown only for folders under an Oak project's `src/components` or `src/pages` tree and creates current Oak component/page templates through a guided name, entity, Single/List, and multi-platform flow.
