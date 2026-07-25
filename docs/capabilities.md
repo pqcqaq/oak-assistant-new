@@ -2,7 +2,7 @@
 
 本文档是 `oak-assistant-new` 的完整能力和维护上下文。后续会话在修改插件、Oak CLI 的 WXML 共享层或 TypeScript 协议前，应先阅读本文档，再查看对应源码和契约测试。
 
-文档对应的当前版本：`oak-team.oak-assistant-new 3.5.0`。用户显示名为 `Oak Assistant (oak-team)`。当前 Oak CLI 工作区版本：`@xuchangzju/oak-cli 5.0.6`。
+文档对应的当前版本：`oak-team.oak-assistant-new 3.7.2`。用户显示名为 `Oak Assistant (oak-team)`。当前 Oak CLI 工作区版本：`@xuchangzju/oak-cli 5.0.6`。
 
 ## 1. 插件解决什么问题
 
@@ -386,7 +386,7 @@ src/pages/demo/index.__oak_wxml.tsx
 
 标准 Oak Render 同样使用 Oak CLI 的虚拟 TypeScript 模块。Web Render 的 `*.less` 保留嵌套 selector scope；Native/iOS/Android Render 的 `.scss` / `.sass` 先经 Dart Sass 编译，只暴露 React Native transformer 可导出的独立 class，并将每个值声明为 `ViewStyle & TextStyle & ImageStyle`。变量、partials、`@use`、imports、项目 alias、补全、hover、定义跳转和依赖失效均复用这一链路。
 
-当组件入口以名为 `OakComponent` 的 default import 引入另一个 Oak 组件并直接 default export 时，Render contract 会继续跟随原组件。linked source 递归复用原 `OakComponent({...})` 的 TypeChecker 分析；发布包则从对应平台 Render `.d.ts` 恢复 data/methods，支持 Web PC 到 Web、系统 Native/Desktop 到通用平台的 fallback。该 contract 同时供 tsserver 和 tscBuilder 使用，并按 Program、组件和平台缓存。
+当组件入口以名为 `OakComponent` 的 default import 引入另一个 Oak 组件并直接 default export 时，Oak CLI 会递归读取发布包 `src/components/**/index.ts`，直到最终直接 `OakComponent({...})` 实现，并改写其相对 import；中间 wrapper 不参与合同。Render contract 同时供 tsserver 和 tscBuilder 使用，并按 Program、组件和平台缓存。合同文件和消费 wrapper 保持在同一目录，最终复用源码仅作为 TypeChecker 分析、source map、诊断和定义跳转来源，因此严格 `rootDir` 项目不会把依赖包源码目录中的虚拟合同加入根文件。
 
 ### 6.3 OakComponent context 提取
 
@@ -506,7 +506,7 @@ Oak CLI 在 `start:mp`/小程序 build 中会使用相同的共享 WXML/LESS/nat
 
 插件通过 `@xuchangzju/oak-cli` 的公开导出消费这些能力，不应恢复复制完整 `oak-cli-lib` 或运行时同步副本。
 
-开发时优先解析当前项目的 `node_modules/@xuchangzju/oak-cli`、同级 `../oak-cli` 或 `OAK_CLI_ROOT`；打包 VSIX 时只将 Oak CLI 的公开编译 runtime、共享 WXML/LESS/native 数据 staging 到私有的 `@xuchangzju/oak-cli` 包路径，不会把完整 Oak CLI 命令行、源码或测试打进安装包。
+扩展运行时始终解析 VSIX 自身 `node_modules/@xuchangzju/oak-cli` 中的内置编译 runtime，不会加载用户项目、同级 checkout、全局安装或 `OAK_CLI_ROOT` 指向的版本。开发和打包阶段可从同级 `../oak-cli` 构建并 staging 公开的 WXML/Render/componentReuse/LESS/Sass runtime，但不会把完整 Oak CLI 命令行、源码或测试打进安装包。
 
 Oak CLI 相关源码和生成产物：
 
@@ -515,7 +515,7 @@ Oak CLI 相关源码和生成产物：
 - `oak-cli/src/vscode/wechatMpShared/`（TypeScript 能力源码）
 - `oak-cli/lib/vscode/wechatMpShared/`（对外 JavaScript 和声明编译产物）
 
-修改 CLI 的 TypeScript runtime 后必须先构建 Oak CLI，再验证插件；消费项目通常读取 `lib/`，不是直接读取 CLI `src/`。
+修改 CLI 的 TypeScript runtime 后必须先执行 Oak CLI `npm run build`，再验证插件与 VSIX；编辑器只读取 staging 后的 `lib` 公共入口，不直接读取 CLI `src/`。
 
 ## 9. 配置项和命令
 
@@ -542,7 +542,7 @@ Oak CLI 相关源码和生成产物：
 
 ### 9.3 开发环境变量
 
-- `OAK_CLI_ROOT`：指定本地 Oak CLI checkout。
+- `OAK_CLI_ROOT`：仅供 VSIX 打包/开发工具选择 Oak CLI checkout；已安装扩展的运行时不会读取它。
 - `OAK_VSCODE_EXECUTABLE`：指定 Extension Host 使用的 VS Code 可执行文件。
 - `OAK_VSCODE_TEST_VERSION`：指定测试下载/使用的 VS Code 版本。
 - `OAK_MP_XML_EXTENSION_PATH`：让测试从已安装/已打包的扩展目录加载。
@@ -676,4 +676,4 @@ node --test tooling/vscode/oak-wechat-mp-xml/test/typescript.contract.test.js
 
 ## 16. 非小程序 Render Props 自动推导
 
-Web、Web PC、Native 和 Desktop render 已能从同级 `index.ts` 自动获得完整 props。直接 `OakComponent({...})` 入口从 formData、data、properties 和 methods 推导；复用组件入口继续使用原组件的源码分析或发布 Render 声明。编辑器提供 props 展开 hover、data/methods 补全、诊断和定义跳转，编译器默认不改变未声明 props 的 `.d.ts`，显式使用 `--emit-injection-types` 时才输出推导 contract。原始设计、测试矩阵和实现背景见 [`render-props-type-inference-design.md`](render-props-type-inference-design.md)。
+Web、Web PC、Native 和 Desktop render 已能从同级 `index.ts` 自动获得完整 props。直接 `OakComponent({...})` 入口从 formData、data、properties 和 methods 推导；复用组件入口递归读取发布包 `src/components/**/index.ts` 的最终实现，消费组件继续拥有自己的 Render/XML/config/style/locales。编辑器提供 props 展开 hover、data/methods 补全、诊断和定义跳转，编译器默认不改变未声明 props 的 `.d.ts`，显式使用 `--emit-injection-types` 时才输出推导 contract。原始设计、测试矩阵和实现背景见 [`render-props-type-inference-design.md`](render-props-type-inference-design.md)。

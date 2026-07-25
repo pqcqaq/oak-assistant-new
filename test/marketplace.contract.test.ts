@@ -15,7 +15,7 @@ test('uses the official oak-assistant marketplace identity', () => {
     assert.equal(manifest.name, 'oak-assistant-new');
     assert.equal(manifest.displayName, 'Oak Assistant (oak-team)');
     assert.equal(manifest.description, '%extension.description%');
-    assert.equal(manifest.version, '3.7.1');
+    assert.equal(manifest.version, '3.7.2');
     assert.equal(manifest.publisher, 'oak-team');
     assert.equal(manifest.icon, 'assets/oak_tree.png');
     assert.deepEqual(manifest.repository, {
@@ -36,6 +36,22 @@ test('uses the official oak-assistant marketplace identity', () => {
         true,
         'The marketplace icon must be packaged from the legacy oak-assistant project.'
     );
+});
+
+test('keeps marketplace documentation bilingual and version-aligned', () => {
+    const manifest = readJson('package.json');
+    const readme = fs.readFileSync(path.join(projectRoot, 'README.md'), 'utf8');
+    const changelog = fs.readFileSync(path.join(projectRoot, 'CHANGELOG.md'), 'utf8');
+    const releases = changelog.split(/\n(?=## \[\d)/u).slice(1);
+
+    assert.match(readme, /## 中文说明/u);
+    assert.match(readme, /## English Overview/u);
+    assert.match(readme, new RegExp(`current version[^\n]*${manifest.version}`, 'iu'));
+    assert.ok(releases.length > 0);
+    for (const release of releases) {
+        assert.match(release, /### English/u);
+        assert.match(release, /### 中文/u);
+    }
 });
 
 test('publishes commands and settings under the oak-assistant namespace', () => {

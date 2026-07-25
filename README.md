@@ -1,8 +1,43 @@
 # oak-assistant
 
-oak-assistant 是面向 Oak 项目的 VS Code 编辑器扩展。它为 `src/entities/*.ts` 提供即时 Schema 语义诊断，并为 `index.xml`、`index.wxml` 以及 Oak 页面/组件目录中的 WXML 模板提供语法高亮、诊断、补全、悬浮、跳转、格式化和 TypeScript 级别的模板智能提示。
+[中文说明](#中文说明) | [English Overview](#english-overview)
 
-当前项目是从 `oak-cli/tooling/vscode/oak-wechat-mp-xml` 拆出的独立插件项目，仓库目录保持为 `oak-assistant-new`，扩展市场 ID 为 `oak-team.oak-assistant-new`，用户显示名为 `Oak Assistant (oak-team)`，当前版本为 `3.7.1`。编辑器能力独立演进，但仍复用 Oak CLI 生成的 metadata、共享 WXML 分析器和虚拟 TSX runtime。
+## 中文说明
+
+Oak Assistant 是面向 Oak 项目的 VS Code 编辑器扩展。它为 `src/entities/*.ts` 提供即时 Schema 语义诊断，并为 `index.xml`、`index.wxml` 以及 Oak 页面/组件目录中的 WXML 模板提供语法高亮、诊断、补全、悬浮、跳转、格式化和 TypeScript 级别的模板智能提示。它也为 Web、Web PC、Native 和 Desktop Render 提供 props、LESS/SCSS 和 i18n 智能能力。
+
+当前项目是独立维护和发布的 Oak Assistant 插件，扩展市场 ID 为 `oak-team.oak-assistant-new`，显示名为 `Oak Assistant (oak-team)`，当前版本为 `3.7.2`。VSIX 内置与发布时一致的 Oak CLI 编译 runtime；安装后的编辑器不会动态依赖用户机器上的 Oak CLI 版本。
+
+### 当前版本重点
+
+- 支持从业务包发布的 `src/components/**/index.ts` 递归复用 Oak 组件源码，同时保留消费项目自己的 Render、XML/WXML、config、style 和 locales。
+- Render 合同虚拟文件始终位于消费组件目录，最终复用源码只用于定义跳转、source map 和诊断，不会因依赖包路径越过消费项目的 `rootDir`。
+- 支持 Web/Native Render props 注入、LESS/SCSS 类型与作用域、i18n 诊断和 hover、实体 Schema 诊断、WXML `wx:key`/标签/资源检查，以及 `oak-assistant: 创建 Oak 组件`。
+- TypeScript 6 及以下启用完整 tsserver plugin；TypeScript 7/tsgo 保留 metadata/native fallback，并显示本地化提示。
+
+## English Overview
+
+Oak Assistant is the official VS Code extension for Oak projects. It provides immediate Entity Schema diagnostics, WXML/XML language features, TypeScript-backed template checking, Render props inference, CSS Module type injection, i18n navigation, and Oak component scaffolding.
+
+The extension is published as `oak-team.oak-assistant-new` with the display name `Oak Assistant (oak-team)`. The current version is `3.7.2` and bundles the Oak CLI compiler runtime used by the editor, so an installed VSIX does not dynamically load an arbitrary Oak CLI version from the workspace or a sibling checkout.
+
+Current capabilities include recursive source reuse from published `src/components/**/index.ts`, precise Web/Web PC/Native/Desktop Render contracts, LESS and Sass selector scopes, locale diagnostics and JSON navigation, SchemaBuilder-style entity diagnostics, WXML `wx:key` and tag/resource checks, and the guided `Create Oak Component` command. Reused Render contracts are generated beside the consuming wrapper, while definitions and source maps still target the final reused source.
+
+TypeScript 6 and earlier enable the full tsserver plugin. TypeScript 7/tsgo keeps metadata and native fallbacks and shows a localized compatibility message. See the detailed Chinese capability sections below for configuration, build flags, debug artifacts, testing, and troubleshooting.
+
+## 安装 / Installation
+
+在 VS Code Marketplace 搜索 `Oak Assistant (oak-team)`，或执行：
+
+Search for `Oak Assistant (oak-team)` in the VS Code Marketplace, or run:
+
+```powershell
+code --install-extension oak-team.oak-assistant-new
+```
+
+安装或升级后执行 `Developer: Reload Window`。完整类型能力需要工作区 TypeScript 6 或更低版本，并关闭 tsgo；TypeScript 7 用户仍可使用原生组件、metadata、格式化和基础诊断。
+
+After installing or upgrading, run `Developer: Reload Window`. Full type features require workspace TypeScript 6 or earlier with tsgo disabled; TypeScript 7 users retain native-component, metadata, formatting, and basic diagnostic fallbacks.
 
 ## 能力边界
 
@@ -10,12 +45,12 @@ oak-assistant 是面向 Oak 项目的 VS Code 编辑器扩展。它为 `src/enti
 
 | 层 | 负责内容 | 运行位置 |
 | --- | --- | --- |
-| Oak CLI | 小程序编译期 WXML/XML 检查、原生组件属性数据、模板符号 metadata、虚拟 TSX、TypeScript build diagnostics、共享 LESS/WXML 分析器 | `oak-cli` 构建流程 |
-| oak-assistant | VS Code 语言服务、编辑器诊断、补全、悬浮、跳转、格式化、语义着色、Rainbow Tags、tsserver plugin 接入 | VS Code Extension Host |
+| Oak CLI | WXML/XML 与 Render 编译期检查、组件源码复用、props/LESS/SCSS/i18n 类型合同、原生组件数据、metadata、虚拟 TSX 和 source map | `oak-cli` 构建流程及 VSIX 内置 runtime |
+| oak-assistant | VS Code 语言服务、实体诊断、补全、悬浮、跳转、格式化、语义着色、Rainbow Tags、组件创建和 tsserver plugin 接入 | VS Code Extension Host |
 
-扩展把构建时选定的 `@xuchangzju/oak-cli` runtime 直接打包进 VSIX，并且运行时只从扩展自身的 `node_modules/@xuchangzju/oak-cli` 读取公开导出；不会读取用户项目、同级 checkout、全局安装或 `OAK_CLI_ROOT`。VSIX 中的快照只包含编辑器所需的虚拟 TSX、WXML/LESS 分析器和原生组件数据，不包含完整 CLI 命令行实现。
+扩展把构建时选定的 `@xuchangzju/oak-cli` runtime 直接打包进 VSIX，并且运行时只从扩展自身的 `node_modules/@xuchangzju/oak-cli` 读取公开导出；不会读取用户项目、同级 checkout、全局安装或 `OAK_CLI_ROOT`。VSIX 快照包含编辑器所需的 WXML、Render、componentReuse、LESS/Sass、i18n、source map 和原生组件数据，不包含完整 CLI 命令行实现。
 
-## 支持范围
+## 模板分析范围
 
 扩展只把以下文件当作 Oak 小程序模板处理：
 
@@ -97,13 +132,15 @@ oak-assistant 是面向 Oak 项目的 VS Code 编辑器扩展。它为 `src/enti
 
 ### Oak CLI 编译期能力
 
-Oak CLI 在构建小程序时会复用同一套模型：
+Oak CLI 与插件共享同一套公开编译模型，编辑器和构建检查保持一致：
 
 - 输出组件属性和模板符号 metadata 到 `node_modules/.cache/oak-cli-wechat-mp-props/wechat-mp-component-props.json`。
 - 对 XML/WXML 做原生组件属性、标签结构、循环作用域、`wx:key`、LESS 类名、资源引用和模板关系检查。
 - 生成虚拟 TSX 并运行 TypeScript diagnostics，将错误按 tscBuilder 风格映射回 XML/WXML。
+- 为标准 Web/Web PC/Native/Desktop Render 注入 props、LESS/SCSS 和 i18n 类型检查；`--emit-injection-types` 可将推导后的 Render contract 写入最终声明文件。
+- 对 `import OakComponent from '...'; export default OakComponent;` 递归展开依赖包发布的 `src/components/**/index.ts`，并把虚拟合同放在消费 wrapper 目录，避免跨项目 `rootDir` 诊断。
 - `oak-cli build ... --check-style-less` 可在 tscBuilder/Vite diagnostics 中启用与编辑器一致的 Render LESS Module class、嵌套 JSX 作用域及 Native SCSS/Sass 检查；本地函数/箭头辅助组件、普通 JSX helper，以及数组字面量/`push` 中先生成再作为 JSX 子节点插入的元素，会沿静态调用链和所有同函数插入点继承 LESS 作用域；任一可达上下文不满足 selector 时仍会诊断；默认构建不新增该诊断。
-- 共享 WXML/LESS 源码位于 `oak-cli/src/vscode/wechatMpShared`，由 Oak CLI 构建到 `lib/vscode/wechatMpShared`；VS Code 和编译器均通过四个明确的 `@xuchangzju/oak-cli/wechat-mp/shared/*` 公共入口复用编译产物，内部模块不对外导出。
+- 共享 WXML/LESS/Render 源码位于 Oak CLI `src/vscode`，由 TypeScript 编译到 `lib/vscode`；VS Code 和编译器只通过 `@xuchangzju/oak-cli` 的公开 `lib` 导出复用，内部模块不对外导出。
 
 ## 配置
 
@@ -128,7 +165,7 @@ Oak CLI 在构建小程序时会复用同一套模型：
 }
 ```
 
-调试模式会按源文件相对最近 Oak 项目根目录的结构输出文件。WXML 写入 `node_modules/.cache/oak-mp-debug`；非小程序 render 写入 `node_modules/.cache/oak-render-debug`，包含虚拟 render TSX、`index.__oak_render_<platform>_types.ts` 合同、`*.__oak_less_module_*.ts` LESS Module 类型和 render/contract source map。调试文件仅用于查看生成结果，不应提交到 Git。
+调试模式会按源文件相对最近 Oak 项目根目录的结构输出文件。WXML 写入 `node_modules/.cache/oak-mp-debug`；非小程序 render 写入 `node_modules/.cache/oak-render-debug`，包含虚拟 render TSX、`index.__oak_render_<platform>_types.ts` 合同、`*.__oak_less_module_*.ts` LESS Module 类型和 render/contract source map。复用组件的合同位于消费组件目录，source map 和定义仍指向最终复用源码。调试文件仅用于查看生成结果，不应提交到 Git。
 
 可用命令：
 
@@ -161,7 +198,7 @@ npm install
 npm test
 ```
 
-修改 Oak CLI 的 TypeScript runtime 后，先在 oak-cli 生成最新 `lib/vscode/wechatMpTypeScript`；插件会直接读取该公开导出，不需要再执行同步脚本。
+修改 Oak CLI 的 TypeScript runtime 后，先在 oak-cli 执行 `npm run build` 生成最新 `lib`；插件打包脚本会把需要的公开 `lib/vscode` runtime staging 到 VSIX，不需要手工复制源码或运行同步脚本。
 
 ## 测试和打包
 
@@ -185,7 +222,7 @@ npm run package:vsix
 Extension Host 测试默认使用 VS Code `1.129.0`。可以通过 `OAK_VSCODE_EXECUTABLE` 指定本机 Code.exe；如果已经安装了打包后的扩展，可以通过 `OAK_MP_XML_EXTENSION_PATH` 让测试直接加载安装目录：
 
 ```powershell
-$env:OAK_MP_XML_EXTENSION_PATH = "$env:USERPROFILE\.vscode\extensions\oak-team.oak-assistant-new-3.7.1"
+$env:OAK_MP_XML_EXTENSION_PATH = "$env:USERPROFILE\.vscode\extensions\oak-team.oak-assistant-new-3.7.2"
 $env:OAK_VSCODE_EXECUTABLE = 'D:\Develop\Projects\oak\oak-cli\.vscode-test\vscode-win32-x64-archive-1.129.0\Code.exe'
 npm run test:vscode
 ```
@@ -196,12 +233,12 @@ npm run test:vscode
 
 ```powershell
 npm run package:vsix
-code --install-extension .\oak-assistant-new-3.7.1.vsix --force
+code --install-extension .\oak-assistant-new-3.7.2.vsix --force
 ```
 
 发布到 VS Code Marketplace 前配置 `VSCE_PAT`，然后执行 `npm run publish:marketplace`。该命令复用与本地打包相同的 staging 流程，先生成完整 VSIX，再以 `oak-team.oak-assistant-new` 身份发布。
 
-VSIX 使用临时 staging 目录，包含扩展运行文件、生产依赖、`@xuchangzju/oak-cli` 公共 WXML/runtime 快照、语法文件和语言包；完整 Oak CLI、测试、`.vscode-test`、`package-lock.json`、构建脚本和项目进度文档不会进入安装包。无论工作区如何组织，运行时都固定使用该 VSIX 内置版本。
+VSIX 使用临时 staging 目录，包含扩展运行文件、生产依赖、`@xuchangzju/oak-cli` 公共 WXML/Render/componentReuse/LESS/Sass runtime 快照、语法文件和语言包；完整 Oak CLI、测试、`.vscode-test`、`package-lock.json`、构建脚本和项目进度文档不会进入安装包。无论工作区如何组织，运行时都固定使用该 VSIX 内置版本。
 
 ## 故障排查
 
@@ -228,7 +265,7 @@ TypeScript 7/tsgo 当前不能加载 VS Code TypeScript server plugin。请在 T
 
 ### 虚拟 TSX 与源代码不一致
 
-打开 `oak-assistant.debug.enabled` 后触发对应文件的 TypeScript 检查。WXML 产物位于所属 Oak 项目（向上最近的 `package.json`）的 `node_modules/.cache/oak-mp-debug/`；`web.tsx`、`web.pc.tsx`、`render.native.tsx` 等 render 产物位于同一项目的 `node_modules/.cache/oak-render-debug/`。该目录同时包含可读的 `OakLessType_<classPath>` LESS scope 或 `OakNativeScssType` Native Sass 虚拟类型。map 中包含标准 source map、`sourcesContent` 和 `x_oakMappings` 可读映射，render TSX 指向原 render，平台合同指向同级 `index.ts`。
+打开 `oak-assistant.debug.enabled` 后触发对应文件的 TypeScript 检查。WXML 产物位于所属 Oak 项目（向上最近的 `package.json`）的 `node_modules/.cache/oak-mp-debug/`；`web.tsx`、`web.pc.tsx`、`render.native.tsx` 等 render 产物位于同一项目的 `node_modules/.cache/oak-render-debug/`。该目录同时包含可读的 `OakLessType_<classPath>` LESS scope 或 `OakNativeScssType` Native Sass 虚拟类型。map 中包含标准 source map、`sourcesContent` 和 `x_oakMappings` 可读映射；render TSX 指向原 render，普通平台合同指向同级 `index.ts`，复用平台合同则继续映射到最终依赖源码。
 
 ## 项目结构
 

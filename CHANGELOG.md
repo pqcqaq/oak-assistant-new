@@ -1,154 +1,361 @@
-# Change Log
+# Change Log / 更新日志
 
-All notable changes to the "oak-assistant" extension are documented in this file.
+All notable changes to the Oak Assistant extension are documented in English and Chinese.
+
+Oak Assistant 的重要变更均同时使用英文和中文记录。
 
 ## [Unreleased]
 
+### English
+
+- No unreleased changes.
+
+### 中文
+
+- 暂无未发布变更。
+
+## [3.7.2] - 2026-07-25
+
+### English
+
+- Reworked the Marketplace README around the current Oak Assistant feature set, bundled runtime model, supported TypeScript versions, component reuse workflow, build checks, debug artifacts, and troubleshooting guidance.
+- Made every maintained release entry bilingual and added a documentation contract that keeps future release notes bilingual and aligned with the extension manifest version.
+- Corrected stale capability documentation that still described platform Render declaration recovery and workspace-local Oak CLI runtime loading.
+
+### 中文
+
+- 按当前 Oak Assistant 能力重写 Marketplace README，补充内置 runtime、TypeScript 版本边界、组件复用、编译检查、调试产物和故障排查说明。
+- 将所有仍维护的版本记录改为中英文双语，并新增文档契约，确保后续发布说明保持双语且版本号与 manifest 一致。
+- 修正能力文档中仍在描述“从平台 Render 声明恢复类型”和“运行时加载工作区 Oak CLI”的过期内容。
+
 ## [3.7.1] - 2026-07-25
+
+### English
 
 - Fixed reused Render contracts being generated beside dependency source files, which could add an external `src/components/**/index.__oak_render_*_types.ts` root file and trigger TS6059 in consuming projects with `rootDir`.
 - Kept virtual contracts beside the consuming wrapper while preserving hover, completion, diagnostics, source maps, debug artifacts, and definitions against the final reused component source.
 - Added strict `rootDir`, external package junction, multi-level reuse, normal TypeScript Host, TypeScript 7 fallback, Render, and XML/WXML regression coverage.
 
+### 中文
+
+- 修复复用 Render 合同错误生成到依赖源码目录的问题；该问题会把外部 `src/components/**/index.__oak_render_*_types.ts` 加入消费项目并触发 TS6059。
+- 虚拟合同现在始终位于消费 wrapper 目录，同时保留最终复用源码上的悬浮、补全、诊断、source map、debug 产物和定义跳转。
+- 补充严格 `rootDir`、外部包 junction、多层复用、正常 TypeScript Host、TypeScript 7 fallback、Render 和 XML/WXML 回归测试。
+
 ## [3.7.0] - 2026-07-25
+
+### English
 
 - Added recursive Oak component source reuse from published `src/components/**/index.ts` across Web, Mini Program, Native, Desktop, Render props, and XML/WXML TypeScript analysis, while preserving each consuming component's local Render, config, styles, and locales.
 - Bundled the Oak CLI `componentReuse` runtime and source maps into the VSIX, including stable module-path rewriting, multi-level reuse, cycle/missing-source diagnostics, dependency invalidation, and cached TypeScript analysis.
-- Fixed reused XML/WXML components to use precise tsserver symbol diagnostics instead of legacy wrapper-only undeclared-field warnings, with real VS Code 1.129 hover, completion, diagnostics, and definition coverage.
+- Fixed reused XML/WXML components to use precise tsserver symbol diagnostics instead of legacy wrapper-only undeclared-field warnings.
+
+### 中文
+
+- 新增从发布包 `src/components/**/index.ts` 递归复用 Oak 组件源码的能力，覆盖 Web、小程序、Native、Desktop、Render props 和 XML/WXML 类型分析，同时保留消费组件自己的 Render、config、style 和 locales。
+- 将 Oak CLI `componentReuse` runtime 和 source map 打入 VSIX，支持稳定模块路径改写、多层复用、循环/缺源诊断、依赖失效和 TypeScript 分析缓存。
+- 复用组件的 XML/WXML 改用精确 tsserver 符号诊断，不再依赖只理解 wrapper 的旧未声明字段检查。
 
 ## [3.6.0] - 2026-07-25
 
-- Added an Explorer context command that is shown only for folders under an Oak project's `src/components` or `src/pages` tree and creates current Oak component/page templates through a guided name, entity, Single/List, and multi-platform flow.
-- Added project-local plus recursive Oak dependency entity discovery with nested-project isolation, virtual-component fallback, safe relative paths, deterministic Web PC/Mini Program/Native/Desktop file sets, and no-overwrite behavior.
-- Added focused generator contracts and real VS Code 1.129 multi-project Extension Host coverage for command registration, recursive dependency candidates, page/component config selection, render naming, and generated files.
+### English
+
+- Added an Explorer command for creating Oak components and pages under `src/components` or `src/pages` through a guided name, entity, Single/List, and multi-platform flow.
+- Added project-local and recursive dependency entity discovery, nested-project isolation, safe paths, deterministic platform file sets, and no-overwrite behavior.
+- Added generator contracts and real VS Code multi-project Extension Host coverage.
+
+### 中文
+
+- 在资源管理器的 `src/components` 或 `src/pages` 下新增创建 Oak 组件/页面命令，依次选择名称、实体、Single/List 和多个目标平台。
+- 支持当前项目与递归依赖实体发现、多项目隔离、安全路径、稳定的平台文件集合和禁止覆盖。
+- 补充生成器契约与真实 VS Code 多项目 Extension Host 测试。
 
 ## [3.5.0] - 2026-07-25
 
-- Added automatic Render props inheritance when a local component default-imports an Oak component as `OakComponent` and directly re-exports it, allowing the local Web, Web PC, Native, and Desktop Render to reuse the original component logic without manual props declarations.
-- Recovered precise data and methods from linked source components or published platform Render declarations, with completion, expanded props hover, diagnostics, definition navigation, platform fallback, cycle protection, and per-project caching.
-- Preserved declaration emit behavior: default builds keep untyped props as `any`, while `--emit-injection-types` emits stable public module references without virtual paths or Windows absolute imports.
-- Added real tscBuilder, consuming declaration, TypeScript Language Service, and VS Code 1.129 Extension Host coverage; the Render gate passes with 95.17% line coverage.
+### English
+
+- Added automatic Render props inheritance for transparent Oak component reuse wrappers across Web, Web PC, Native, and Desktop.
+- Recovered precise data and methods with completion, expanded hover, diagnostics, definitions, platform fallback, cycle protection, and per-project caching.
+- Preserved declaration emit behavior and added `--emit-injection-types` output with stable public module references.
+
+### 中文
+
+- 为透明复用 Oak 组件的 wrapper 新增自动 Render props 继承，覆盖 Web、Web PC、Native 和 Desktop。
+- 提供精确 data/methods 补全、展开悬浮、诊断、定义、平台回退、循环保护和项目级缓存。
+- 保持默认声明输出行为，并通过 `--emit-injection-types` 输出稳定的公开模块类型引用。
 
 ## [3.4.0] - 2026-07-24
 
-- Added precise virtual `.scss` / `.sass` module types for Native, iOS, and Android Oak Render files, with React Native-compatible `ViewStyle & TextStyle & ImageStyle` values.
-- Added Dart Sass compilation for variables, partials, `@use`, imports, aliases, source definitions, dependency invalidation, completion, hover, navigation, debug output, and `--check-style-less` build diagnostics.
-- Added focused Oak CLI contracts, a real tscBuilder project, a consuming Oak application build, and real VS Code Extension Host regression coverage for Native Sass styles.
+### English
+
+- Added precise virtual `.scss` / `.sass` module types for Native, iOS, and Android Render files with React Native-compatible style values.
+- Added Dart Sass compilation, aliases, source definitions, invalidation, completion, hover, navigation, debug output, and `--check-style-less` diagnostics.
+- Added focused Oak CLI, tscBuilder, consuming-app, and real Extension Host coverage.
+
+### 中文
+
+- 为 Native、iOS 和 Android Render 新增精确的虚拟 `.scss` / `.sass` 模块类型，返回 React Native 可接受的样式值。
+- 接入 Dart Sass、路径别名、源码定义、依赖失效、补全、悬浮、跳转、debug 输出和 `--check-style-less` 诊断。
+- 补充 Oak CLI、tscBuilder、消费应用和真实 Extension Host 测试。
 
 ## [3.3.2] - 2026-07-22
 
-- Fixed Entity Schema diagnostics to deduplicate compatible inherited ActionDef state fields, accept stored `T[]` value arrays, and stop requiring ordinary reverse-relation targets to declare dynamic `entity/entityId` pointers.
-- Added direct TripSlayer TypeScript Program and real VS Code Host regression coverage for all 48 compiler-accepted entities.
+### English
+
+- Aligned Entity Schema diagnostics with schemaBuilder for inherited ActionDef state fields, stored `T[]` values, and ordinary reverse relations.
+- Added TripSlayer Program and real VS Code Host coverage for all compiler-accepted entities.
+
+### 中文
+
+- 对齐 Entity Schema 诊断与 schemaBuilder：兼容继承 ActionDef 状态字段、存储型 `T[]` 值和普通反向关系。
+- 使用 TripSlayer Program 和真实 VS Code Host 覆盖全部编译器可接受实体。
 
 ## [3.3.1] - 2026-07-22
 
-- Fixed i18n hover Markdown so every locale value renders on its own line while preserving clickable locale definitions.
-- Added real Extension Host assertions for Render, `this.t()`, XML, and WXML locale line breaks.
+### English
+
+- Fixed i18n hover Markdown so every locale value renders on its own line while preserving clickable definitions.
+- Added real Host assertions for Render, `this.t()`, XML, and WXML line breaks.
+
+### 中文
+
+- 修复 i18n 悬浮 Markdown，让每个语言值独占一行并保留可点击定义。
+- 为 Render、`this.t()`、XML 和 WXML 换行补充真实 Host 断言。
 
 ## [3.3.0] - 2026-07-22
 
-- Added cached tsserver diagnostics for direct `src/entities/*.ts(x)` files, covering Schema inheritance, attributes, Action/Relation definitions, locale, indexes, metadata, and reverse pointers with multiple precise `TS93xx` results per file.
-- Added inferred-project discovery, dependency Schema resolution, nested Oak project isolation, locale-aware cache invalidation, and visible analysis fallback diagnostics without changing schemaBuilder.
-- Added real VS Code Host coverage for positive/negative entities, cross-file cycles and conflicts, nested projects, unsaved edits, TypeScript 7 fallback, installed VSIX layout, and a warm 120-entity performance contract.
+### English
+
+- Added cached tsserver diagnostics for direct `src/entities/*.ts(x)` files, covering Schema inheritance, attributes, actions, relations, locale, indexes, metadata, and reverse pointers.
+- Added inferred-project discovery, dependency Schema resolution, nested-project isolation, locale invalidation, and visible fallback diagnostics without changing schemaBuilder.
+- Added positive/negative, multi-project, unsaved-edit, TypeScript 7 fallback, installed-VSIX, and performance coverage.
+
+### 中文
+
+- 为直接的 `src/entities/*.ts(x)` 新增缓存式 tsserver 诊断，覆盖 Schema 继承、属性、Action、Relation、locale、索引、元数据和反向指针。
+- 在不修改 schemaBuilder 的前提下支持 inferred project、依赖 Schema、多项目隔离、语言失效和可见降级诊断。
+- 补充正反、多项目、未保存编辑、TypeScript 7 fallback、已安装 VSIX 和性能测试。
 
 ## [3.2.8] - 2026-07-22
 
-- Preserved precise Oak runtime WXML types such as `oakFullpath: string` when an editor TypeScript program cannot resolve the `WechatMiniprogram` property constraint.
+### English
+
+- Preserved Oak runtime WXML types such as `oakFullpath: string` when WeChat property constraints cannot be resolved.
 - Fixed generated Render unions containing function and constructor signatures so they no longer emit TS1385 or TS1386.
-- Added real Extension Host coverage for runtime WXML hover and diagnostics.
+- Added real Host coverage for runtime WXML hover and diagnostics.
+
+### 中文
+
+- 当微信属性约束无法解析时，仍保留 `oakFullpath: string` 等 Oak runtime WXML 类型。
+- 修复包含函数或构造签名的 Render 联合类型，避免生成 TS1385/TS1386。
+- 补充 runtime WXML 悬浮和诊断的真实 Host 测试。
 
 ## [3.2.7] - 2026-07-21
 
-- Added a reproducible real Extension Host performance matrix with structured cold/warm/cache-refresh samples for XML, WXML, Render, LESS, i18n, commands, decorations, and multi-project workflows.
-- Cached and coalesced i18n link resolution, reducing background link work by 48% and TypeScript definition requests by 25% in the complex workspace fixture.
-- Bypassed virtual TypeScript requests for metadata-owned tag/native completions, coalesced duplicate diagnostics, and removed redundant metadata reload analysis; the complete fixture improved by 9.1% without weakening type checking or navigation.
+### English
+
+- Added a reproducible Extension Host performance matrix for XML, WXML, Render, LESS, i18n, commands, decorations, and multi-project workflows.
+- Cached and coalesced i18n link resolution, reducing background work and TypeScript definition requests.
+- Removed redundant virtual TypeScript and metadata work, improving the complete fixture by 9.1%.
+
+### 中文
+
+- 新增可复现的 Extension Host 性能矩阵，覆盖 XML、WXML、Render、LESS、i18n、命令、装饰和多项目流程。
+- 缓存并合并 i18n 链接解析，减少后台工作和 TypeScript definition 请求。
+- 移除重复虚拟 TypeScript 与 metadata 工作，完整复杂 fixture 提升 9.1%。
 
 ## [3.2.6] - 2026-07-21
 
-- Resolved recursive Render LESS imports through the nearest TypeScript project's `baseUrl` and `paths`, including extended tsconfig files and exact/wildcard alias pairs.
-- Preserved local and imported CSS Module classes, source definitions, and cache invalidation dependencies when a LESS file imports aliased framework styles.
-- Applied JSX ancestor scopes consistently to dot access and static bracket access such as `Styles['article-selected']`, while leaving dynamic indexes unchanged.
+### English
+
+- Resolved recursive Render LESS imports through the nearest TypeScript project's `baseUrl` and `paths`, including extended configs and exact/wildcard aliases.
+- Preserved local/imported classes, source definitions, and invalidation dependencies.
+- Applied JSX ancestor scopes consistently to dot and static bracket access.
+
+### 中文
+
+- 通过最近 TypeScript 项目的 `baseUrl` 与 `paths` 递归解析 Render LESS import，支持继承配置和精确/通配别名。
+- 保留本地/导入 class、源码定义和依赖失效。
+- 对点访问和静态方括号访问统一应用 JSX 祖先作用域。
 
 ## [3.2.5] - 2026-07-21
 
-- Propagated Render LESS selector scopes from local JSX array initializers and `array.push(...)` producers to every statically resolved JSX insertion site.
-- Preserved diagnostics when the same local JSX container is rendered both inside and outside the required selector scope.
-- Removed the valid `btnWechatPay` and `btnItem` false positives in `oak-pay-business` while retaining unrelated real missing/scope diagnostics.
+### English
+
+- Propagated Render LESS scopes from local JSX arrays and `array.push(...)` producers to resolved insertion sites.
+- Preserved diagnostics when a container is rendered both inside and outside the required scope.
+- Removed valid `btnWechatPay` and `btnItem` false positives while retaining real errors.
+
+### 中文
+
+- 将本地 JSX 数组和 `array.push(...)` 生产者的 Render LESS 作用域传播到静态可解析的插入点。
+- 同一容器同时在合法与非法作用域渲染时继续保留诊断。
+- 消除合法 `btnWechatPay`、`btnItem` 误报，同时保留真实错误。
 
 ## [3.2.4] - 2026-07-21
 
-- Propagated Render LESS selector scopes through reachable local function, arrow, memo, and ordinary JSX helper call chains.
-- Kept mixed valid/invalid helper call sites type-safe through union receivers, while excluding event-handler calls from rendered DOM contexts.
-- Added Oak CLI coverage and real VS Code Host regression tests for multi-level helpers, direct-child selectors, mapped JSX calls, and invalid call sites.
+### English
+
+- Propagated Render LESS scopes through reachable local function, arrow, memo, and ordinary JSX helper call chains.
+- Kept mixed valid/invalid helper sites type-safe through union receivers and excluded event handlers from DOM contexts.
+- Added Oak CLI and real Host regression coverage for helper chains and selector scopes.
+
+### 中文
+
+- 通过可达的本地函数、箭头函数、memo 和普通 JSX helper 调用链传播 Render LESS 作用域。
+- 使用联合 receiver 保持合法/非法混合调用点的类型安全，并排除事件处理器调用。
+- 补充 helper 调用链和 selector 作用域的 Oak CLI 与真实 Host 回归测试。
 
 ## [3.2.3] - 2026-07-21
 
-- Preserved compound selectors plus descendant, direct-child, adjacent-sibling, and general-sibling combinators in Render LESS type injection.
-- Added branch-accurate `:is`, `:where`, compound `:not`, `:local`, and `:global` handling with TypeScript interface inheritance, unions, and intersections.
-- Added Fragment-aware and conditional JSX selector matching, Vite-compatible camelCase class aliases, and precise LESS navigation for those aliases.
+### English
+
+- Preserved compound selectors and descendant, child, adjacent-sibling, and general-sibling combinators in Render LESS types.
+- Added branch-accurate `:is`, `:where`, compound `:not`, `:local`, and `:global` handling with interfaces, unions, and intersections.
+- Added Fragment/conditional JSX matching, camelCase aliases, and precise LESS navigation.
+
+### 中文
+
+- 在 Render LESS 类型中保留复合选择器以及后代、子代、相邻兄弟和普通兄弟组合关系。
+- 使用 interface、联合和交叉类型精确处理 `:is`、`:where`、复合 `:not`、`:local` 和 `:global`。
+- 新增 Fragment/条件 JSX 匹配、camelCase 别名和精确 LESS 跳转。
 
 ## [3.2.2] - 2026-07-21
 
-- Fixed nested LESS scope lookup so deep JSX descendants retain root classes and every satisfied parent selector scope.
-- Kept classes from unsatisfied selector branches unavailable, preserving precise TypeScript completion and `TS2339` diagnostics.
-- Added real VS Code coverage for using a root `.noData` class inside a `container2/list/avatar` subtree.
+### English
+
+- Fixed nested LESS lookup so deep JSX descendants retain root classes and every satisfied parent scope.
+- Kept unsatisfied selector branches unavailable and preserved `TS2339` diagnostics.
+- Added real Host coverage for root classes inside deep subtrees.
+
+### 中文
+
+- 修复嵌套 LESS 查找，使深层 JSX 后代仍能访问根 class 和所有已满足的父级作用域。
+- 未满足的 selector 分支继续不可用并保留 `TS2339`。
+- 补充深层子树使用根 class 的真实 Host 测试。
 
 ## [3.2.1] - 2026-07-20
 
-- Fixed Ctrl+click on a LESS default import identifier or module path so it opens the real `.less` file instead of a memory-only virtual TypeScript module.
-- Renamed generated LESS scope interfaces to readable `OakLessType_<classPath>` names while preserving collision-safe full paths.
-- Added generated `*.__oak_less_module_*.ts` files to `node_modules/.cache/oak-render-debug` when Render debug output is enabled.
+### English
+
+- Fixed Ctrl+click on LESS imports so it opens the real file instead of a memory-only TypeScript module.
+- Renamed generated scope interfaces to readable `OakLessType_<classPath>` names.
+- Added virtual LESS modules to the Render debug cache.
+
+### 中文
+
+- 修复 LESS import 的 Ctrl+点击，使其打开真实文件而不是内存虚拟 TypeScript 模块。
+- 将生成作用域接口改为可读的 `OakLessType_<classPath>` 名称。
+- 将虚拟 LESS 模块加入 Render debug 缓存。
 
 ## [3.2.0] - 2026-07-20
 
-- Added precise TypeScript CSS Module types for LESS imports in standard Oak Render files, including completion, diagnostics, hover declarations, and multi-definition navigation.
-- Preserved nested LESS selector scope through JSX ancestors instead of flattening child classes into the root `Styles` object.
-- Added the matching Oak CLI `--check-style-less` build check for tscBuilder and Vite diagnostics while keeping it disabled by default during compilation.
-- Completed localization for extension-owned TypeScript compatibility messages, component metadata, and Render i18n diagnostics.
+### English
+
+- Added precise TypeScript CSS Module types for LESS imports in standard Oak Render files.
+- Preserved nested selector scope through JSX ancestors instead of flattening classes.
+- Added the Oak CLI `--check-style-less` build check and completed localization for editor-owned TypeScript and i18n messages.
+
+### 中文
+
+- 为标准 Oak Render 的 LESS import 新增精确 TypeScript CSS Module 类型。
+- 通过 JSX 祖先保留嵌套 selector 作用域，不再扁平化所有 class。
+- 新增 Oak CLI `--check-style-less` 编译检查，并补全编辑器 TypeScript/i18n 文案本地化。
 
 ## [3.1.3] - 2026-07-20
 
-- Fixed i18n hover and navigation to target the static key argument instead of the `t` function name.
-- Preserved the default TypeScript hover and definition behavior for `t` and `this.t` themselves.
-- Underlined the complete key text and kept locale JSON links available from the key.
+### English
+
+- Moved i18n hover, underline, and navigation to the static key argument instead of the `t` function name.
+- Preserved default TypeScript behavior for `t` and `this.t` themselves.
+
+### 中文
+
+- 将 i18n 悬浮、下划线和跳转定位到静态 key 参数，而不是 `t` 函数名。
+- 保留 `t` 与 `this.t` 自身默认的 TypeScript 行为。
 
 ## [3.1.2] - 2026-07-20
 
-- Added clickable locale JSON definitions, Ctrl+click navigation, and solid underlines for static `t(...)` calls.
-- Added i18n diagnostics, hover links, definitions, and underlines for `this.t(...)` in OakComponent index files.
-- Cached OakComponent detection by TypeScript project version to avoid repeated editor analysis.
+### English
+
+- Added clickable locale JSON definitions, Ctrl+click navigation, and solid underlines for static `t(...)` keys.
+- Added matching support for `this.t(...)` in OakComponent index files.
+- Cached OakComponent detection by TypeScript project version.
+
+### 中文
+
+- 为静态 `t(...)` key 新增可点击 locale JSON 定义、Ctrl+点击跳转和实线下划线。
+- 在 OakComponent `index.ts` 中为 `this.t(...)` 提供相同能力。
+- 按 TypeScript project version 缓存 OakComponent 识别。
 
 ## [3.1.1] - 2026-07-20
 
-- Reduced repeated Render contract analysis across Web, Web PC, and Native platforms.
-- Avoided unnecessary TypeScript project graph updates when virtual Render scripts are unchanged.
-- Improved watch-mode Render analysis reuse and added real multi-project editor responsiveness coverage.
+### English
+
+- Reduced repeated Render contract analysis across platforms.
+- Avoided unnecessary TypeScript project graph updates when virtual scripts are unchanged.
+- Improved watch-mode reuse and real multi-project responsiveness coverage.
+
+### 中文
+
+- 减少多平台之间重复的 Render contract 分析。
+- 虚拟脚本未变化时避免不必要的 TypeScript project graph 更新。
+- 改进 watch 模式复用并补充真实多项目响应测试。
 
 ## [3.1.0] - 2026-07-19
 
-- Added cached i18n diagnostics for open Web, Web PC, Native, XML, and WXML render files.
-- Added locale-value hover for `t(...)`, including local, common namespace, and entity locale keys.
-- Added project-isolated XML/WXML virtual `ctx.t(...)` checking with exact source mapping.
-- Added a detailed first-line XML diagnostic when TypeScript template analysis crashes because of excessively recursive types.
-- Raised the Oak CLI peer baseline to `5.0.4` and expanded real VS Code multi-project coverage.
+### English
+
+- Added cached i18n diagnostics and locale hover for open Render, XML, and WXML files.
+- Added project-isolated virtual `ctx.t(...)` checking with exact source maps.
+- Added a detailed first-line XML diagnostic for excessively recursive TypeScript analysis.
+- Expanded real VS Code multi-project coverage.
+
+### 中文
+
+- 为已打开的 Render、XML 和 WXML 新增缓存式 i18n 诊断与语言值悬浮。
+- 新增按项目隔离的虚拟 `ctx.t(...)` 检查和精确 source map。
+- TypeScript 分析因类型递归过深崩溃时，在 XML 第一行显示详细诊断。
+- 扩充真实 VS Code 多项目测试。
 
 ## [3.0.1] - 2026-07-19
 
-- Fixed render destructuring completion for `props.data` and `props.methods`, including empty binding patterns.
-- Mapped render member definitions to concrete `data`, `formData`, `properties`, and `methods` declarations in `index.ts`.
-- Updated the bundled Oak CLI workspace to `5.0.4`.
+### English
+
+- Fixed Render destructuring completion for `props.data` and `props.methods`.
+- Mapped member definitions to concrete `data`, `formData`, `properties`, and `methods` declarations.
+- Updated the bundled Oak CLI baseline.
+
+### 中文
+
+- 修复 `props.data` 与 `props.methods` 的 Render 解构补全。
+- 将成员定义映射到具体的 `data`、`formData`、`properties` 和 `methods` 声明。
+- 更新内置 Oak CLI 基线。
 
 ## [3.0.0] - 2026-07-19
 
-- Established `oak-assistant-new` as the standalone source repository and unique Marketplace name for `oak-team.oak-assistant-new`.
-- Added Oak CLI-backed render props inference for Web, Web PC, and Native render files.
-- Added tolerant WXML parsing, virtual TSX diagnostics, literal prop completion, and debug artifacts.
-- Added first-definition LESS declaration previews while preserving multi-definition navigation.
+### English
+
+- Established `oak-assistant-new` as the standalone source repository and Marketplace identity.
+- Added Oak CLI-backed Render props inference, tolerant WXML parsing, virtual TSX diagnostics, literal prop completion, debug artifacts, and LESS previews.
 - Renamed the Marketplace display name to `Oak Assistant (oak-team)`.
+
+### 中文
+
+- 确立 `oak-assistant-new` 独立源码仓库和 Marketplace 身份。
+- 新增 Oak CLI 驱动的 Render props 推导、容错 WXML parser、虚拟 TSX 诊断、字面量属性补全、debug 产物和 LESS 预览。
+- Marketplace 显示名改为 `Oak Assistant (oak-team)`。
 
 ## [2.0.4] - 2026-07-19
 
+### English
+
 - Rebuilt the extension around Oak CLI's shared TypeScript tooling.
-- Added XML/WXML diagnostics, formatting, completion, navigation, semantic highlighting, and tolerant WXML parsing.
-- Added inferred render props for Web, Web PC, and Native Oak components.
-- Restored the official `oak-team.oak-assistant` Marketplace identity.
+- Added XML/WXML diagnostics, formatting, completion, navigation, semantic highlighting, tolerant parsing, and inferred Render props.
+- Restored the official Oak Team Marketplace identity used at that stage.
+
+### 中文
+
+- 基于 Oak CLI 共享 TypeScript 工具重建插件。
+- 新增 XML/WXML 诊断、格式化、补全、跳转、语义高亮、容错解析和 Render props 推导。
+- 恢复当时使用的 Oak Team 官方 Marketplace 身份。
