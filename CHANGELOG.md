@@ -4,6 +4,12 @@ All notable changes to the "oak-assistant" extension are documented in this file
 
 ## [Unreleased]
 
+## [3.7.1] - 2026-07-25
+
+- Fixed reused Render contracts being generated beside dependency source files, which could add an external `src/components/**/index.__oak_render_*_types.ts` root file and trigger TS6059 in consuming projects with `rootDir`.
+- Kept virtual contracts beside the consuming wrapper while preserving hover, completion, diagnostics, source maps, debug artifacts, and definitions against the final reused component source.
+- Added strict `rootDir`, external package junction, multi-level reuse, normal TypeScript Host, TypeScript 7 fallback, Render, and XML/WXML regression coverage.
+
 ## [3.7.0] - 2026-07-25
 
 - Added recursive Oak component source reuse from published `src/components/**/index.ts` across Web, Mini Program, Native, Desktop, Render props, and XML/WXML TypeScript analysis, while preserving each consuming component's local Render, config, styles, and locales.
