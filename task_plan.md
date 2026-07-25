@@ -35,6 +35,15 @@
 - [completed] P3：提交并推送 Oak CLI 修复、插件 Host 测试和发布元数据，创建并推送 `v3.7.1` 注释 tag。
 - [completed] P4：使用已配置凭据发布 Marketplace，并确认目标仓库干净同步。
 
+## 2026-07-25 Oak Assistant 3.7.2 发布
+
+### 阶段
+
+- [completed] P1：审查并更新 README、CHANGELOG 和能力文档，补齐当前组件复用、内置 Oak CLI runtime、Render/LESS/SCSS/i18n、debug 和 TypeScript 版本说明。
+- [completed] P2：将全部维护中的 Change Log 版本改为 English/中文双语，并新增 README/版本一致性契约。
+- [completed] P3：版本由 `3.7.1` 升至 `3.7.2`，同步 manifest、lockfile、安装示例和 Marketplace 契约。
+- [completed] P4：完整契约 `213/213`、VSIX 内容核验和 Marketplace 发布完成；`v3.7.2` tag 已推送。
+
 ## 2026-07-25 统一复用组件虚拟 index.ts
 
 ### 目标

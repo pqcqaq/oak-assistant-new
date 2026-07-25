@@ -18,6 +18,15 @@
 - `npm run test:contracts` 为 212/212 通过；`npm run package:vsix` 生成并核验 `oak-assistant-new-3.7.1.vsix`（7.67 MB），包内 manifest 为 `oak-team.oak-assistant-new@3.7.1`，包含修复后的内置 Oak CLI Render/componentReuse runtime。
 - `npm run publish:marketplace` 成功发布 `oak-team.oak-assistant-new v3.7.1`；注释 tag `v3.7.1` 已推送。VSCE 的 bundling/文件数提示为既有性能建议，不影响发布成功。
 
+## 2026-07-25：Oak Assistant 3.7.2 发布
+
+- README 已补充中英文入口、当前能力重点、Marketplace 安装命令、TypeScript 版本要求、内置 Oak CLI runtime 边界、组件源码复用和 rootDir 合同说明。
+- `CHANGELOG.md` 的全部维护版本已改为 English/中文双语，覆盖 `2.0.4` 至 `3.7.2`；新增 Marketplace 文档契约，确保每个版本同时包含两种语言且 README 版本与 manifest 一致。
+- `docs/capabilities.md` 已更新至 `3.7.2`，修正发布包 Render `.d.ts` 恢复和运行时动态加载工作区 Oak CLI 的过期描述。
+- 文档契约先真实红灯（缺少 `## 中文说明`/`## English Overview`），修复后 `npm run test:contracts` 为 213/213 通过。
+- `npm run package:vsix` 生成并核验 `oak-assistant-new-3.7.2.vsix`（7.68 MB）；包内 README 25.42 KB、Change Log 17.08 KB，manifest 为 `oak-team.oak-assistant-new@3.7.2`。
+- `npm run publish:marketplace` 成功发布 `oak-team.oak-assistant-new v3.7.2`；发布提交 `d315c48 chore: release 3.7.2` 已推送，注释 tag `v3.7.2` 已推送。
+
 ## 2026-07-25：Oak Assistant 3.7.0 发布
 
 - 已确认 VSIX 固定打包 Oak CLI runtime，Marketplace `3.6.0` 不会自动获得新的 `componentReuse` 能力；本次按新增功能发布 `3.7.0`。
