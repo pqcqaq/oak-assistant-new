@@ -11,6 +11,13 @@
 - 真实 VS Code 1.129 normal/TS7 fallback Host 均通过，复用 Render 与 XML 的精确类型、补全、诊断、定义跳转保持正常，并明确无 TS6059。TripSlayer `npm run build:es` 已不再出现依赖源码目录下的虚拟合同 TS6059，但仍有任务前的业务 EntityDict 错误和 XML warning。
 - 全量 Render 门禁曾因一条旧断言把 `indexFileName` 误当最终源码而报 69/70；更新期望后受影响用例 2/2 通过，既有报告覆盖率为行 95.21%、函数 98.10%、分支 88.63%。
 
+## 2026-07-25：Oak Assistant 3.7.1 发布
+
+- Oak CLI rootDir 修复提交 `2dad62d` 已推送至 `dev`；插件真实 Host fixture 与追踪文档提交 `3f225bb` 已推送至 `main`。
+- 插件版本已由 `3.7.0` 升至 `3.7.1`，CHANGELOG、README、package lock 和 Marketplace 版本契约同步；发布提交为 `22aabcb chore: release 3.7.1`。
+- `npm run test:contracts` 为 212/212 通过；`npm run package:vsix` 生成并核验 `oak-assistant-new-3.7.1.vsix`（7.67 MB），包内 manifest 为 `oak-team.oak-assistant-new@3.7.1`，包含修复后的内置 Oak CLI Render/componentReuse runtime。
+- `npm run publish:marketplace` 成功发布 `oak-team.oak-assistant-new v3.7.1`；注释 tag `v3.7.1` 已推送。VSCE 的 bundling/文件数提示为既有性能建议，不影响发布成功。
+
 ## 2026-07-25：Oak Assistant 3.7.0 发布
 
 - 已确认 VSIX 固定打包 Oak CLI runtime，Marketplace `3.6.0` 不会自动获得新的 `componentReuse` 能力；本次按新增功能发布 `3.7.0`。

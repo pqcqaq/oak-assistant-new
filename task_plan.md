@@ -26,6 +26,15 @@
 | --- | ---: | --- |
 | 首次并行只读审计脚本存在 JavaScript 字符串语法错误 | 1 | 命令均未执行；拆成简单独立调用继续，未修改文件 |
 
+## 2026-07-25 Oak Assistant 3.7.1 发布
+
+### 阶段
+
+- [completed] P1：按 patch 版本从 `3.7.0` 升至 `3.7.1`，同步 manifest、lockfile、README、CHANGELOG 和 Marketplace 版本契约。
+- [completed] P2：执行完整插件契约、VSIX 打包和包内 manifest/Oak CLI runtime 核验。
+- [completed] P3：提交并推送 Oak CLI 修复、插件 Host 测试和发布元数据，创建并推送 `v3.7.1` 注释 tag。
+- [completed] P4：使用已配置凭据发布 Marketplace，并确认目标仓库干净同步。
+
 ## 2026-07-25 统一复用组件虚拟 index.ts
 
 ### 目标
