@@ -27,6 +27,13 @@
 - `npm run package:vsix` 生成并核验 `oak-assistant-new-3.7.2.vsix`（7.68 MB）；包内 README 25.42 KB、Change Log 17.08 KB，manifest 为 `oak-team.oak-assistant-new@3.7.2`。
 - `npm run publish:marketplace` 成功发布 `oak-team.oak-assistant-new v3.7.2`；发布提交 `d315c48 chore: release 3.7.2` 已推送，注释 tag `v3.7.2` 已推送。
 
+## 2026-07-25：Oak Assistant 3.7.3 发布
+
+- 在真实 TripSlayer `pure` Profile 中复现 `src/components/common` 右键菜单缺失；确认 VS Code Windows `resourcePath` 使用反斜杠，而 manifest 仅匹配正斜杠。
+- Explorer 菜单条件已同时匹配 Windows/POSIX 路径，并增加 `src/components`、`src/pages` 正例及 `src/entities` 反例契约。
+- 修复后完整契约和真实 VS Code 1.129 normal/TS7 Host 均通过；版本、README、双语 CHANGELOG、lockfile 与 Marketplace 契约同步为 `3.7.3`。
+- 发布提交 `361823b chore: release 3.7.3`、tag `v3.7.3` 已推送；Marketplace 已确认在线版本为 `oak-team.oak-assistant-new v3.7.3`。
+
 ## 2026-07-25：Oak Assistant 3.7.0 发布
 
 - 已确认 VSIX 固定打包 Oak CLI runtime，Marketplace `3.6.0` 不会自动获得新的 `componentReuse` 能力；本次按新增功能发布 `3.7.0`。

@@ -44,6 +44,15 @@
 - [completed] P3：版本由 `3.7.1` 升至 `3.7.2`，同步 manifest、lockfile、安装示例和 Marketplace 契约。
 - [completed] P4：完整契约 `213/213`、VSIX 内容核验和 Marketplace 发布完成；`v3.7.2` tag 已推送。
 
+## 2026-07-25 Oak Assistant 3.7.3 发布
+
+### 阶段
+
+- [completed] P1：在真实 Windows VS Code Profile 复现创建 Oak 组件菜单缺失，并确认 `resourcePath` 分隔符不兼容。
+- [completed] P2：修复 Explorer `when` 条件，补齐 Windows/POSIX components/pages 正例与越界目录反例。
+- [completed] P3：同步 `3.7.3` manifest、lockfile、README、双语 CHANGELOG 和版本契约，完成构建与 Host 验证。
+- [completed] P4：提交并推送发布代码与 `v3.7.3`，发布 Marketplace 并在线确认版本。
+
 ## 2026-07-25 统一复用组件虚拟 index.ts
 
 ### 目标
