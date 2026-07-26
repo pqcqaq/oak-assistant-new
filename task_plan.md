@@ -10,8 +10,8 @@
 
 - [completed] B1：完成 Oak CLI 契约、真实 VS Code Host 和真实 general 组件验证，提交并推送 Oak CLI 修复。
 - [completed] B2：更新插件补丁版本、README、双语 CHANGELOG 和发布契约。
-- [in_progress] B3：构建并发布 `oak-team.oak-assistant-new@3.7.5`，核对 VSIX 内置 runtime。
-- [pending] B4：记录发布结果，提交、创建并推送 `v3.7.5` tag，确认仓库干净。
+- [completed] B3：构建并发布 `oak-team.oak-assistant-new@3.7.5`，核对 VSIX 内置 runtime。
+- [completed] B4：记录发布结果，提交、创建并推送 `v3.7.5` tag，确认仓库干净。
 
 ### 遇到的错误
 

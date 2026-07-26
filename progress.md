@@ -5,6 +5,9 @@
 - 插件版本已从 `3.7.4` 更新到 `3.7.5`，README 与双语 CHANGELOG 已同步 Render 显式命名类型 alias 保留能力。
 - 首次发布契约共 215 项，214 项通过；唯一失败是 Marketplace identity 测试仍固定期望 `3.7.4`，已同步为 `3.7.5`。
 - 修正后 Marketplace 定向发布契约 5/5 通过；版本、双语文档、命令命名空间和 staging 行为保持一致。
+- `npm run publish:marketplace` 已成功发布 `oak-team.oak-assistant-new v3.7.5`；VSIX 共 933 个文件、7.69 MB。
+- 已直接检查最终 VSIX：`extension/package.json` 为 `3.7.5`，内置 Oak CLI `renderContract.js` 包含显式命名类型 alias 保留、内联 callable/const assertion 过滤逻辑。
+- annotated tag `v3.7.5` 已指向发布提交 `6c60381` 并推送到远端。
 
 ## 2026-07-26：Render 显式类型 alias 保留
 
