@@ -1,5 +1,18 @@
 # 虚拟 TSX 框架类型重构计划
 
+## 2026-07-26 Oak Assistant 3.7.4 发布
+
+### 目标
+
+将 npm 小程序组件属性恢复和资源管理器创建命令修复作为补丁版本 `3.7.4` 发布，并保证 CLI、业务包和插件仓库全部提交、推送、干净同步。
+
+### 阶段
+
+- [completed] P1：审计三个仓库差异，确认额外修复为 Explorer 所选资源数组参数兼容。
+- [completed] P2：同步 manifest、lockfile、README、双语 CHANGELOG 与发布契约，完整契约 `215/215` 通过。
+- [completed] P3：提交并推送 Oak CLI、oak-general-business 与 Oak Assistant 改动。
+- [completed] P4：生成 7.69 MB VSIX，发布 Marketplace，并创建、推送 `v3.7.4` 注释 tag。
+
 ## 2026-07-26 小程序 npm 组件属性类型恢复
 
 ### 目标

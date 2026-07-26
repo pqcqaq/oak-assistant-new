@@ -1,5 +1,12 @@
 # oak-assistant 进度记录
 
+## 2026-07-26：Oak Assistant 3.7.4 发布
+
+- 合并发布 npm 小程序组件属性恢复与资源管理器 `Create OakComponent` 参数修复；版本、lockfile、README、双语 CHANGELOG 和 Marketplace 契约同步为 `3.7.4`。
+- 发布前完整契约 `215/215` 通过；此前最终真实 VS Code 1.129 normal/TS7 Host 均通过。
+- 生成 `oak-assistant-new-3.7.4.vsix`（7.69 MB），Marketplace 已成功发布 `oak-team.oak-assistant-new v3.7.4`。
+- 发布提交 `5be5566 chore: release 3.7.4` 已推送；注释 tag `v3.7.4` 已推送。
+
 ## 2026-07-26：小程序 npm 组件属性类型恢复
 
 - 用户在 `oak-general-business/src/components/address/list/index.xml` 复现：`t-cell` hover 能识别来源 `@oak-frontend-base/miniprogram_npm/tdesign/cell/cell`，但显示“没有已声明的属性”。
