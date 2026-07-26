@@ -1,5 +1,18 @@
 # oak-assistant 进度记录
 
+## 2026-07-26：小程序 npm 组件属性类型恢复
+
+- 用户在 `oak-general-business/src/components/address/list/index.xml` 复现：`t-cell` hover 能识别来源 `@oak-frontend-base/miniprogram_npm/tdesign/cell/cell`，但显示“没有已声明的属性”。
+- 已建立 T1-T4 计划；先检查真实组件声明与 metadata 解析路径并运行一次修复前 Host，最终只再运行一次 Host。
+- 已定位两段根因：包路径解析忽略 `package.json.miniprogram`，native 属性解析只支持内联 `Component({ properties })`，不支持 TDesign class + imported props。
+- 修复前 `npm run test:vscode` 已真实启动 VS Code 1.129：所有既有套件通过后，在 `tDesignComponentCompletions.includes('title')` 处退出 1；`t-cell` 标签存在但 imported props 缺失，T1 红灯成立。
+- Oak CLI 已新增编译到 `lib` 的公共 `wechat-mp/shared/component-properties` API；原 `xml-props.js` 的 Babel 内联解析已删除，构建与插件共同调用 TS 实现。
+- 公共分析支持 `OakComponent`、`Component`、class field/`this.properties`、相对 import、named re-export、spread、`Object.assign`、事件、`externalClasses`、循环与最大深度保护，并把递归 props 文件加入 `watchFiles`。
+- npm 组件解析同时支持 `package.json.miniprogram` 和 `/npm_components/...` 产物路径；插件定向契约覆盖 TDesign 发布结构、多项目隔离，Oak CLI 定向 24 项全部通过。
+- 真实 `oak-general-business/address/list/index.xml` 已读取官方 `tdesign-miniprogram@1.15.3`：`t-cell` 恢复 13 个属性及 `click` 事件，其中包括 `align`、`arrow`、`description`、`title`。
+- 最终 Oak CLI `test:plugins` 通过 515/515；Oak Assistant 完整契约通过。
+- 最终 `npm run test:vscode` 真实启动 VS Code 1.129 Extension Host 和 TS7 fallback Host，`TDesign class component imported props expose completion and hover` 通过，两个 Host 均退出 0。
+
 ## 2026-07-25：复用 Render 合同 rootDir 修复
 
 - 已用真实 TripSlayer debug 虚拟文件确认：`web.pc.__oak_render.tsx` 错误 import `oak-general-business/src/components/mobile/upsert/index.__oak_render_web_pc_types`，该虚拟合同被加入 TripSlayer Program 后越过 `rootDir`，产生 TS6059。

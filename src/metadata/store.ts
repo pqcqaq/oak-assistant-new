@@ -78,6 +78,17 @@ function isString(value: string | undefined): value is string {
     return typeof value === 'string' && value.length > 0;
 }
 
+function getFileMtime(
+    fileSystem: FileSystemLike,
+    filePath: string
+): number | undefined {
+    try {
+        return fileSystem.statSync?.(filePath)?.mtimeMs;
+    } catch (_error) {
+        return undefined;
+    }
+}
+
 function loadMetadataFile(
     filePath: string,
     fileSystem: FileSystemLike = fs
@@ -380,6 +391,7 @@ class MetadataStore {
     readonly metadataDocuments = new Map<string, NormalizedMetadataDocument>();
     readonly configuredComponentsByFile = new Map<string, {
         configFilePath: string;
+        dependencyMtimes: Map<string, number | undefined>;
         mtimeMs?: number;
         components: Map<string, ComponentMetadata>;
     }>();
@@ -565,11 +577,14 @@ class MetadataStore {
             return new Map();
         }
         const cacheKey = normalizePath(document.uri.fsPath);
-        const mtimeMs = this.fileSystem.statSync?.(configFilePath)?.mtimeMs;
+        const mtimeMs = getFileMtime(this.fileSystem, configFilePath);
         const cached = this.configuredComponentsByFile.get(cacheKey);
         if (
             cached?.configFilePath === configFilePath &&
-            cached.mtimeMs === mtimeMs
+            cached.mtimeMs === mtimeMs &&
+            Array.from(cached.dependencyMtimes).every(([filePath, dependencyMtime]) => (
+                getFileMtime(this.fileSystem, filePath) === dependencyMtime
+            ))
         ) {
             return cached.components;
         }
@@ -582,6 +597,14 @@ class MetadataStore {
         this.configuredComponentsByFile.set(cacheKey, {
             components,
             configFilePath,
+            dependencyMtimes: new Map(
+                Array.from(components.values())
+                    .flatMap((component) => component.watchFiles || [])
+                    .map((filePath) => [
+                        filePath,
+                        getFileMtime(this.fileSystem, filePath),
+                    ])
+            ),
             mtimeMs,
         });
         return components;

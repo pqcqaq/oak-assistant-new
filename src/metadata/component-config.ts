@@ -2,13 +2,14 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as ts from 'typescript';
 import type {
-    ComponentEvent,
     ComponentGenericMetadata,
     ComponentKind,
     ComponentMetadata,
-    ComponentProp,
     FileSystemLike,
 } from '../types';
+import { requireWechatMpShared } from '../support/shared';
+
+const componentProperties = requireWechatMpShared('component-properties');
 
 const CONFIG_FILE_NAMES = [
     'index.config.ts',
@@ -254,166 +255,6 @@ function collectComponentGenerics(
     });
 }
 
-function findWechatComponentObject(
-    sourceFile: ts.SourceFile
-): ts.ObjectLiteralExpression | undefined {
-    let result: ts.ObjectLiteralExpression | undefined;
-    function visit(node: ts.Node): void {
-        if (
-            ts.isCallExpression(node) &&
-            ts.isIdentifier(node.expression) &&
-            node.expression.text === 'Component' &&
-            node.arguments.length > 0
-        ) {
-            const options = unwrapExpression(node.arguments[0]);
-            if (ts.isObjectLiteralExpression(options)) {
-                result = options;
-                return;
-            }
-        }
-        ts.forEachChild(node, visit);
-    }
-    visit(sourceFile);
-    return result;
-}
-
-function getWechatComponentType(expression: ts.Expression): string | undefined {
-    const value = unwrapExpression(expression);
-    if (!ts.isIdentifier(value)) {
-        return undefined;
-    }
-    const types: Record<string, string> = {
-        Array: 'array',
-        Boolean: 'boolean',
-        Number: 'number',
-        Object: 'object',
-        String: 'string',
-    };
-    return types[value.text];
-}
-
-function getWechatComponentValues(
-    expression: ts.Expression
-): Array<{ name: string }> {
-    const value = unwrapExpression(expression);
-    if (!ts.isObjectLiteralExpression(value)) {
-        return [];
-    }
-    const options = getObjectLiteralProperty(value, 'options');
-    if (!options || !ts.isArrayLiteralExpression(options)) {
-        return [];
-    }
-    return options.elements.flatMap((entry) => (
-        ts.isStringLiteral(entry) || ts.isNoSubstitutionTemplateLiteral(entry)
-            ? [{ name: entry.text }]
-            : []
-    ));
-}
-
-function readStaticStringArray(
-    expression: ts.Expression | undefined
-): string[] {
-    const value = expression && unwrapExpression(expression);
-    if (!value || !ts.isArrayLiteralExpression(value)) {
-        return [];
-    }
-    return value.elements.flatMap((entry) => (
-        ts.isStringLiteral(entry) || ts.isNoSubstitutionTemplateLiteral(entry)
-            ? [entry.text]
-            : []
-    ));
-}
-
-function collectWechatComponentEvents(
-    options: ts.ObjectLiteralExpression
-): ComponentEvent[] {
-    const names = new Set<string>();
-
-    function visit(node: ts.Node): void {
-        if (
-            ts.isCallExpression(node) &&
-            ts.isPropertyAccessExpression(node.expression) &&
-            node.expression.expression.kind === ts.SyntaxKind.ThisKeyword &&
-            node.expression.name.text === 'triggerEvent'
-        ) {
-            const eventName = node.arguments[0] && unwrapExpression(node.arguments[0]);
-            if (
-                eventName &&
-                (ts.isStringLiteral(eventName) ||
-                    ts.isNoSubstitutionTemplateLiteral(eventName)) &&
-                eventName.text
-            ) {
-                names.add(eventName.text);
-            }
-        }
-        ts.forEachChild(node, visit);
-    }
-
-    visit(options);
-    return Array.from(names, (name) => ({ name }));
-}
-
-function extractNativeComponentProperties(
-    sourcePath: string,
-    fileSystem: FileSystemLike
-): {
-    events: ComponentEvent[];
-    externalClasses: string[];
-    props: ComponentProp[];
-} {
-    if (!fileSystem.readFileSync) {
-        return { events: [], externalClasses: [], props: [] };
-    }
-    let source: string;
-    try {
-        source = fileSystem.readFileSync(sourcePath, 'utf8');
-    } catch (_error) {
-        return { events: [], externalClasses: [], props: [] };
-    }
-    const sourceFile = ts.createSourceFile(
-        sourcePath,
-        source,
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.JS
-    );
-    const options = findWechatComponentObject(sourceFile);
-    if (!options) {
-        return { events: [], externalClasses: [], props: [] };
-    }
-    const properties = getObjectLiteralProperty(options, 'properties');
-    const props = properties && ts.isObjectLiteralExpression(properties)
-        ? properties.properties.flatMap((property): ComponentProp[] => {
-            if (!ts.isPropertyAssignment(property)) {
-                return [];
-            }
-            const name = getPropertyName(property.name);
-            if (!name) {
-                return [];
-            }
-            const initializer = unwrapExpression(property.initializer);
-            const declaredType = ts.isObjectLiteralExpression(initializer)
-                ? getObjectLiteralProperty(initializer, 'type')
-                : undefined;
-            const type = getWechatComponentType(initializer) || (
-                declaredType ? getWechatComponentType(declaredType) : undefined
-            );
-            return [{
-                name,
-                type,
-                values: getWechatComponentValues(initializer),
-            }];
-        })
-        : [];
-    return {
-        events: collectWechatComponentEvents(options),
-        externalClasses: readStaticStringArray(
-            getObjectLiteralProperty(options, 'externalClasses')
-        ),
-        props,
-    };
-}
-
 function findSiblingComponentConfigPath(
     templateFilePath: string,
     fileSystem: FileSystemLike = fs
@@ -556,6 +397,16 @@ function resolveConfiguredComponentSource(
 ): string | undefined {
     const fileSystem = options.fileSystem || fs;
     const projectRootPath = findNearestPackageRoot(templateFilePath, fileSystem);
+    const normalizedRequest = request.replace(/\\/gu, '/');
+    const npmComponentMatch = /(?:^|\/)(?:npm_components|node_modules)\/(.+)$/u
+        .exec(normalizedRequest);
+    if (npmComponentMatch) {
+        return resolveConfiguredComponentSource(
+            npmComponentMatch[1],
+            templateFilePath,
+            options
+        );
+    }
     if (request.startsWith('.')) {
         return findComponentSourceFile([
             path.resolve(path.dirname(templateFilePath), request),
@@ -594,12 +445,15 @@ function resolveConfiguredComponentSource(
     if (!packageRootPath) {
         return undefined;
     }
-    return findComponentSourceFile([
-        path.join(packageRootPath, 'src', packageRequest.subPath),
-        path.join(packageRootPath, packageRequest.subPath),
-        path.join(packageRootPath, 'es', packageRequest.subPath),
-        path.join(packageRootPath, 'lib', packageRequest.subPath),
-    ], fileSystem);
+    const packageSource = componentProperties.resolveWechatMpPackageComponentSource(
+        packageRootPath,
+        packageRequest.subPath,
+        {
+            extensions: COMPONENT_SOURCE_EXTENSIONS,
+            fileSystem,
+        }
+    );
+    return packageSource ? path.normalize(packageSource) : undefined;
 }
 
 function inferComponentKind(
@@ -665,18 +519,28 @@ function loadConfiguredComponents(
             ? inferComponentKind(component.request, sourcePath)
             : 'oak';
         const nativeProperties = componentKind === 'native' && sourcePath
-            ? extractNativeComponentProperties(sourcePath, fileSystem)
-            : { events: [], externalClasses: [], props: [] };
+            ? componentProperties.analyzeWechatMpComponentProperties(
+                sourcePath,
+                { fileSystem }
+            )
+            : undefined;
         const generic = genericMetadata.find((entry) => entry.name === component.tagName);
         return {
             componentKind,
             componentPath: component.request,
-            events: nativeProperties.events,
-            externalClasses: nativeProperties.externalClasses,
+            events: nativeProperties?.events || [],
+            externalClasses: nativeProperties?.externalClasses || [],
             generic,
-            props: nativeProperties.props,
+            props: nativeProperties
+                ? Object.values(nativeProperties.props).map((prop) => ({
+                    name: prop.name,
+                    type: prop.type,
+                    values: prop.values || [],
+                }))
+                : [],
             sourcePath,
             tagName: component.tagName,
+            watchFiles: nativeProperties?.watchFiles || [],
         };
     });
 }

@@ -6,6 +6,7 @@ import {
 } from '../../oak-cli-resolver';
 import type { FindOakCliRootOptions } from '../../oak-cli-resolver';
 import type {
+    ComponentPropertiesModule,
     LessClassesModule,
     NativeComponentsModule,
     TemplateChecksModule,
@@ -27,6 +28,10 @@ function findSharedWechatMpRoot(options: FindOakCliRootOptions = {}): string | u
         : undefined;
 }
 
+function requireWechatMpShared(
+    moduleName: 'component-properties',
+    options?: FindOakCliRootOptions
+): ComponentPropertiesModule;
 function requireWechatMpShared(
     moduleName: 'less-classes',
     options?: FindOakCliRootOptions

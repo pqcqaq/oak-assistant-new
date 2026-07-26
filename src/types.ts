@@ -280,6 +280,7 @@ export interface ComponentMetadata {
     externalClasses?: string[];
     generic?: ComponentGenericMetadata;
     componentGenerics?: ComponentGenericMetadata[];
+    watchFiles?: string[];
     [key: string]: unknown;
 }
 
@@ -527,6 +528,38 @@ export interface NativeComponentsModule {
     COMMON_ATTRIBUTES: NativeAttributeDefinition[];
     COMPONENTS: NativeComponentDefinition[];
     [key: string]: unknown;
+}
+
+export interface ComponentPropertiesModule {
+    analyzeWechatMpComponentProperties(
+        filePath: string,
+        options?: {
+            fileSystem?: FileSystemLike;
+            maxDepth?: number;
+            sourceProvider?: (filePath: string) => string | undefined;
+        }
+    ): {
+        analyzable: boolean;
+        complete: boolean;
+        componentKind?: ComponentKind;
+        events: ComponentEvent[];
+        externalClasses: string[];
+        parseError?: string;
+        props: Record<string, ComponentProp & {
+            kebabName: string;
+            type: string;
+        }>;
+        sourcePath?: string;
+        watchFiles: string[];
+    };
+    resolveWechatMpPackageComponentSource(
+        packageRootPath: string,
+        subPath: string,
+        options?: {
+            extensions?: string[];
+            fileSystem?: FileSystemLike;
+        }
+    ): string | undefined;
 }
 
 export interface TemplateChecksModule {

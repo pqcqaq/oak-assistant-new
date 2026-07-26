@@ -63,6 +63,15 @@ function isCreationRequest(value: unknown): value is OakComponentCreationRequest
     );
 }
 
+function isExplorerResourceSelection(value: unknown): value is vscode.Uri[] {
+    return Array.isArray(value) && value.every((item) => (
+        typeof item === 'object'
+        && item !== null
+        && typeof (item as vscode.Uri).fsPath === 'string'
+        && typeof (item as vscode.Uri).scheme === 'string'
+    ));
+}
+
 function createEntityQuickPickItems(
     candidates: OakEntityCandidate[]
 ): EntityQuickPickItem[] {
@@ -194,13 +203,15 @@ async function executeCreateOakComponent(
         return undefined;
     }
     try {
-        const request = providedRequest === undefined
+        const shouldCollectRequest = providedRequest === undefined
+            || isExplorerResourceSelection(providedRequest);
+        const request = shouldCollectRequest
             ? await collectOakComponentCreationRequest(context)
             : isCreationRequest(providedRequest)
                 ? providedRequest
                 : undefined;
         if (!request) {
-            if (providedRequest !== undefined) {
+            if (!shouldCollectRequest) {
                 throw new OakComponentCreationError(
                     'invalid-component-path',
                     'The component creation request is invalid.'
@@ -240,5 +251,6 @@ export {
     collectOakComponentCreationRequest,
     createEntityQuickPickItems,
     executeCreateOakComponent,
+    isExplorerResourceSelection,
     registerCreateOakComponentCommand,
 };

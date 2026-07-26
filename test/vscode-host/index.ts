@@ -1296,6 +1296,27 @@ async function runCreateOakComponentHostSuite(workspacePath, extensionApi) {
     assert.ok(rootCandidates.some((candidate) => candidate.entityName === 'rootDependencyA'));
     assert.ok(rootCandidates.some((candidate) => candidate.entityName === 'rootDependencyB'));
 
+    const explorerUri = vscode.Uri.file(componentsPath);
+    let explorerInvocationSettled = false;
+    const explorerInvocation = vscode.commands.executeCommand(
+        command,
+        explorerUri,
+        [explorerUri]
+    ).finally(() => {
+        explorerInvocationSettled = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const openedComponentPathInput = !explorerInvocationSettled;
+    if (openedComponentPathInput) {
+        await vscode.commands.executeCommand('workbench.action.closeQuickOpen');
+        await explorerInvocation;
+    }
+    assert.equal(
+        openedComponentPathInput,
+        true,
+        'Explorer invocation must open the component path input instead of treating selectedUris as a creation request.'
+    );
+
     const createResult = await vscode.commands.executeCommand(
         command,
         vscode.Uri.file(componentsPath),
@@ -1419,6 +1440,7 @@ async function run() {
         'component-reuse/runtime',
         'component-reuse/runtime/compilerPlugin',
         'wechat-mp/runtime',
+        'wechat-mp/shared/component-properties',
         'wechat-mp/shared/native-components',
         'wechat-mp/shared/less-classes',
         'wechat-mp/shared/template-checks',
@@ -3078,6 +3100,7 @@ async function run() {
     assert.ok(tagCompletions.includes('swiper'));
     assert.ok(tagCompletions.includes('oak-card'));
     assert.ok(tagCompletions.includes('native-popup'));
+    assert.ok(tagCompletions.includes('t-cell'));
     assert.ok(tagCompletions.includes('generic-picker'));
     assert.equal(tagCompletions.includes('unrelated-component'), false);
     console.log('PASS tag completion combines native and current usingComponents tags');
@@ -3717,6 +3740,38 @@ async function run() {
         assert.match(nativeTagHoverText, /show/u);
         assert.doesNotMatch(nativeTagHoverText, /OakTemplateComponent/u);
         console.log('PASS Oak tags use TypeScript hover while native tags retain metadata hover');
+
+        const tDesignComponentCompletions = await getCompletionLabelsAt(
+            document,
+            '<t-cell '
+        );
+        assert.ok(tDesignComponentCompletions.includes('title'));
+        assert.ok(tDesignComponentCompletions.includes('description'));
+        assert.ok(tDesignComponentCompletions.includes('arrow'));
+        const tDesignTagOffset = document.getText().indexOf('<t-cell') + 2;
+        const tDesignTagHoverText = await waitForHoverText(
+            document,
+            tDesignTagOffset,
+            (text) => text.includes('title') && text.includes('arrow'),
+            'TDesign class component imported properties hover'
+        );
+        assert.match(tDesignTagHoverText, /WeChat Component|微信 Component/u);
+        assert.doesNotMatch(
+            tDesignTagHoverText,
+            /No declared props|没有已声明的属性/u
+        );
+        const tDesignTitleOffset = document.getText().indexOf(
+            'title=',
+            document.getText().indexOf('<t-cell')
+        ) + 2;
+        const tDesignTitleHovers = await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            document.uri,
+            document.positionAt(tDesignTitleOffset)
+        );
+        assert.match(getHoverText(tDesignTitleHovers), /title/u);
+        assert.match(getHoverText(tDesignTitleHovers), /string/u);
+        console.log('PASS TDesign class component imported props expose completion and hover');
 
         const invalidOakPropSource = document.getText().replace(
             'oakValue="value"',

@@ -480,3 +480,22 @@
 - 发现真实启动顺序缺陷：`src/support/constants.ts` 在 `activate()` 调用 `initializeI18n(...)` 之前就把补全/hover 文案求值为英文，中文运行时无法刷新。契约红灯已直接按“先加载常量、再切换语言”复现。
 - 修复采用 locale 访问器，不新增刷新总线：导出的常量数组和对象身份保持不变，`detail`、`documentation`、`source`、枚举值说明在读取时使用当前 locale，因此已有 Map/Set 元数据索引无需重建。
 - `package.json.description` 原来硬编码中文且没有使用已有 `%extension.description%`，已纳入 package NLS。
+# 2026-07-26 小程序 npm 组件属性类型恢复
+
+- 初始症状说明 tag/source resolution 已成功，缺口位于属性声明发现或解析，不是 `usingComponents` 标签映射本身完全失败。
+- 目标不能是 TDesign 专用属性表；应复用 Oak CLI 公共组件属性分析，并让编译生成 metadata、插件 Host 与直接 XML 分析得到同一结果。
+- 工作区基线并非全净：插件已有与创建组件/i18n/Host 契约相关的未提交改动；`oak-cli/dev` 与 `oak-general-business/dev` 各领先远端一个提交。后续必须与这些改动共存，不做回退。
+- `address/list/index.config.ts` 将 `t-cell` 映射到 `@oak-frontend-base/miniprogram_npm/tdesign/cell/cell`，插件 hover 已证明 tag/source resolution 成功；但 `oak-frontend-base/src/miniprogram_npm/tdesign/cell` 不存在，属性分析需要继续追踪发布产物或依赖中的真实组件声明。
+- `oak-frontend-base` 的 `src/es/lib`、`package.json` 和 lockfile 均未发现 TDesign；从 general 项目根解析 `@oak-frontend-base/.../tdesign/cell/cell.js` 与 `tdesign-miniprogram/cell/cell.js` 都失败。当前 hover 的“来源”只是配置字符串，不等价于真实组件声明已解析。
+- 对整个 `D:/Develop/Projects/oak` 搜索也没有 TDesign 目录；general 的 TS paths 只把 `@oak-frontend-base/*` 映射到 `node_modules/oak-frontend-base/es/*`，不会凭空映射到 `tdesign-miniprogram`。该组件配置在当前 checkout 中是悬空引用。
+- 修复需要区分两种状态：已解析第三方 `Component({ properties })` 的真实属性与来源无法解析；后者不能继续伪装为“微信 Component 且没有已声明属性”。
+- 插件的 `extractNativeComponentProperties()` 只支持同一 JS 文件里的 `Component({ properties: { ... } })` 内联对象；现有契约与 Host fixture 也仅覆盖这种最简单形态。TDesign 1.15.3 发布 `miniprogram_dist/index.d.ts`，真实组件属性很可能来自独立 props 模块或类字段，当前没有覆盖。
+- 已检查 TDesign 1.15.3 实际包体：`cell/cell.js` 是 `@wxComponent()` class，构造器写入 `this.properties = props`，`props` 从 `./props.js` 默认导入；包入口通过 `package.json.miniprogram = "miniprogram_dist"` 暴露。当前插件既不解析 class/imported props，也不读取 package `miniprogram` 根目录。
+- `cell/props.js` 明确声明 `title`、`description`、`arrow`、`align` 等属性；只要静态跟随一层默认 import，就能恢复完整属性名和大部分 runtime 类型，无需 TDesign 专用硬编码。
+- 修复前 Host fixture 将复刻 TDesign 发布结构：`package.json.miniprogram`、class 构造器 `this.properties = props`、独立 `props.js`。红灯断言覆盖 `t-cell` 的 `title/arrow` 补全、tag hover 和属性 hover，避免简单内联 Component 假阳性。
+- Oak CLI 已通过 `src/vscode/wechatMpShared/<capability>.ts -> internal/<capability>.ts` 和 package exports 暴露稳定公共分析 API；本修复应新增同级 `component-properties`，让 tooling metadata 与插件内置 runtime 共用实现，避免插件继续维护独立解析器。
+- 最终公共边界采用 `component-properties`，不依赖 TDesign 名称或属性表；TDesign 只是验证 fixture。构建侧旧的 300 余行 Babel 属性解析已被公共 API 调用替换。
+- Oak 小程序构建把 npm 文件输出到 `/npm_components/<package>/...`，因此共享包源码配置需使用该产物路径；分析层另外读取 `package.json.miniprogram`，使裸包请求和真实发布目录也能解析。
+- `oak-general-business` 的 address/list 原有 TDesign 路径不仅缺类型，实际文件也不存在。修复后它直接依赖 `tdesign-miniprogram`，该组件的四个真实依赖指向 `/npm_components/tdesign-miniprogram/miniprogram_dist/...`。
+- 扩展检查时发现 address/upsert 还引用了 TDesign 1.15.3 不存在的 `button-group`；这属于既有 UI/依赖迁移问题，不在本次 address/list 类型修复中擅自改写，已撤回对 upsert 和 area picker 的顺手迁移。
+- 插件配置元数据缓存此前只比较 `index.config.*` mtime；现把递归 props `watchFiles` 的 mtime 一并纳入命中条件，修改第三方/本地 props 文件后不会继续返回陈旧属性。

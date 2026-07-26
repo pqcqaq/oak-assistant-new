@@ -165,6 +165,7 @@ function stageOakCliRuntime(): OakCliPackageManifest {
                 './component-reuse/runtime': './lib/vscode/componentReuse/index.js',
                 './component-reuse/runtime/*': './lib/vscode/componentReuse/*.js',
                 './wechat-mp/shared/native-components': './lib/vscode/wechatMpShared/native-components.js',
+                './wechat-mp/shared/component-properties': './lib/vscode/wechatMpShared/component-properties.js',
                 './wechat-mp/shared/less-classes': './lib/vscode/wechatMpShared/less-classes.js',
                 './wechat-mp/shared/template-checks': './lib/vscode/wechatMpShared/template-checks.js',
                 './wechat-mp/shared/wxml-tags': './lib/vscode/wechatMpShared/wxml-tags.js',

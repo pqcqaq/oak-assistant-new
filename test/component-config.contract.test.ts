@@ -146,3 +146,151 @@ test('discovers componentGenerics defaults and abstract tags from CreateComponen
         fs.rmSync(root, { force: true, recursive: true });
     }
 });
+
+test('discovers TDesign-style class props through package miniprogram roots and imports', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oak-mp-component-tdesign-'));
+    const packageRoot = path.join(root, 'app');
+    const templatePath = path.join(
+        packageRoot,
+        'src',
+        'components',
+        'demo',
+        'index.xml'
+    );
+    const tdesignRoot = path.join(
+        packageRoot,
+        'node_modules',
+        'tdesign-miniprogram'
+    );
+    try {
+        writeFile(
+            path.join(packageRoot, 'package.json'),
+            JSON.stringify({ name: 'tdesign-host' })
+        );
+        writeFile(
+            path.join(packageRoot, 'src', 'components', 'demo', 'index.config.ts'),
+            [
+                'export default CreateComponentConfig({',
+                '    mp: { usingComponents: {',
+                "        't-cell': '/npm_components/tdesign-miniprogram/miniprogram_dist/cell/cell',",
+                '    } },',
+                '});',
+            ].join('\n')
+        );
+        writeFile(templatePath, '<t-cell title="Home" arrow />');
+        writeFile(
+            path.join(tdesignRoot, 'package.json'),
+            JSON.stringify({
+                miniprogram: 'miniprogram_dist',
+                name: 'tdesign-miniprogram',
+            })
+        );
+        const commonPropsPath = path.join(
+            tdesignRoot,
+            'miniprogram_dist',
+            'common',
+            'props.js'
+        );
+        const cellPropsPath = path.join(
+            tdesignRoot,
+            'miniprogram_dist',
+            'cell',
+            'props.js'
+        );
+        const cellPath = path.join(
+            tdesignRoot,
+            'miniprogram_dist',
+            'cell',
+            'cell.js'
+        );
+        writeFile(commonPropsPath, 'export const common = { disabled: Boolean };\n');
+        writeFile(cellPropsPath, [
+            "import { common } from '../common/props';",
+            'const props = {',
+            '    ...common,',
+            "    align: { type: String, value: 'middle' },",
+            '    arrow: { type: null, value: false },',
+            '    description: { type: String },',
+            '    title: { type: String },',
+            '};',
+            'export default props;',
+        ].join('\n'));
+        writeFile(cellPath, [
+            "import props from './props';",
+            'export default class Cell {',
+            '    constructor() { this.properties = props; }',
+            "    click() { this.triggerEvent('click'); }",
+            '}',
+        ].join('\n'));
+
+        const components = loadConfiguredComponents(templatePath);
+        const cell = components.find((component) => component.tagName === 't-cell');
+        assert.equal(cell?.componentKind, 'native');
+        assert.equal(cell?.sourcePath, cellPath);
+        assert.deepEqual(
+            cell?.props?.map((prop) => prop.name).sort(),
+            ['align', 'arrow', 'description', 'disabled', 'title']
+        );
+        assert.equal(
+            cell?.props?.find((prop) => prop.name === 'title')?.type,
+            'string'
+        );
+        assert.deepEqual(cell?.events, [{ name: 'click' }]);
+        assert.deepEqual(
+            cell?.watchFiles?.map((filePath) => path.resolve(filePath)).sort(),
+            [cellPath, cellPropsPath, commonPropsPath]
+                .map((filePath) => path.resolve(filePath))
+                .sort()
+        );
+    } finally {
+        fs.rmSync(root, { force: true, recursive: true });
+    }
+});
+
+test('does not borrow miniprogram component props across project roots', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oak-mp-component-projects-'));
+    try {
+        const createProject = (name: string, propName: string): string => {
+            const projectRoot = path.join(root, name);
+            const templatePath = path.join(
+                projectRoot,
+                'src',
+                'components',
+                'demo',
+                'index.xml'
+            );
+            writeFile(
+                path.join(projectRoot, 'package.json'),
+                JSON.stringify({ name })
+            );
+            writeFile(
+                path.join(projectRoot, 'src', 'components', 'demo', 'index.config.ts'),
+                "export default CreateComponentConfig({ mp: { usingComponents: { 'x-cell': 'fixture-mp/cell' } } });"
+            );
+            writeFile(templatePath, '<x-cell />');
+            const dependencyRoot = path.join(projectRoot, 'node_modules', 'fixture-mp');
+            writeFile(
+                path.join(dependencyRoot, 'package.json'),
+                JSON.stringify({ name: 'fixture-mp', miniprogram: 'dist' })
+            );
+            writeFile(
+                path.join(dependencyRoot, 'dist', 'cell.js'),
+                `Component({ properties: { ${propName}: String } });`
+            );
+            return templatePath;
+        };
+        const firstTemplate = createProject('first-project', 'firstOnly');
+        const secondTemplate = createProject('second-project', 'secondOnly');
+
+        assert.deepEqual(
+            loadConfiguredComponents(firstTemplate)[0].props?.map((prop) => prop.name),
+            ['firstOnly']
+        );
+        assert.deepEqual(
+            loadConfiguredComponents(secondTemplate)[0].props?.map((prop) => prop.name),
+            ['secondOnly']
+        );
+    } finally {
+        fs.rmSync(root, { force: true, recursive: true });
+    }
+});

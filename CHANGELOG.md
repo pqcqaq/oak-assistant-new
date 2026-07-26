@@ -14,6 +14,20 @@ Oak Assistant 的重要变更均同时使用英文和中文记录。
 
 - 暂无未发布变更。
 
+## [3.7.4] - 2026-07-26
+
+### English
+
+- Restored completion and hover metadata for npm mini-program components whose properties are declared through class fields or imported `props` modules, including TDesign components resolved through `package.json.miniprogram` and `/npm_components/...` paths.
+- Unified Oak CLI build-time and Oak Assistant component-property analysis behind the bundled public Oak CLI API, with recursive dependency tracking for cache invalidation.
+- Fixed Explorer `Create OakComponent` invocations that pass selected resource arrays so the guided component creation flow opens normally.
+
+### 中文
+
+- 恢复 npm 小程序组件的属性补全和悬浮信息，支持通过类字段或独立 `props` 模块声明属性的组件，包括通过 `package.json.miniprogram` 和 `/npm_components/...` 路径解析的 TDesign 组件。
+- Oak CLI 构建期与 Oak Assistant 统一使用插件内置的 Oak CLI 公共组件属性分析 API，并递归跟踪依赖文件以正确失效缓存。
+- 修复资源管理器调用 `Create OakComponent` 时携带所选资源数组会被误判为无效请求的问题，现在可以正常进入引导式创建流程。
+
 ## [3.7.3] - 2026-07-25
 
 ### English

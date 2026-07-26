@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import type {
+    ComponentPropertiesModule,
     LessClassesModule,
     NativeComponentsModule,
     OakTypeScriptRuntime,
@@ -78,6 +79,10 @@ function requireOakCliExport(
     exportPath: 'wechat-mp/runtime',
     options?: FindOakCliRootOptions
 ): OakTypeScriptRuntime;
+function requireOakCliExport(
+    exportPath: 'wechat-mp/shared/component-properties',
+    options?: FindOakCliRootOptions
+): ComponentPropertiesModule;
 function requireOakCliExport(
     exportPath: 'wechat-mp/shared/native-components',
     options?: FindOakCliRootOptions

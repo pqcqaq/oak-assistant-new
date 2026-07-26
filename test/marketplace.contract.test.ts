@@ -24,7 +24,7 @@ test('uses the official oak-assistant marketplace identity', () => {
     assert.equal(manifest.name, 'oak-assistant-new');
     assert.equal(manifest.displayName, 'Oak Assistant (oak-team)');
     assert.equal(manifest.description, '%extension.description%');
-    assert.equal(manifest.version, '3.7.3');
+    assert.equal(manifest.version, '3.7.4');
     assert.equal(manifest.publisher, 'oak-team');
     assert.equal(manifest.icon, 'assets/oak_tree.png');
     assert.deepEqual(manifest.repository, {
@@ -73,6 +73,17 @@ test('publishes commands and settings under the oak-assistant namespace', () => 
     assert.ok(commandIds.length > 0);
     assert.ok(commandIds.every((command: string) => command.startsWith('oak-assistant.')));
     assert.ok(commandIds.includes('oak-assistant.createOakComponent'));
+    for (const fileName of [
+        'package.nls.json',
+        'package.nls.zh-cn.json',
+        'package.nls.zh-tw.json',
+    ]) {
+        const messages = readJson(fileName) as Record<string, string>;
+        assert.equal(
+            messages['command.createOakComponent'],
+            'Create OakComponent'
+        );
+    }
     const createComponentMenu = manifest.contributes.menus['explorer/context'].find(
         (item: { command: string }) => item.command === 'oak-assistant.createOakComponent'
     );

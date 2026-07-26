@@ -358,6 +358,7 @@ function createTestWorkspace(options: any = {}) {
             '<button bindtap="refresh">refresh</button>',
             '<oak-card oakValue="value" cardCount="3" enabled="true" currentStep="negotiate" />',
             '<native-popup show="{{visible}}" />',
+            '<t-cell title="Home" arrow />',
             '<generic-picker genericValue="{{visible}}" />',
             '<swiper circular="{{hotelGroups.length > 1}}" bindchange="onHotelChange" />',
             '<image src="./assets/photo.png" mode="aspectFit" />',
@@ -389,11 +390,62 @@ function createTestWorkspace(options: any = {}) {
             "import { CreateComponentConfig } from '@oak-frontend-base/config';",
             'export default CreateComponentConfig({',
             '    mp: {',
+            '        usingComponents: {',
+            "            't-cell': 'tdesign-miniprogram/cell/cell',",
+            '        },',
             '        componentGenerics: {',
             "            'generic-picker': { default: '../../components/genericPicker/index' },",
             '        },',
             '    },',
             '});',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    const tDesignRoot = path.join(
+        workspacePath,
+        'node_modules',
+        'tdesign-miniprogram'
+    );
+    fs.mkdirSync(
+        path.join(tDesignRoot, 'miniprogram_dist', 'cell'),
+        { recursive: true }
+    );
+    fs.writeFileSync(
+        path.join(tDesignRoot, 'package.json'),
+        JSON.stringify({
+            name: 'tdesign-miniprogram',
+            version: '1.15.3-host-fixture',
+            miniprogram: 'miniprogram_dist',
+        }, null, 2),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(tDesignRoot, 'miniprogram_dist', 'cell', 'cell.js'),
+        [
+            "import props from './props';",
+            'export default class Cell {',
+            '    constructor() {',
+            '        this.properties = props;',
+            '    }',
+            '    onClick(detail) {',
+            "        this.triggerEvent('click', detail);",
+            '    }',
+            '}',
+            '',
+        ].join('\n'),
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(tDesignRoot, 'miniprogram_dist', 'cell', 'props.js'),
+        [
+            'const props = {',
+            "    align: { type: String, value: 'middle' },",
+            '    arrow: { type: null, value: false },',
+            '    description: { type: String },',
+            '    title: { type: String },',
+            '};',
+            'export default props;',
             '',
         ].join('\n'),
         'utf8'

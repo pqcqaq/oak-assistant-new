@@ -1,5 +1,30 @@
 # 虚拟 TSX 框架类型重构计划
 
+## 2026-07-26 小程序 npm 组件属性类型恢复
+
+### 目标
+
+修复 Oak Assistant 分析 `oak-general-business/src/components/address/list/index.xml` 时能够识别 `t-cell` 来源、却把 TDesign 小程序组件判定为“没有已声明的属性”的问题；属性 hover、补全和 XML 诊断必须读取真实组件声明，并与 Oak CLI 编译链保持一致。
+
+### 阶段
+
+- [completed] T1：审计真实 XML/config、TDesign 组件声明、metadata 与解析链，并启动真实 VS Code 1.129 Host 建立修复前红灯。
+- [completed] T2：在 Oak CLI 公共分析层实现根因修复，补齐 npm/编译产物/多项目正反契约。
+- [completed] T3：更新插件内置 Oak CLI runtime 与真实 Host fixture，验证 hover、补全、诊断及缓存刷新。
+- [completed] T4：运行最终专项、完整契约与真实 Host，审计相关仓库差异并总结结果。
+
+### 约束
+
+- 开始时只运行一次真实 Host 复现，最终修复后再运行一次；中间只用定向契约。
+- 不为 TDesign 硬编码属性表，必须从组件自身可发布声明中恢复，并兼容项目本地/依赖包、多根工作区和缓存失效。
+- 插件继续使用 VSIX 内置 Oak CLI runtime，Oak CLI 对外 API 保持 TS 源码与 `lib` 编译产物对齐。
+
+### 遇到的错误
+
+| 错误 | 尝试次数 | 处理 |
+| --- | ---: | --- |
+| 直接枚举 `oak-frontend-base/src/miniprogram_npm/tdesign/cell` 失败，目录不存在 | 1 | 转为从 package exports、编译产物和依赖解析真实组件来源，不重复假设源码目录存在 |
+
 ## 2026-07-25 复用 Render 合同 rootDir 修复
 
 ### 目标
