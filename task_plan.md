@@ -1,5 +1,45 @@
 # 虚拟 TSX 框架类型重构计划
 
+## 2026-07-26 Oak Assistant 3.7.5 发布
+
+### 目标
+
+发布包含 Render 显式命名类型 alias 保留修复的 `3.7.5`，确保 VSIX 内置当前 `oak-cli/lib` runtime，Marketplace、Git 提交和 tag 一致。
+
+### 阶段
+
+- [completed] B1：完成 Oak CLI 契约、真实 VS Code Host 和真实 general 组件验证，提交并推送 Oak CLI 修复。
+- [completed] B2：更新插件补丁版本、README、双语 CHANGELOG 和发布契约。
+- [in_progress] B3：构建并发布 `oak-team.oak-assistant-new@3.7.5`，核对 VSIX 内置 runtime。
+- [pending] B4：记录发布结果，提交、创建并推送 `v3.7.5` tag，确认仓库干净。
+
+### 遇到的错误
+
+| 错误 | 尝试次数 | 处理 |
+| --- | ---: | --- |
+| 发布契约仍固定期望 manifest `3.7.4` | 1 | 同步到 `3.7.5`；其余 214 项已通过，仅重跑 Marketplace 契约 |
+
+## 2026-07-26 Render 显式类型 alias 保留
+
+### 目标
+
+修复 `articleMenu/container` 中 `React.ReactNode | undefined` 被 Render props 合同展开为巨大联合或退化为 `any` 的问题；编辑器 Hover、虚拟合同和 emit 链应保留源码显式命名类型，同时不破坏 formData 多分支合并与可移植声明。
+
+### 阶段
+
+- [completed] A1：读取真实源码/debug 合同并启动 VS Code 1.129 Host，建立修复前红灯。
+- [completed] A2：增加 Oak CLI 定向契约与 Host fixture，定位 alias identity 在 union constituent 格式化阶段丢失。
+- [completed] A3：保留 data/properties 初始化器的显式命名 TypeNode，验证真实 articleMenu 合同无诊断。
+- [completed] A4：运行 Oak CLI 全量插件门禁与最终真实 VS Code Host，审计性能和仓库差异。
+
+### 遇到的错误
+
+| 错误 | 尝试次数 | 处理 |
+| --- | ---: | --- |
+| 首次批量测试补丁因目标行引号与实际源码不一致而未应用 | 1 | 读取精确片段后拆成小补丁；失败调用未修改文件 |
+| 首轮 Host fixture 的 `react` import 在临时项目未解析，字段退化为 `any` | 1 | fixture 改用全局 React namespace，继续覆盖 alias 保留；真实 general 项目仍稳定复现完整联合展开 |
+| 全量门禁发现内联泛型函数和 `as const` 被误当作命名类型 | 1 | 排除内联函数/构造 TypeNode 和 const assertion；新用例及两个既有失败契约共同通过 |
+
 ## 2026-07-26 Oak Assistant 3.7.4 发布
 
 ### 目标

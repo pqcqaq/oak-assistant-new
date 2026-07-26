@@ -1,5 +1,14 @@
 # 虚拟 TSX 类型重构发现
 
+## 2026-07-26 Render 显式类型 alias 丢失
+
+- `checker.getTypeAtLocation(menuEmpty initializer)` 的真实类型仍带 `aliasSymbol=ReactNode`；直接 `typeToString` 会得到绝对 `import(...).ReactNode`，加 `UseAliasDefinedOutsideCurrentScope` 会得到不可直接使用的裸 `ReactNode`。
+- 当前巨大联合不是 TypeScript 无法识别原类型，而是 `formatDefinedType()` 调用 `getTypeConstituents()` 后逐项格式化，主动丢掉 union alias identity。
+- 最稳妥的来源是 OakComponent 源属性初始化器上的 `as TypeNode` / angle-bracket assertion：其文本没有工作站绝对路径，相关 imports/type/interface 会被既有 `supportStatements` 复制到虚拟合同。
+- 只保留包含 TypeReference/ImportType 且不含 TypeQuery 的显式节点，避免把 `typeof LOCAL_CONST` 带入不会复制值声明的合同；普通字面量、函数 union 继续走现有 TypeChecker 格式化。
+- “命名类型”不能只按后代是否出现 TypeReference 判断：内联泛型函数中的类型参数、构造签名返回的 `Date`、以及 `as const` 都会误命中。显式别名保留必须同时排除内联函数/构造 TypeNode 与 const assertion。
+- 顶层显式 `| undefined` 转成属性可选标记，alias 自身内部包含 undefined 时仍保留 alias；多分支 formData 只保留来源映射，不使用单一分支显式类型覆盖合并结果。
+
 ## 2026-07-25 复用 Render 合同 rootDir 缺陷
 
 - 正确身份应分为消费 wrapper、消费目录虚拟合同、依赖最终源码三项；前两项属于 TripSlayer Program，第三项只用于展开输入和 source map/definition。

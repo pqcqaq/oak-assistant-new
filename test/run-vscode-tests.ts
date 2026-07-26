@@ -485,7 +485,7 @@ function createTestWorkspace(options: any = {}) {
     fs.writeFileSync(
         path.join(renderProbePath, 'renderFramework.ts'),
         [
-            'declare global { namespace JSX { interface IntrinsicElements { div: any; span: any; button: any } } }',
+            'declare global { namespace React { interface ReactElement { type: string } type ReactNode = string | number | bigint | boolean | ReactElement | Iterable<ReactNode> | Promise<ReactNode> | null | undefined; } namespace JSX { interface IntrinsicElements { div: any; span: any; button: any } } }',
             'type EntitySchema<ED, T> = T extends keyof ED ? ED[T] extends { Schema: infer Schema } ? Schema : never : never;',
             'export type OakComponentOption<IsList extends boolean, ED, T, Cxt, FrontCxt, AD, FD, FormedData, TData, TProperty, TMethod, EMethod = {}> = {',
             '    entity?: T;',
@@ -512,6 +512,7 @@ function createTestWorkspace(options: any = {}) {
             'type ProbeData = { count: number; shared: string; streaming: boolean };',
             'type ProbeProperties = {',
             '    label?: string;',
+            '    menuEmpty?: React.ReactNode;',
             '    disableDownload: boolean;',
             '    size: number;',
             '    disabled: boolean;',
@@ -534,6 +535,7 @@ function createTestWorkspace(options: any = {}) {
             '    data: { count: 0, shared: "", streaming: false } as ProbeData,',
             '    properties: {',
             "        label: '',",
+            '        menuEmpty: undefined as React.ReactNode | undefined,',
             '        disableDownload: false,',
             '        size: 280,',
             '        disabled: false,',
@@ -585,6 +587,7 @@ function createTestWorkspace(options: any = {}) {
             '    data.disableDownload.valueOf();',
             '    data.size.toFixed();',
             "    data.mode === 'simple';",
+            '    data.menuEmpty;',
             '    methods.setCount(data.count);',
             '    methods.submitHotel({ name: data.shared });',
             "    const translated = t('renderTitle');",

@@ -1,5 +1,22 @@
 # oak-assistant 进度记录
 
+## 2026-07-26：Oak Assistant 3.7.5 发布准备
+
+- 插件版本已从 `3.7.4` 更新到 `3.7.5`，README 与双语 CHANGELOG 已同步 Render 显式命名类型 alias 保留能力。
+- 首次发布契约共 215 项，214 项通过；唯一失败是 Marketplace identity 测试仍固定期望 `3.7.4`，已同步为 `3.7.5`。
+- 修正后 Marketplace 定向发布契约 5/5 通过；版本、双语文档、命令命名空间和 staging 行为保持一致。
+
+## 2026-07-26：Render 显式类型 alias 保留
+
+- 真实 `articleMenu/container` debug 合同确认 `menuEmpty/articleEmpty` 被展开为 React 19 `ReactNode` 的全部 union constituents；源码明确为 `React.ReactNode | undefined`。
+- 根因是 `formatDefinedType()` 先拆 union 再逐项 `typeToString`，导致 union 自身的 `aliasSymbol=ReactNode` 丢失。
+- 修复前真实 VS Code 1.129 Host 已失败；字段在类型模块暂不可用的 fixture 中进一步退化为 `any`，证明生成器没有保留源码类型节点。
+- Oak CLI 新定向契约要求生成 `menuEmpty?: React.ReactNode` 且不得出现字段级 `Promise` 展开；修复后该契约通过。
+- 实现仅对 `data/properties` 属性初始化器上的显式命名类型断言保留源 TypeNode，并从顶层 union 去除 `undefined` 转为可选标记；formData 多返回分支不应用覆盖。
+- 真实 general 合同现在输出 `menuEmpty?: React.ReactNode`、`articleEmpty?: React.ReactNode`、`origin: EntityDict[...]`、`generateUrl: GenerateUrlFn`，生成合同 TypeScript 诊断为 0。
+- Oak CLI 全量插件门禁首次运行 516 项，其中新增 alias 用例通过，并暴露内联泛型函数 union 与 `as const` 两个筛选回归；收紧条件后，这两个既有契约与 alias 用例共 3 项全部通过。
+- 最终真实 VS Code 1.129 Host 通过：props Hover 保留 `menuEmpty?: React.ReactNode`，完整 render/LESS/SCSS/WXML 链和 TS7 fallback 均通过。
+
 ## 2026-07-26：Oak Assistant 3.7.4 发布
 
 - 合并发布 npm 小程序组件属性恢复与资源管理器 `Create OakComponent` 参数修复；版本、lockfile、README、双语 CHANGELOG 和 Marketplace 契约同步为 `3.7.4`。

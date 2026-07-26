@@ -2027,6 +2027,7 @@ async function run() {
             'derivedId',
             'formattedLabel',
             'disableDownload',
+            'menuEmpty',
             'size',
             'mode',
             'methods',
@@ -2039,6 +2040,16 @@ async function run() {
                 `Expected props hover to expose ${field}, got: ${propsHoverText}`
             );
         }
+        assert.match(
+            propsHoverText,
+            /menuEmpty\?: React\.ReactNode/u,
+            `Expected the original React.ReactNode alias, got: ${propsHoverText}`
+        );
+        assert.doesNotMatch(
+            propsHoverText,
+            /menuEmpty\?[^\n]*Promise/u,
+            `React.ReactNode must not expand into its implementation union: ${propsHoverText}`
+        );
         console.log('PASS render props hover exposes complete inferred data and methods');
         const reusedRenderPath = path.join(
             workspacePath,

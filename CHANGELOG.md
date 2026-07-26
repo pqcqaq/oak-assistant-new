@@ -14,6 +14,20 @@ Oak Assistant 的重要变更均同时使用英文和中文记录。
 
 - 暂无未发布变更。
 
+## [3.7.5] - 2026-07-26
+
+### English
+
+- Preserved explicit named types declared by OakComponent `data` and `properties` when generating Render props, so aliases such as `React.ReactNode` remain compact and accurate instead of expanding into implementation unions.
+- Kept top-level `undefined` as an optional Render data property while leaving inline callable types, `typeof` queries, `as const`, and merged multi-branch `formData` inference on the existing TypeChecker path.
+- Added Oak CLI contract coverage and real VS Code Extension Host coverage for alias-preserving Render props hover.
+
+### 中文
+
+- 生成 Render props 时保留 OakComponent `data` 和 `properties` 中显式声明的命名类型，使 `React.ReactNode` 等别名保持精确紧凑，不再展开为实现层的巨大联合类型。
+- 顶层 `undefined` 仍转换为可选 Render data 属性；内联函数类型、`typeof` 查询、`as const` 和多分支 `formData` 合并继续使用原有 TypeChecker 推导链。
+- 增加 Oak CLI 合同测试与真实 VS Code Extension Host 测试，覆盖 Render props Hover 的类型别名保留。
+
 ## [3.7.4] - 2026-07-26
 
 ### English
