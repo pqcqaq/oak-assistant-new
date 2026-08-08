@@ -2797,6 +2797,141 @@ async function run() {
             vscode.Uri.file(existingDocument)
         );
         await vscode.window.showTextDocument(document, { preview: false });
+        if (/\.(?:tsx|ts)$/iu.test(existingDocument)) {
+            const componentPath = path.dirname(existingDocument);
+            for (const fileName of [
+                'web.tsx',
+                'render.native.tsx',
+                'render.desktop.tsx',
+            ]) {
+                const renderPath = path.join(componentPath, fileName);
+                if (!fs.existsSync(renderPath)) {
+                    continue;
+                }
+                const renderDocument = await vscode.workspace.openTextDocument(
+                    vscode.Uri.file(renderPath)
+                );
+                await vscode.window.showTextDocument(renderDocument, { preview: false });
+                await new Promise((resolve) => setTimeout(resolve, 1200));
+                if (fileName === 'web.tsx') {
+                    const originalRenderSource = renderDocument.getText();
+                    const completionProbeSource = originalRenderSource.replace(
+                        't("todo:attr.title")',
+                        "t('todo:attr.t"
+                    );
+                    assert.notEqual(
+                        completionProbeSource,
+                        originalRenderSource,
+                        'web.tsx must contain todo:attr.title for the i18n completion probe.'
+                    );
+                    try {
+                        assert.equal(
+                            await replaceDocument(renderDocument, completionProbeSource),
+                            true
+                        );
+                        const completionLabels = await getCompletionLabelsAt(
+                            renderDocument,
+                            'todo:attr.t'
+                        );
+                        assert.ok(
+                            completionLabels.includes('todo:attr.title'),
+                            `Expected todo:attr.title i18n completion, got: ${completionLabels.join(', ')}`
+                        );
+                    } finally {
+                        await replaceDocument(renderDocument, originalRenderSource);
+                    }
+                }
+                const i18nDiagnostics = vscode.languages.getDiagnostics(renderDocument.uri)
+                    .filter((diagnostic) => (
+                        String(diagnostic.code).replace(/^TS/u, '') === '9200'
+                    ));
+                console.log(`${fileName} diagnostics: ${formatDiagnostics(i18nDiagnostics) || '(none)'}`);
+                assert.deepEqual(
+                    i18nDiagnostics,
+                    [],
+                    `${fileName} must not report valid entity i18n keys: ${formatDiagnostics(i18nDiagnostics)}`
+                );
+            }
+
+            const xmlPath = path.join(componentPath, 'index.xml');
+            const xmlDocument = await vscode.workspace.openTextDocument(
+                vscode.Uri.file(xmlPath)
+            );
+            await vscode.window.showTextDocument(xmlDocument, { preview: false });
+            const originalXmlSource = xmlDocument.getText();
+            const xmlCompletionProbeSource = originalXmlSource.replace(
+                "todo:attr.title",
+                "todo:attr.t"
+            );
+            assert.notEqual(
+                xmlCompletionProbeSource,
+                originalXmlSource,
+                'index.xml must contain todo:attr.title for the i18n completion probe.'
+            );
+            try {
+                assert.equal(
+                    await replaceDocument(xmlDocument, xmlCompletionProbeSource),
+                    true
+                );
+                const xmlCompletionLabels = await getCompletionLabelsAt(
+                    xmlDocument,
+                    "t('todo:attr.t"
+                );
+                assert.ok(
+                    xmlCompletionLabels.includes('todo:attr.title'),
+                    `Expected XML todo:attr.title i18n completion, got: ${xmlCompletionLabels.join(', ')}`
+                );
+            } finally {
+                await replaceDocument(xmlDocument, originalXmlSource);
+            }
+            const xmlKeyStart = xmlDocument.getText().indexOf('todo:attr.title');
+            assert.notEqual(xmlKeyStart, -1, 'index.xml must contain the entity i18n key.');
+            await waitForHoverText(
+                xmlDocument,
+                xmlKeyStart + 2,
+                (value) => value.includes('zh_CN: 标题') && value.includes('en_US: Title'),
+                'index.xml entity i18n hover'
+            );
+            const indexPath = path.join(componentPath, 'index.ts');
+            const indexDocument = await vscode.workspace.openTextDocument(
+                vscode.Uri.file(indexPath)
+            );
+            const originalIndexSource = indexDocument.getText();
+            const indexCompletionProbeSource = originalIndexSource.replace(
+                'this.update({ title });',
+                "this.t('todo:attr.t');\n            this.update({ title });"
+            );
+            assert.notEqual(
+                indexCompletionProbeSource,
+                originalIndexSource,
+                'index.ts must contain a setTitle method for the i18n completion probe.'
+            );
+            try {
+                assert.equal(
+                    await replaceDocument(indexDocument, indexCompletionProbeSource),
+                    true
+                );
+                const indexCompletionLabels = await getCompletionLabelsAt(
+                    indexDocument,
+                    "this.t('todo:attr.t"
+                );
+                assert.ok(
+                    indexCompletionLabels.includes('todo:attr.title'),
+                    `Expected index.ts todo:attr.title i18n completion, got: ${indexCompletionLabels.join(', ')}`
+                );
+            } finally {
+                await replaceDocument(indexDocument, originalIndexSource);
+            }
+            assert.equal(
+                vscode.languages.getDiagnostics(xmlDocument.uri).some((diagnostic) => (
+                    String(diagnostic.code).replace(/^TS/u, '') === '9200'
+                )),
+                false,
+                'index.xml must continue accepting the same entity i18n key.'
+            );
+            console.log('PASS Web, Native, Desktop, and XML entity i18n resolve in the real Extension Host');
+            return;
+        }
         assertAnalysisFailureDiagnostic(document, extensionApi);
         const analysis = extensionApi.analyzeDocument(document);
         assert.equal(

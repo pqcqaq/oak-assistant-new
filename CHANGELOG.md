@@ -14,6 +14,20 @@ Oak Assistant 的重要变更均同时使用英文和中文记录。
 
 - 暂无未发布变更。
 
+## [3.8.0] - 2026-08-08
+
+### English
+
+- Added i18n key completion inside `t(...)`, OakComponent `this.t(...)`, and XML/WXML template translation calls, including unfinished string literals and local, shared-namespace, and entity keys.
+- Fixed false missing-key diagnostics in Web, Native, and Desktop Render files when tsserver's current directory is the project's `src` directory; locale resolution now uses the nearest package root.
+- Added Oak CLI contract coverage and real VS Code Extension Host coverage for i18n completion, cache refresh, unfinished strings, and multi-platform entity locale resolution.
+
+### 中文
+
+- 新增 `t(...)`、OakComponent `this.t(...)` 以及 XML/WXML 模板翻译调用中的 i18n key 候选补全，支持未闭合字符串、本地 key、共享 namespace 和实体 key。
+- 修复 tsserver 当前目录位于项目 `src` 目录时 Web、Native、Desktop Render 的实体 locale 被误判缺失的问题，现在按最近的 package 根目录解析 locale。
+- 增加 Oak CLI 合同测试和真实 VS Code Extension Host 测试，覆盖 i18n 补全、缓存刷新、未闭合字符串以及多平台实体 locale 解析。
+
 ## [3.7.5] - 2026-07-26
 
 ### English

@@ -6,7 +6,7 @@
 
 Oak Assistant 是面向 Oak 项目的 VS Code 编辑器扩展。它为 `src/entities/*.ts` 提供即时 Schema 语义诊断，并为 `index.xml`、`index.wxml` 以及 Oak 页面/组件目录中的 WXML 模板提供语法高亮、诊断、补全、悬浮、跳转、格式化和 TypeScript 级别的模板智能提示。它也为 Web、Web PC、Native 和 Desktop Render 提供 props、LESS/SCSS 和 i18n 智能能力。
 
-当前项目是独立维护和发布的 Oak Assistant 插件，扩展市场 ID 为 `oak-team.oak-assistant-new`，显示名为 `Oak Assistant (oak-team)`，当前版本为 `3.7.5`。VSIX 内置与发布时一致的 Oak CLI 编译 runtime；安装后的编辑器不会动态依赖用户机器上的 Oak CLI 版本。
+当前项目是独立维护和发布的 Oak Assistant 插件，扩展市场 ID 为 `oak-team.oak-assistant-new`，显示名为 `Oak Assistant (oak-team)`，当前版本为 `3.8.0`。VSIX 内置与发布时一致的 Oak CLI 编译 runtime；安装后的编辑器不会动态依赖用户机器上的 Oak CLI 版本。
 
 ### 当前版本重点
 
@@ -19,7 +19,7 @@ Oak Assistant 是面向 Oak 项目的 VS Code 编辑器扩展。它为 `src/enti
 
 Oak Assistant is the official VS Code extension for Oak projects. It provides immediate Entity Schema diagnostics, WXML/XML language features, TypeScript-backed template checking, Render props inference, CSS Module type injection, i18n navigation, and Oak component scaffolding.
 
-The extension is published as `oak-team.oak-assistant-new` with the display name `Oak Assistant (oak-team)`. The current version is `3.7.5` and bundles the Oak CLI compiler runtime used by the editor, so an installed VSIX does not dynamically load an arbitrary Oak CLI version from the workspace or a sibling checkout.
+The extension is published as `oak-team.oak-assistant-new` with the display name `Oak Assistant (oak-team)`. The current version is `3.8.0` and bundles the Oak CLI compiler runtime used by the editor, so an installed VSIX does not dynamically load an arbitrary Oak CLI version from the workspace or a sibling checkout.
 
 Current capabilities include recursive source reuse from published `src/components/**/index.ts`, precise Web/Web PC/Native/Desktop Render contracts with explicit `data`/`properties` aliases preserved, LESS and Sass selector scopes, locale diagnostics and JSON navigation, SchemaBuilder-style entity diagnostics, WXML `wx:key` and tag/resource checks, and the guided `Create Oak Component` command. Reused Render contracts are generated beside the consuming wrapper, while definitions and source maps still target the final reused source.
 
@@ -126,6 +126,7 @@ After installing or upgrading, run `Developer: Reload Window`. Full type feature
 - 对当前打开且可识别为 `OakComponent(...)` 的组件 `index.ts`/`index.tsx` 检查 `this.t(...)`；普通 TypeScript 文件和其他对象的 `.t(...)` 不会误报。
 - XML/WXML 也是 render 输入。模板中的 `{{t('key')}}` 会在虚拟 TSX 中以 `ctx.t(...)` 复用同一检查器，诊断范围再精确映射回原模板。
 - 支持组件同级 locale、`common::key` 公共 namespace 和 `entity:key` 实体 locale；静态字符串、字符串字面量联合、模板字符串、字符串拼接和 placeholder 参数均会检查。
+- 在 `t('...')`、`this.t('...')` 和 XML/WXML 模板翻译调用内提供 key 候选；本地 key 直接补全，共享 locale 与实体 locale 按 `namespace::` / `entity:` 前缀分层加载，未闭合字符串在编写过程中也能继续补全。
 - 缺失 key、无法静态确定的 key 或 placeholder 参数问题以 warning 显示；鼠标悬浮 `t(...)` 的静态 key 参数会逐行显示 `zh_CN`、`en_US` 等已有语言值，每行可点击跳转到对应 JSON 字段。
 - 静态 key 参数默认显示与 LESS class 相同的实线下划线；`t` 函数本身保持 TypeScript 默认 hover，Ctrl+点击 key 可跳转到各语言 JSON 定义，动态或缺失 key 不显示伪链接。
 - 诊断只针对当前打开的 render、template 或 OakComponent 入口计算，并按 tsserver Project、源码版本和 locale 文件签名缓存；在父目录同时打开多个 Oak 项目时不会串用其他项目的 locale。
@@ -222,7 +223,7 @@ npm run package:vsix
 Extension Host 测试默认使用 VS Code `1.129.0`。可以通过 `OAK_VSCODE_EXECUTABLE` 指定本机 Code.exe；如果已经安装了打包后的扩展，可以通过 `OAK_MP_XML_EXTENSION_PATH` 让测试直接加载安装目录：
 
 ```powershell
-$env:OAK_MP_XML_EXTENSION_PATH = "$env:USERPROFILE\.vscode\extensions\oak-team.oak-assistant-new-3.7.5"
+$env:OAK_MP_XML_EXTENSION_PATH = "$env:USERPROFILE\.vscode\extensions\oak-team.oak-assistant-new-3.8.0"
 $env:OAK_VSCODE_EXECUTABLE = 'D:\Develop\Projects\oak\oak-cli\.vscode-test\vscode-win32-x64-archive-1.129.0\Code.exe'
 npm run test:vscode
 ```
@@ -233,7 +234,7 @@ npm run test:vscode
 
 ```powershell
 npm run package:vsix
-code --install-extension .\oak-assistant-new-3.7.5.vsix --force
+code --install-extension .\oak-assistant-new-3.8.0.vsix --force
 ```
 
 发布到 VS Code Marketplace 前配置 `VSCE_PAT`，然后执行 `npm run publish:marketplace`。该命令复用与本地打包相同的 staging 流程，先生成完整 VSIX，再以 `oak-team.oak-assistant-new` 身份发布。
