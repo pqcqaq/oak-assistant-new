@@ -172,6 +172,74 @@ async function waitForHoverText(document, offset, predicate, description) {
     }
 }
 
+async function assertRuntimeContextCurrentUserTypes(workspacePath) {
+    const projectSourceRoot = path.join(workspacePath, 'src');
+    const nestedContextRoot = path.join(projectSourceRoot, 'context');
+    const sourceRoot = fs.existsSync(
+        path.join(nestedContextRoot, 'BackendRuntimeContext.ts')
+    ) ? nestedContextRoot : projectSourceRoot;
+    const usagePath = path.join(sourceRoot, 'usage.ts');
+    const contextDocument = await vscode.workspace.openTextDocument(
+        vscode.Uri.file(path.join(sourceRoot, 'BackendRuntimeContext.ts'))
+    );
+    const frontendContextDocument = await vscode.workspace.openTextDocument(
+        vscode.Uri.file(path.join(sourceRoot, 'FrontendRuntimeContext.ts'))
+    );
+    if (fs.existsSync(usagePath)) {
+        const usageDocument = await vscode.workspace.openTextDocument(
+            vscode.Uri.file(usagePath)
+        );
+        await vscode.window.showTextDocument(usageDocument, { preview: false });
+
+        const typeCases: Array<[string, RegExp]> = [
+            ['defaultUserId', /const defaultUserId: string(?! \| undefined)/u],
+            ['falseUserId', /const falseUserId: string(?! \| undefined)/u],
+            ['optionalUserId', /const optionalUserId: string \| undefined/u],
+            ['dynamicUserId', /const dynamicUserId: string \| undefined/u],
+            ['frontendDefaultUserId', /const frontendDefaultUserId: string(?! \| undefined)/u],
+            ['frontendFalseUserId', /const frontendFalseUserId: string(?! \| undefined)/u],
+            ['frontendOptionalUserId', /const frontendOptionalUserId: string \| undefined/u],
+            ['frontendDynamicUserId', /const frontendDynamicUserId: string \| undefined/u],
+        ];
+        for (const [name, expected] of typeCases) {
+            const offset = usageDocument.getText().indexOf(name);
+            assert.notEqual(offset, -1, `${name} marker was not found.`);
+            await waitForHoverText(
+                usageDocument,
+                offset + 2,
+                (text) => expected.test(text),
+                `${name} current-user type`
+            );
+        }
+    }
+
+    const expectOverrideFailure = process.env.OAK_RUNTIME_CONTEXT_HOST_EXPECT_2416 === '1';
+    for (const document of [contextDocument, frontendContextDocument]) {
+        await vscode.window.showTextDocument(document, { preview: false });
+        const methodOffset = document.getText().indexOf('getCurrentUserId');
+        assert.notEqual(methodOffset, -1, 'getCurrentUserId marker was not found.');
+        await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            document.uri,
+            document.positionAt(methodOffset + 2)
+        );
+        const diagnostics = expectOverrideFailure
+            ? await waitForTypeScriptDiagnostics(
+                document.uri,
+                (items) => items.some((diagnostic) => String(diagnostic.code) === '2416'),
+                `${path.basename(document.uri.fsPath)} TS2416 reproduction`
+            )
+            : (await new Promise((resolve) => setTimeout(resolve, 500)),
+                vscode.languages.getDiagnostics(document.uri));
+        assert.equal(
+            diagnostics.some((diagnostic) => String(diagnostic.code) === '2416'),
+            expectOverrideFailure,
+            `${path.basename(document.uri.fsPath)} TS2416 expectation was not met:\n${formatDiagnostics(diagnostics)}`
+        );
+    }
+    console.log('PASS BackendRuntimeContext current-user types in the real Extension Host');
+}
+
 async function getCompletionLabelsAt(document, marker, positionOffset = marker.length) {
     const offset = document.getText().indexOf(marker);
     assert.notEqual(offset, -1, `Completion marker ${marker} was not found.`);
@@ -1433,6 +1501,10 @@ async function run() {
     );
     await extension.activate();
     assert.equal(extension.isActive, true);
+    if (process.env.OAK_RUNTIME_CONTEXT_HOST_TEST === '1') {
+        await assertRuntimeContextCurrentUserTypes(workspacePath);
+        return;
+    }
     const oakCliSearchPaths = [extension.extensionPath];
     const oakCliPublicExports = [
         'render-types/runtime',

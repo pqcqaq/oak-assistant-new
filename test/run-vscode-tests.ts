@@ -1618,6 +1618,10 @@ async function main() {
                     OAK_MP_XML_TEST_LOCALE: locale || '',
                     OAK_MP_XML_TEST_REAL_ENTITIES:
                         process.env.OAK_MP_XML_TEST_REAL_ENTITIES || '',
+                    OAK_RUNTIME_CONTEXT_HOST_TEST:
+                        process.env.OAK_RUNTIME_CONTEXT_HOST_TEST || '',
+                    OAK_RUNTIME_CONTEXT_HOST_EXPECT_2416:
+                        process.env.OAK_RUNTIME_CONTEXT_HOST_EXPECT_2416 || '',
                 },
                 launchArgs: [
                     workspace.path,
