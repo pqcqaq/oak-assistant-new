@@ -133,8 +133,26 @@ test('every static runtime translation key exists in the fallback locale', () =>
     const referencedKeys = new Set();
     sourceFiles.forEach((filePath) => {
         const source = fs.readFileSync(filePath, 'utf8');
-        Array.from(source.matchAll(/\bt\(\s*['"]([^'"]+)['"]/gu))
-            .forEach((match) => referencedKeys.add(match[1]));
+        const sourceFile = ts.createSourceFile(
+            filePath,
+            source,
+            ts.ScriptTarget.Latest,
+            true,
+            ts.ScriptKind.TS
+        );
+        const visit = (node) => {
+            if (
+                ts.isCallExpression(node)
+                && ts.isIdentifier(node.expression)
+                && node.expression.text === 't'
+                && node.arguments.length > 0
+                && ts.isStringLiteralLike(node.arguments[0])
+            ) {
+                referencedKeys.add(node.arguments[0].text);
+            }
+            ts.forEachChild(node, visit);
+        };
+        visit(sourceFile);
     });
     const fallbackKeys = new Set(getLeafKeys(LOCALES.en_US));
     assert.deepEqual(

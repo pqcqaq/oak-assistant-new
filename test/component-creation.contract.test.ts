@@ -301,6 +301,8 @@ test('plans current Oak platform files and page/component config without duplica
     assert.deepEqual(plan.files.map((file) => file.fileName), [
         'index.ts',
         'index.config.ts',
+        'locales/zh_CN.json',
+        'locales/en_US.json',
         'web.pc.tsx',
         'web.pc.module.less',
         'index.xml',
@@ -316,22 +318,41 @@ test('plans current Oak platform files and page/component config without duplica
         /CreateComponentConfig[\s\S]*mp: \{\}/u
     );
     for (const fileName of ['web.pc.tsx', 'render.native.tsx', 'render.desktop.tsx']) {
+        const content = plan.files.find((file) => file.fileName === fileName)?.content || '';
         assert.match(
-            plan.files.find((file) => file.fileName === fileName)?.content || '',
+            content,
             /export default function MobileUpsert\(props\)/u
+        );
+        assert.match(content, /const \{ t \} = props\.methods;/u);
+        assert.match(content, /t\('title'\)/u);
+    }
+    assert.match(
+        plan.files.find((file) => file.fileName === 'index.xml')?.content || '',
+        /\{\{t\('title'\)\}\}/u
+    );
+    for (const locale of ['zh_CN', 'en_US']) {
+        assert.deepEqual(
+            JSON.parse(
+                plan.files.find((file) => file.fileName === `locales/${locale}.json`)
+                    ?.content || '{}'
+            ),
+            { title: 'MobileUpsert' }
         );
     }
 
     const pagePlan = createOakComponentPlan(getContext(root, 'pages'), {
-        componentPath: 'virtual/list',
-        entityName: undefined,
-        isList: true,
+        componentPath: 'virtual/detail',
         platforms: ['webPc'],
     });
-    assert.match(pagePlan.files[0].content, /isList: true/u);
+    assert.equal(pagePlan.files[0].content, 'export default OakComponent({});\n');
+    assert.doesNotMatch(pagePlan.files[0].content, /isList:/u);
     assert.doesNotMatch(pagePlan.files[0].content, /entity:/u);
     assert.match(pagePlan.files[1].content, /CreatePageConfig/u);
     assert.doesNotMatch(pagePlan.files[1].content, /mp:/u);
+    assert.deepEqual(
+        pagePlan.files.slice(2, 4).map((file) => file.fileName),
+        ['locales/zh_CN.json', 'locales/en_US.json']
+    );
 });
 
 test('rejects invalid plans, writes all files, and never overwrites an existing target', () => {
@@ -374,8 +395,24 @@ test('rejects invalid plans, writes all files, and never overwrites an existing 
 
     const result = createOakComponent(context, request);
     assert.deepEqual(
-        result.createdFiles.map((filePath) => path.basename(filePath)),
-        ['index.ts', 'index.config.ts', 'web.pc.tsx', 'web.pc.module.less']
+        result.createdFiles.map((filePath) => (
+            path.relative(result.componentPath, filePath).replace(/\\/gu, '/')
+        )),
+        [
+            'index.ts',
+            'index.config.ts',
+            'locales/zh_CN.json',
+            'locales/en_US.json',
+            'web.pc.tsx',
+            'web.pc.module.less',
+        ]
+    );
+    assert.deepEqual(
+        JSON.parse(fs.readFileSync(
+            path.join(result.componentPath, 'locales', 'zh_CN.json'),
+            'utf8'
+        )),
+        { title: 'OrderDetail' }
     );
     const webFile = path.join(result.componentPath, 'web.pc.tsx');
     const originalWebSource = fs.readFileSync(webFile, 'utf8');
@@ -393,7 +430,7 @@ test('rolls back newly created files and directories after a write failure', (co
         mutableFs,
         'writeFileSync',
         (...args: unknown[]) => {
-            if (String(args[0]).endsWith('index.config.ts')) {
+            if (String(args[0]).endsWith(path.join('locales', 'en_US.json'))) {
                 throw new Error('simulated write failure');
             }
             return originalWrite(...args);
@@ -401,8 +438,6 @@ test('rolls back newly created files and directories after a write failure', (co
     );
     assert.throws(() => createOakComponent(creationContext, {
         componentPath: 'rollback/probe',
-        entityName: undefined,
-        isList: false,
         platforms: ['webPc'],
     }), /simulated write failure/u);
     assert.equal(fs.existsSync(targetPath), false);

@@ -35,12 +35,24 @@ interface OakEntityCandidate {
     virtual: boolean;
 }
 
-interface OakComponentCreationRequest {
+interface OakComponentCreationRequestBase {
     componentPath: string;
-    entityName?: string;
-    isList: boolean;
     platforms: OakComponentPlatform[];
 }
+
+interface OakEntityComponentCreationRequest extends OakComponentCreationRequestBase {
+    entityName: string;
+    isList: boolean;
+}
+
+interface OakVirtualComponentCreationRequest extends OakComponentCreationRequestBase {
+    entityName?: undefined;
+    isList?: never;
+}
+
+type OakComponentCreationRequest =
+    | OakEntityComponentCreationRequest
+    | OakVirtualComponentCreationRequest;
 
 interface OakComponentFile {
     fileName: string;
@@ -377,20 +389,27 @@ function normalizeOakComponentName(componentPath: string): string {
 }
 
 function createIndexSource(request: OakComponentCreationRequest): string {
+    if (request.entityName === undefined) {
+        return 'export default OakComponent({});\n';
+    }
     const lines = ['export default OakComponent({'];
-    if (request.entityName) {
-        lines.push(`    entity: '${request.entityName}',`);
-    }
+    lines.push(`    entity: '${request.entityName}',`);
     lines.push(`    isList: ${request.isList ? 'true' : 'false'},`);
-    if (request.entityName) {
-        lines.push(
-            '    projection: {',
-            '        id: 1,',
-            '    },'
-        );
-    }
+    lines.push(
+        '    projection: {',
+        '        id: 1,',
+        '    },'
+    );
     lines.push('});', '');
     return lines.join('\n');
+}
+
+function createLocaleFiles(componentName: string): OakComponentFile[] {
+    const content = `${JSON.stringify({ title: componentName }, null, 4)}\n`;
+    return ['zh_CN', 'en_US'].map((locale) => ({
+        fileName: `locales/${locale}.json`,
+        content,
+    }));
 }
 
 function createConfigSource(
@@ -420,10 +439,10 @@ function createWebPcFiles(componentName: string): OakComponentFile[] {
             "import Styles from './web.pc.module.less';",
             '',
             `export default function ${componentName}(props) {`,
-            '    void props;',
+            '    const { t } = props.methods;',
             '',
             '    return (',
-            `        <div className={Styles.container}>${componentName}</div>`,
+            "        <div className={Styles.container}>{t('title')}</div>",
             '    );',
             '}',
             '',
@@ -441,10 +460,10 @@ function createWebPcFiles(componentName: string): OakComponentFile[] {
     }];
 }
 
-function createMiniProgramFiles(componentName: string): OakComponentFile[] {
+function createMiniProgramFiles(): OakComponentFile[] {
     return [{
         fileName: 'index.xml',
-        content: `<view class="container">${componentName}</view>\n`,
+        content: '<view class="container">{{t(\'title\')}}</view>\n',
     }, {
         fileName: 'index.less',
         content: [
@@ -467,11 +486,11 @@ function createNativeFiles(componentName: string): OakComponentFile[] {
             "import Styles from './render.native.scss';",
             '',
             `export default function ${componentName}(props) {`,
-            '    void props;',
+            '    const { t } = props.methods;',
             '',
             '    return (',
             '        <View style={Styles.container}>',
-            `            <Text>${componentName}</Text>`,
+            "            <Text>{t('title')}</Text>",
             '        </View>',
             '    );',
             '}',
@@ -498,10 +517,10 @@ function createDesktopFiles(componentName: string): OakComponentFile[] {
             "import Styles from './render.desktop.module.less';",
             '',
             `export default function ${componentName}(props) {`,
-            '    void props;',
+            '    const { t } = props.methods;',
             '',
             '    return (',
-            `        <div className={Styles.container}>${componentName}</div>`,
+            "        <div className={Styles.container}>{t('title')}</div>",
             '    );',
             '}',
             '',
@@ -572,7 +591,7 @@ function createOakComponentPlan(
             context.sourceKind,
             platforms.includes('miniProgram')
         ),
-    }];
+    }, ...createLocaleFiles(componentName)];
     PLATFORM_ORDER.forEach((platform) => {
         if (!platforms.includes(platform)) {
             return;
@@ -580,7 +599,7 @@ function createOakComponentPlan(
         if (platform === 'webPc') {
             files.push(...createWebPcFiles(componentName));
         } else if (platform === 'miniProgram') {
-            files.push(...createMiniProgramFiles(componentName));
+            files.push(...createMiniProgramFiles());
         } else if (platform === 'native') {
             files.push(...createNativeFiles(componentName));
         } else {
@@ -596,18 +615,31 @@ function createOakComponent(
 ): OakComponentCreationResult {
     const plan = createOakComponentPlan(context, request);
     const createdFiles: string[] = [];
-    const createdDirectories: string[] = [];
-    try {
-        let current = plan.componentPath;
+    const createdDirectories = new Set<string>();
+    const ensureDirectory = (directoryPath: string): void => {
         const missingDirectories: string[] = [];
+        let current = directoryPath;
         while (!fs.existsSync(current)) {
             missingDirectories.push(current);
             current = path.dirname(current);
         }
-        fs.mkdirSync(plan.componentPath, { recursive: true });
-        createdDirectories.push(...missingDirectories);
+        fs.mkdirSync(directoryPath, { recursive: true });
+        missingDirectories.forEach((directory) => createdDirectories.add(directory));
+    };
+    try {
+        ensureDirectory(plan.componentPath);
         plan.files.forEach((file) => {
-            const filePath = path.join(plan.componentPath, file.fileName);
+            const filePath = path.resolve(plan.componentPath, file.fileName);
+            if (
+                filePath === path.resolve(plan.componentPath)
+                || !isPathInside(filePath, plan.componentPath)
+            ) {
+                throw new OakComponentCreationError(
+                    'invalid-component-path',
+                    `The generated file path is invalid: ${file.fileName}`
+                );
+            }
+            ensureDirectory(path.dirname(filePath));
             fs.writeFileSync(filePath, file.content, { encoding: 'utf8', flag: 'wx' });
             createdFiles.push(filePath);
         });
@@ -619,13 +651,15 @@ function createOakComponent(
                 // Preserve the original write failure.
             }
         });
-        createdDirectories.forEach((directory) => {
-            try {
-                fs.rmdirSync(directory);
-            } catch (_rollbackError) {
-                // A non-empty directory is left intact rather than removed recursively.
-            }
-        });
+        Array.from(createdDirectories)
+            .sort((left, right) => right.length - left.length)
+            .forEach((directory) => {
+                try {
+                    fs.rmdirSync(directory);
+                } catch (_rollbackError) {
+                    // A non-empty directory is left intact rather than removed recursively.
+                }
+            });
         throw error;
     }
     return { ...plan, createdFiles };

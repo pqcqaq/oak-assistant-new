@@ -40,6 +40,15 @@
             "targetExists": "目标组件已经存在，未覆盖任何文件。{message}"
         }
     },
+    "pageConfigConversion": {
+        "success": "已生成 {target}，原配置 {source} 保持不变。",
+        "error": {
+            "missingTarget": "请在 Oak 项目 src/pages 下的页面 index.json 文件上执行此命令。",
+            "invalidTarget": "所选文件不是 Oak 项目 src/pages namespace 下的页面 index.json。{message}",
+            "invalidJson": "无法转换 index.json：JSON 内容无效。{message}",
+            "targetExists": "同目录 index.config.ts 已存在，未覆盖任何文件。{message}"
+        }
+    },
     "source": {
         "oakRuntime": "Oak 运行时",
         "wxmlBuiltin": "WXML 内置",

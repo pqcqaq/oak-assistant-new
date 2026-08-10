@@ -40,6 +40,15 @@
             "targetExists": "The target component already exists; no files were overwritten. {message}"
         }
     },
+    "pageConfigConversion": {
+        "success": "Created {target}; the original {source} was left unchanged.",
+        "error": {
+            "missingTarget": "Run this command from a page index.json under an Oak project's src/pages directory.",
+            "invalidTarget": "The selected file is not a page index.json under an Oak src/pages namespace. {message}",
+            "invalidJson": "Cannot convert index.json because its JSON content is invalid. {message}",
+            "targetExists": "index.config.ts already exists in the same directory; no files were overwritten. {message}"
+        }
+    },
     "source": {
         "oakRuntime": "Oak runtime",
         "wxmlBuiltin": "WXML built-in",

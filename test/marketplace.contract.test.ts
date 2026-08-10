@@ -24,7 +24,7 @@ test('uses the official oak-assistant marketplace identity', () => {
     assert.equal(manifest.name, 'oak-assistant-new');
     assert.equal(manifest.displayName, 'Oak Assistant (oak-team)');
     assert.equal(manifest.description, '%extension.description%');
-    assert.equal(manifest.version, '3.8.0');
+    assert.equal(manifest.version, '3.8.1');
     assert.equal(manifest.publisher, 'oak-team');
     assert.equal(manifest.icon, 'assets/oak_tree.png');
     assert.deepEqual(manifest.repository, {
@@ -73,6 +73,7 @@ test('publishes commands and settings under the oak-assistant namespace', () => 
     assert.ok(commandIds.length > 0);
     assert.ok(commandIds.every((command: string) => command.startsWith('oak-assistant.')));
     assert.ok(commandIds.includes('oak-assistant.createOakComponent'));
+    assert.ok(commandIds.includes('oak-assistant.convertLegacyPageConfig'));
     for (const fileName of [
         'package.nls.json',
         'package.nls.zh-cn.json',
@@ -115,6 +116,36 @@ test('publishes commands and settings under the oak-assistant namespace', () => 
         matchesOakSourceFolder('D:\\Develop\\Projects\\oak\\TripSlayer\\src\\entities'),
         false,
         'The Explorer menu must stay scoped to src/components and src/pages.'
+    );
+    const convertPageConfigMenu = manifest.contributes.menus['explorer/context'].find(
+        (item: { command: string }) => (
+            item.command === 'oak-assistant.convertLegacyPageConfig'
+        )
+    );
+    assert.ok(convertPageConfigMenu);
+    assert.match(convertPageConfigMenu.when, /explorerResourceIsFile/u);
+    assert.match(convertPageConfigMenu.when, /resourceFilename == index\.json/u);
+    const matchesLegacyPageJson = (resourcePath: string) => resourcePathPatterns(
+        convertPageConfigMenu.when
+    ).some((pattern) => pattern.test(resourcePath));
+    assert.equal(
+        matchesLegacyPageJson(
+            'D:\\Develop\\Projects\\oak\\full-demo\\src\\pages\\frontend\\user\\info\\index.json'
+        ),
+        true
+    );
+    assert.equal(
+        matchesLegacyPageJson('/workspace/full-demo/src/pages/frontend/user/info/index.json'),
+        true
+    );
+    assert.equal(
+        matchesLegacyPageJson('/workspace/full-demo/src/pages/frontend/index.json'),
+        false,
+        'Namespace index.json must not expose the page conversion command.'
+    );
+    assert.equal(
+        matchesLegacyPageJson('/workspace/full-demo/src/components/user/info/index.json'),
+        false
     );
     assert.ok(configurationKeys.length > 0);
     assert.ok(configurationKeys.every((key) => key.startsWith('oak-assistant.')));

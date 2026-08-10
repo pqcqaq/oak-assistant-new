@@ -768,7 +768,11 @@ test('matches the compiler-accepted TripSlayer entity directory when available',
             file: path.basename(fileName),
             message: String(diagnostic.messageText),
         })));
-    assert.equal(analysis.diagnosticsByFile.size, 48);
+    const entityFileCount = fs.readdirSync(
+        path.join(root, 'src', 'entities'),
+        { withFileTypes: true }
+    ).filter((entry) => entry.isFile() && entry.name.endsWith('.ts')).length;
+    assert.equal(analysis.diagnosticsByFile.size, entityFileCount);
     assert.deepEqual(diagnostics, []);
 });
 

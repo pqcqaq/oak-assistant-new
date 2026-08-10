@@ -50,17 +50,22 @@ function isCreationRequest(value: unknown): value is OakComponentCreationRequest
     if (!value || typeof value !== 'object') {
         return false;
     }
-    const request = value as Partial<OakComponentCreationRequest>;
-    return (
+    const request = value as Record<string, unknown>;
+    const commonFieldsAreValid = (
         typeof request.componentPath === 'string'
-        && (request.entityName === undefined || typeof request.entityName === 'string')
-        && typeof request.isList === 'boolean'
         && Array.isArray(request.platforms)
         && request.platforms.every((platform) => (
             typeof platform === 'string'
             && PLATFORM_ORDER.includes(platform as OakComponentPlatform)
         ))
     );
+    if (!commonFieldsAreValid) {
+        return false;
+    }
+    if (request.entityName === undefined) {
+        return !Object.prototype.hasOwnProperty.call(request, 'isList');
+    }
+    return typeof request.entityName === 'string' && typeof request.isList === 'boolean';
 }
 
 function isExplorerResourceSelection(value: unknown): value is vscode.Uri[] {
@@ -122,24 +127,28 @@ async function collectOakComponentCreationRequest(
         return undefined;
     }
 
-    const componentType = await vscode.window.showQuickPick<ComponentTypeQuickPickItem>([
-        {
-            label: t('componentCreation.single'),
-            description: t('componentCreation.singleDescription'),
-            isList: false,
-        },
-        {
-            label: t('componentCreation.list'),
-            description: t('componentCreation.listDescription'),
-            isList: true,
-        },
-    ], {
-        ignoreFocusOut: true,
-        placeHolder: t('componentCreation.typePrompt'),
-        title: t('componentCreation.typeTitle'),
-    });
-    if (!componentType) {
-        return undefined;
+    let isList: boolean | undefined;
+    if (!entity.candidate.virtual) {
+        const componentType = await vscode.window.showQuickPick<ComponentTypeQuickPickItem>([
+            {
+                label: t('componentCreation.single'),
+                description: t('componentCreation.singleDescription'),
+                isList: false,
+            },
+            {
+                label: t('componentCreation.list'),
+                description: t('componentCreation.listDescription'),
+                isList: true,
+            },
+        ], {
+            ignoreFocusOut: true,
+            placeHolder: t('componentCreation.typePrompt'),
+            title: t('componentCreation.typeTitle'),
+        });
+        if (!componentType) {
+            return undefined;
+        }
+        isList = componentType.isList;
     }
 
     const platformItems = PLATFORM_ORDER.map<PlatformQuickPickItem>((platform) => ({
@@ -161,12 +170,15 @@ async function collectOakComponentCreationRequest(
         }
         return undefined;
     }
-    return {
-        componentPath,
-        entityName: entity.candidate.entityName,
-        isList: componentType.isList,
-        platforms: platforms.map((item) => item.platform),
-    };
+    const selectedPlatforms = platforms.map((item) => item.platform);
+    return entity.candidate.entityName === undefined
+        ? { componentPath, platforms: selectedPlatforms }
+        : {
+            componentPath,
+            entityName: entity.candidate.entityName,
+            isList: isList === true,
+            platforms: selectedPlatforms,
+        };
 }
 
 function assertKnownEntity(

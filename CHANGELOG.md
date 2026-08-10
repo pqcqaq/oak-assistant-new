@@ -6,13 +6,31 @@ Oak Assistant 的重要变更均同时使用英文和中文记录。
 
 ## [Unreleased]
 
+## [3.8.2] - 2026-08-10
+
 ### English
 
-- No unreleased changes.
+- Added an Explorer command for converting legacy page `index.json` files under `src/pages` into typed `index.config.ts` files while preserving the original JSON.
+- The conversion maps legacy web route fields to `route`, keeps shared pull-down refresh compatibility, and moves WeChat page fields into `mp` without overwriting an existing target.
 
 ### 中文
 
-- 暂无未发布变更。
+- 新增资源管理器命令，可将 `src/pages` 下旧式页面 `index.json` 转换为带类型的 `index.config.ts`，并保留原 JSON。
+- 转换会把历史 web 路由字段迁移到 `route`，保留下拉刷新兼容语义，并将微信页面字段归入 `mp`；已有目标文件时不会覆盖。
+
+## [3.8.1] - 2026-08-10
+
+### English
+
+- Virtual Oak components now skip the Single/List prompt and no longer emit an invalid `isList` option.
+- Created components and pages now include `locales/zh_CN.json` and `locales/en_US.json`; generated Render/XML templates use `t('title')`.
+- Component creation now supports validated nested output paths with complete file and directory rollback after write failures.
+
+### 中文
+
+- 虚拟 Oak 组件现在会跳过 Single/List 选择，并且不再生成无效的 `isList` 配置。
+- 新建组件和页面现在默认包含 `locales/zh_CN.json`、`locales/en_US.json`，生成的 Render/XML 模板通过 `t('title')` 使用文案。
+- 组件创建现在支持经过校验的嵌套输出路径，并在写入失败后完整回滚文件和目录。
 
 ## [3.8.0] - 2026-08-08
 

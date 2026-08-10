@@ -95,6 +95,7 @@ import type { VscodeTextDocumentLike } from './src/types';
 import type { MetadataStore as MetadataStoreType } from './src/metadata/store';
 import type { DebugArtifactPaths } from './src/support/debug-artifacts';
 import { registerCreateOakComponentCommand } from './src/commands/create-oak-component';
+import { registerConvertLegacyPageConfigCommand } from './src/commands/convert-page-config';
 import {
     createOakComponent,
     createOakComponentPlan,
@@ -102,6 +103,11 @@ import {
     normalizeOakComponentName,
     resolveOakComponentCreationTarget,
 } from './src/oak/component-creation';
+import {
+    convertLegacyPageConfig,
+    createLegacyPageConfigSource,
+    resolveLegacyPageConfigTarget,
+} from './src/oak/page-config-conversion';
 
 
 const XML_DOCUMENT_SELECTOR = TEMPLATE_LANGUAGES.flatMap((language) => (
@@ -251,6 +257,7 @@ function registerCommands(
     metadataStore: MetadataStoreType
 ): void {
     registerCreateOakComponentCommand(context);
+    registerConvertLegacyPageConfigCommand(context);
     context.subscriptions.push(
         vscode.commands.registerCommand('oak-assistant.reloadMetadata', () => {
             safeReloadMetadata(metadataStore);
@@ -655,6 +662,9 @@ const __test = {
     safeUpdateDiagnostics,
     discoverOakEntityCandidates,
     resolveOakComponentCreationTarget,
+    convertLegacyPageConfig,
+    createLegacyPageConfigSource,
+    resolveLegacyPageConfigTarget,
     showTypeScriptCompatibilityWarning,
     toggleComponentTagHover,
     writeProjectDebugArtifacts,

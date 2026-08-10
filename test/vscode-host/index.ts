@@ -1344,8 +1344,13 @@ async function runPerformanceSuite(
 
 async function runCreateOakComponentHostSuite(workspacePath, extensionApi) {
     const command = 'oak-assistant.createOakComponent';
+    const convertPageConfigCommand = 'oak-assistant.convertLegacyPageConfig';
     const commands = await vscode.commands.getCommands(true);
     assert.ok(commands.includes(command), `${command} must be registered.`);
+    assert.ok(
+        commands.includes(convertPageConfigCommand),
+        `${convertPageConfigCommand} must be registered.`
+    );
 
     const componentsPath = path.join(workspacePath, 'src', 'components');
     const rootContext = extensionApi.resolveOakComponentCreationTarget(componentsPath);
@@ -1400,6 +1405,7 @@ async function runCreateOakComponentHostSuite(workspacePath, extensionApi) {
     const expectedFiles = [
         'index.ts',
         'index.config.ts',
+        'locales',
         'web.pc.tsx',
         'web.pc.module.less',
         'index.xml',
@@ -1426,19 +1432,54 @@ async function runCreateOakComponentHostSuite(workspacePath, extensionApi) {
         'render.native.tsx',
         'render.desktop.tsx',
     ]) {
+        const renderSource = fs.readFileSync(path.join(componentPath, renderFile), 'utf8');
         assert.match(
-            fs.readFileSync(path.join(componentPath, renderFile), 'utf8'),
+            renderSource,
             /export default function MobileUpsert\(props\)/u
         );
+        assert.match(renderSource, /const \{ t \} = props\.methods;/u);
+        assert.match(renderSource, /t\('title'\)/u);
     }
+    assert.match(
+        fs.readFileSync(path.join(componentPath, 'index.xml'), 'utf8'),
+        /\{\{t\('title'\)\}\}/u
+    );
+    for (const locale of ['zh_CN', 'en_US']) {
+        assert.deepEqual(
+            JSON.parse(fs.readFileSync(
+                path.join(componentPath, 'locales', `${locale}.json`),
+                'utf8'
+            )),
+            { title: 'MobileUpsert' }
+        );
+    }
+
+    const generatedRenderDocument = await vscode.workspace.openTextDocument(
+        path.join(componentPath, 'web.pc.tsx')
+    );
+    const generatedRenderTitleOffset = generatedRenderDocument.getText().indexOf("'title'") + 2;
+    await waitForHoverText(
+        generatedRenderDocument,
+        generatedRenderTitleOffset,
+        (text) => text.includes('zh_CN: MobileUpsert') && text.includes('en_US: MobileUpsert'),
+        'generated component Render i18n hover'
+    );
+    const generatedXmlDocument = await vscode.workspace.openTextDocument(
+        path.join(componentPath, 'index.xml')
+    );
+    const generatedXmlTitleOffset = generatedXmlDocument.getText().indexOf("'title'") + 2;
+    await waitForHoverText(
+        generatedXmlDocument,
+        generatedXmlTitleOffset,
+        (text) => text.includes('zh_CN: MobileUpsert') && text.includes('en_US: MobileUpsert'),
+        'generated component XML i18n hover'
+    );
 
     const pageResult = await vscode.commands.executeCommand(
         command,
         vscode.Uri.file(path.join(workspacePath, 'src', 'pages')),
         {
             componentPath: 'generated/detail',
-            entityName: undefined,
-            isList: true,
             platforms: ['webPc'],
         }
     );
@@ -1452,10 +1493,53 @@ async function runCreateOakComponentHostSuite(workspacePath, extensionApi) {
         fs.readFileSync(path.join(pagePath, 'index.ts'), 'utf8'),
         /entity:/u
     );
-    assert.match(
+    assert.doesNotMatch(
         fs.readFileSync(path.join(pagePath, 'index.ts'), 'utf8'),
-        /isList: true/u
+        /isList:/u
     );
+    assert.ok(fs.existsSync(path.join(pagePath, 'locales', 'zh_CN.json')));
+    assert.ok(fs.existsSync(path.join(pagePath, 'locales', 'en_US.json')));
+
+    const legacyPageDirectory = path.join(
+        workspacePath,
+        'src',
+        'pages',
+        'frontend',
+        'legacyConfig'
+    );
+    fs.mkdirSync(legacyPageDirectory, { recursive: true });
+    const legacyPageJsonPath = path.join(legacyPageDirectory, 'index.json');
+    const legacyPageJson = [
+        '{',
+        '    "path": "/legacy/:id",',
+        '    "enablePullDownRefresh": false,',
+        '    "usingComponents": {',
+        '        "legacy-card": "@project/components/legacy/card/index"',
+        '    }',
+        '}',
+        '',
+    ].join('\n');
+    fs.writeFileSync(legacyPageJsonPath, legacyPageJson, 'utf8');
+    const conversionTarget = extensionApi.resolveLegacyPageConfigTarget(legacyPageJsonPath);
+    assert.equal(conversionTarget.projectRoot, workspacePath);
+    const conversionResult = await vscode.commands.executeCommand(
+        convertPageConfigCommand,
+        vscode.Uri.file(legacyPageJsonPath)
+    );
+    assert.ok(conversionResult, 'Expected legacy page config conversion to return a result.');
+    const convertedPageConfigPath = path.join(legacyPageDirectory, 'index.config.ts');
+    assert.equal(fs.readFileSync(legacyPageJsonPath, 'utf8'), legacyPageJson);
+    const convertedPageConfig = fs.readFileSync(convertedPageConfigPath, 'utf8');
+    assert.match(convertedPageConfig, /CreatePageConfig/u);
+    assert.match(convertedPageConfig, /path: '\/legacy\/:id'/u);
+    assert.match(convertedPageConfig, /enablePullDownRefresh: false/u);
+    assert.match(convertedPageConfig, /"legacy-card"/u);
+    const secondConversion = await vscode.commands.executeCommand(
+        convertPageConfigCommand,
+        vscode.Uri.file(legacyPageJsonPath)
+    );
+    assert.equal(secondConversion, undefined);
+    assert.equal(fs.readFileSync(convertedPageConfigPath, 'utf8'), convertedPageConfig);
 
     for (const project of ['alpha', 'beta']) {
         const projectComponentsPath = path.join(
