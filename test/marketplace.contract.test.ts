@@ -24,7 +24,7 @@ test('uses the official oak-assistant marketplace identity', () => {
     assert.equal(manifest.name, 'oak-assistant-new');
     assert.equal(manifest.displayName, 'Oak Assistant (oak-team)');
     assert.equal(manifest.description, '%extension.description%');
-    assert.equal(manifest.version, '3.8.1');
+    assert.equal(manifest.version, '3.8.3');
     assert.equal(manifest.publisher, 'oak-team');
     assert.equal(manifest.icon, 'assets/oak_tree.png');
     assert.deepEqual(manifest.repository, {
@@ -123,7 +123,8 @@ test('publishes commands and settings under the oak-assistant namespace', () => 
         )
     );
     assert.ok(convertPageConfigMenu);
-    assert.match(convertPageConfigMenu.when, /explorerResourceIsFile/u);
+    assert.doesNotMatch(convertPageConfigMenu.when, /explorerResourceIsFile/u);
+    assert.match(convertPageConfigMenu.when, /!explorerResourceIsFolder/u);
     assert.match(convertPageConfigMenu.when, /resourceFilename == index\.json/u);
     const matchesLegacyPageJson = (resourcePath: string) => resourcePathPatterns(
         convertPageConfigMenu.when

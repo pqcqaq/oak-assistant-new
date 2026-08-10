@@ -1352,6 +1352,22 @@ async function runCreateOakComponentHostSuite(workspacePath, extensionApi) {
         `${convertPageConfigCommand} must be registered.`
     );
 
+    const contextKeyInfo = await vscode.commands.executeCommand('getContextKeyInfo');
+    const registeredContextKeys = new Set(
+        contextKeyInfo.map((item) => item.key)
+    );
+    assert.ok(registeredContextKeys.has('explorerResourceIsFolder'));
+    const packageJson = runtimeRequire('../../../package.json');
+    const convertMenu = packageJson.contributes.menus['explorer/context'].find(
+        (item) => item.command === convertPageConfigCommand
+    );
+    assert.ok(convertMenu, 'Expected the page config conversion Explorer menu.');
+    assert.doesNotMatch(
+        convertMenu.when,
+        /\bexplorerResourceIsFile\b/u,
+        'Explorer menu conditions must not use the unregistered explorerResourceIsFile context key.'
+    );
+
     const componentsPath = path.join(workspacePath, 'src', 'components');
     const rootContext = extensionApi.resolveOakComponentCreationTarget(componentsPath);
     assert.equal(rootContext.projectRoot, workspacePath);
@@ -1540,6 +1556,36 @@ async function runCreateOakComponentHostSuite(workspacePath, extensionApi) {
     );
     assert.equal(secondConversion, undefined);
     assert.equal(fs.readFileSync(convertedPageConfigPath, 'utf8'), convertedPageConfig);
+
+    const nestedProjectRoot = path.join(workspacePath, 'projects', 'alpha');
+    const nestedPageDirectory = path.join(
+        nestedProjectRoot,
+        'src',
+        'pages',
+        'frontend',
+        'invite',
+        'landing'
+    );
+    fs.mkdirSync(nestedPageDirectory, { recursive: true });
+    const nestedPageJsonPath = path.join(nestedPageDirectory, 'index.json');
+    fs.writeFileSync(
+        nestedPageJsonPath,
+        '{\n    "navigationBarTitleText": "Invite"\n}\n',
+        'utf8'
+    );
+    const nestedConversionTarget = extensionApi.resolveLegacyPageConfigTarget(
+        nestedPageJsonPath
+    );
+    assert.equal(nestedConversionTarget.projectRoot, nestedProjectRoot);
+    const nestedConversionResult = await vscode.commands.executeCommand(
+        convertPageConfigCommand,
+        vscode.Uri.file(nestedPageJsonPath)
+    );
+    assert.ok(
+        nestedConversionResult,
+        'Expected conversion to work when VS Code opens the parent multi-project directory.'
+    );
+    assert.ok(fs.existsSync(path.join(nestedPageDirectory, 'index.config.ts')));
 
     for (const project of ['alpha', 'beta']) {
         const projectComponentsPath = path.join(

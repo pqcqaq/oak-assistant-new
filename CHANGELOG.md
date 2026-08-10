@@ -6,6 +6,16 @@ Oak Assistant 的重要变更均同时使用英文和中文记录。
 
 ## [Unreleased]
 
+## [3.8.3] - 2026-08-11
+
+### English
+
+- Fixed the legacy page config conversion Explorer menu being hidden because its `when` clause referenced the nonexistent `explorerResourceIsFile` context key; nested Oak projects opened from a shared parent directory are now covered by the real VS Code Host suite.
+
+### 中文
+
+- 修复旧式页面配置转换菜单因引用不存在的 `explorerResourceIsFile` 上下文键而始终隐藏的问题；真实 VS Code Host 测试现已覆盖从公共父目录打开嵌套 Oak 项目的场景。
+
 ## [3.8.2] - 2026-08-10
 
 ### English
