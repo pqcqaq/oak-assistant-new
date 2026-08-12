@@ -6,6 +6,16 @@ Oak Assistant 的重要变更均同时使用英文和中文记录。
 
 ## [Unreleased]
 
+## [3.8.4] - 2026-08-12
+
+### English
+
+- Shortened the legacy page config conversion Explorer command title to `Convert to config.ts`.
+
+### 中文
+
+- 将旧式页面配置转换命令的资源管理器菜单名称简化为“转换为config.ts”。
+
 ## [3.8.3] - 2026-08-11
 
 ### English

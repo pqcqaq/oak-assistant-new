@@ -6,7 +6,7 @@
 
 Oak Assistant 是面向 Oak 项目的 VS Code 编辑器扩展。它为 `src/entities/*.ts` 提供即时 Schema 语义诊断，并为 `index.xml`、`index.wxml` 以及 Oak 页面/组件目录中的 WXML 模板提供语法高亮、诊断、补全、悬浮、跳转、格式化和 TypeScript 级别的模板智能提示。它也为 Web、Web PC、Native 和 Desktop Render 提供 props、LESS/SCSS 和 i18n 智能能力。
 
-当前项目是独立维护和发布的 Oak Assistant 插件，扩展市场 ID 为 `oak-team.oak-assistant-new`，显示名为 `Oak Assistant (oak-team)`，当前版本为 `3.8.3`。VSIX 内置与发布时一致的 Oak CLI 编译 runtime；安装后的编辑器不会动态依赖用户机器上的 Oak CLI 版本。
+当前项目是独立维护和发布的 Oak Assistant 插件，扩展市场 ID 为 `oak-team.oak-assistant-new`，显示名为 `Oak Assistant (oak-team)`，当前版本为 `3.8.4`。VSIX 内置与发布时一致的 Oak CLI 编译 runtime；安装后的编辑器不会动态依赖用户机器上的 Oak CLI 版本。
 
 ### 当前版本重点
 
@@ -19,7 +19,7 @@ Oak Assistant 是面向 Oak 项目的 VS Code 编辑器扩展。它为 `src/enti
 
 Oak Assistant is the official VS Code extension for Oak projects. It provides immediate Entity Schema diagnostics, WXML/XML language features, TypeScript-backed template checking, Render props inference, CSS Module type injection, i18n navigation, and Oak component scaffolding.
 
-The extension is published as `oak-team.oak-assistant-new` with the display name `Oak Assistant (oak-team)`. The current version is `3.8.3` and bundles the Oak CLI compiler runtime used by the editor, so an installed VSIX does not dynamically load an arbitrary Oak CLI version from the workspace or a sibling checkout.
+The extension is published as `oak-team.oak-assistant-new` with the display name `Oak Assistant (oak-team)`. The current version is `3.8.4` and bundles the Oak CLI compiler runtime used by the editor, so an installed VSIX does not dynamically load an arbitrary Oak CLI version from the workspace or a sibling checkout.
 
 Current capabilities include recursive source reuse from published `src/components/**/index.ts`, precise Web/Web PC/Native/Desktop Render contracts with explicit `data`/`properties` aliases preserved, LESS and Sass selector scopes, locale diagnostics and JSON navigation, SchemaBuilder-style entity diagnostics, WXML `wx:key` and tag/resource checks, the guided `Create Oak Component` command, and an Explorer migration command that converts legacy page `index.json` files into typed `index.config.ts` files without deleting the source JSON. Reused Render contracts are generated beside the consuming wrapper, while definitions and source maps still target the final reused source.
 
@@ -74,7 +74,7 @@ After installing or upgrading, run `Developer: Reload Window`. Full type feature
 
 ### 迁移旧页面 index.json
 
-- 在 Oak 项目 `src/pages/<namespace>/**/index.json` 文件上右键，选择“将页面 index.json 转换为 index.config.ts”，插件会在同目录创建 `index.config.ts`，原 `index.json` 保持不变。
+- 在 Oak 项目 `src/pages/<namespace>/**/index.json` 文件上右键，选择“转换为config.ts”，插件会在同目录创建 `index.config.ts`，原 `index.json` 保持不变。
 - 历史 `path` 转换为 `route.path`，`enablePullDownRefresh` 保留为页面配置的兼容顶层字段，其余 `usingComponents`、导航栏、抽象节点和其他微信页面配置统一放入 `mp`。
 - 非页面 JSON、namespace 根配置和 `src/components` 下的组件 JSON 不显示该菜单；同目录已有 `index.config.ts` 时不会覆盖。
 
@@ -229,7 +229,7 @@ npm run package:vsix
 Extension Host 测试默认使用 VS Code `1.129.0`。可以通过 `OAK_VSCODE_EXECUTABLE` 指定本机 Code.exe；如果已经安装了打包后的扩展，可以通过 `OAK_MP_XML_EXTENSION_PATH` 让测试直接加载安装目录：
 
 ```powershell
-$env:OAK_MP_XML_EXTENSION_PATH = "$env:USERPROFILE\.vscode\extensions\oak-team.oak-assistant-new-3.8.3"
+$env:OAK_MP_XML_EXTENSION_PATH = "$env:USERPROFILE\.vscode\extensions\oak-team.oak-assistant-new-3.8.4"
 $env:OAK_VSCODE_EXECUTABLE = 'D:\Develop\Projects\oak\oak-cli\.vscode-test\vscode-win32-x64-archive-1.129.0\Code.exe'
 npm run test:vscode
 ```
@@ -240,7 +240,7 @@ npm run test:vscode
 
 ```powershell
 npm run package:vsix
-code --install-extension .\oak-assistant-new-3.8.3.vsix --force
+code --install-extension .\oak-assistant-new-3.8.4.vsix --force
 ```
 
 发布到 VS Code Marketplace 前配置 `VSCE_PAT`，然后执行 `npm run publish:marketplace`。该命令复用与本地打包相同的 staging 流程，先生成完整 VSIX，再以 `oak-team.oak-assistant-new` 身份发布。

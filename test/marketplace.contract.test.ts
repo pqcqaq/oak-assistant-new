@@ -24,7 +24,7 @@ test('uses the official oak-assistant marketplace identity', () => {
     assert.equal(manifest.name, 'oak-assistant-new');
     assert.equal(manifest.displayName, 'Oak Assistant (oak-team)');
     assert.equal(manifest.description, '%extension.description%');
-    assert.equal(manifest.version, '3.8.3');
+    assert.equal(manifest.version, '3.8.4');
     assert.equal(manifest.publisher, 'oak-team');
     assert.equal(manifest.icon, 'assets/oak_tree.png');
     assert.deepEqual(manifest.repository, {
@@ -65,6 +65,7 @@ test('keeps marketplace documentation bilingual and version-aligned', () => {
 
 test('publishes commands and settings under the oak-assistant namespace', () => {
     const manifest = readJson('package.json');
+    const zhCnNls = readJson('package.nls.zh-cn.json');
     const commandIds = manifest.contributes.commands.map(
         (command: { command: string }) => command.command
     );
@@ -123,6 +124,18 @@ test('publishes commands and settings under the oak-assistant namespace', () => 
         )
     );
     assert.ok(convertPageConfigMenu);
+    assert.equal(
+        manifest.contributes.commands.find(
+            (item: { command: string }) => (
+                item.command === 'oak-assistant.convertLegacyPageConfig'
+            )
+        )?.title,
+        '%command.convertLegacyPageConfig%'
+    );
+    assert.equal(
+        zhCnNls['command.convertLegacyPageConfig'],
+        '转换为config.ts'
+    );
     assert.doesNotMatch(convertPageConfigMenu.when, /explorerResourceIsFile/u);
     assert.match(convertPageConfigMenu.when, /!explorerResourceIsFolder/u);
     assert.match(convertPageConfigMenu.when, /resourceFilename == index\.json/u);
