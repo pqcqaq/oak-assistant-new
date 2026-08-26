@@ -40,7 +40,7 @@ function oakWechatMpTypeScriptPlugin(modules: PluginModules): ts.server.PluginMo
     return {
         create(info: ts.server.PluginCreateInfo): ts.LanguageService {
             const wxmlPlugin = requireOakCliExport<OakTypeScriptPluginFactory>(
-                'wechat-mp/runtime/tsserverPlugin'
+                'mini-program/runtime/tsserverPlugin'
             )(modules);
             const renderPlugin = requireOakCliExport<OakTypeScriptPluginFactory>(
                 'render-types/runtime/tsserverPlugin'

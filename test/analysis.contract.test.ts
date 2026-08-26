@@ -5,6 +5,7 @@ import test from 'node:test';
 import {
     isMpTemplateDocument,
     resolveSiblingOakComponentPath,
+    resolveSiblingOakComponentPathForProvider,
 } from '../src/support/paths';
 import { createDocument, createVscodeStub } from './harness';
 
@@ -19,6 +20,52 @@ test('recognizes Oak mini-program template documents', () => {
     });
 
     assert.equal(isMpTemplateDocument(document), true);
+});
+
+test('recognizes provider-native Alipay template documents', () => {
+    for (const fsPath of [
+        'D:/repo/alipayMp/src/pages/demo/index.ali.xml',
+        'D:/repo/alipayMp/src/pages/demo/index.axml',
+    ]) {
+        assert.equal(isMpTemplateDocument(createDocument('<view />', { fsPath })), true);
+    }
+});
+
+test('recognizes the provider-native WeChat index.wechat.xml entry', () => {
+    assert.equal(isMpTemplateDocument(createDocument('<view />', {
+        fsPath: 'D:/repo/src/pages/demo/index.wechat.xml',
+    })), true);
+});
+
+test('recognizes standalone provider-native XML files under src', () => {
+    assert.equal(isMpTemplateDocument(createDocument('<view />', {
+        fsPath: 'D:/repo/alipayMp/src/shared/header.ali.xml',
+    })), true);
+});
+
+test('resolves provider script priority for Alipay and WeChat templates', () => {
+    assert.deepEqual(
+        resolveSiblingOakComponentPathForProvider(
+            'D:/repo/alipayMp/src/pages/demo/index.ali.xml',
+            'alipay'
+        ).slice(0, 3),
+        [
+            'D:\\repo\\alipayMp\\src\\pages\\demo\\index.ali.ts',
+            'D:\\repo\\alipayMp\\src\\pages\\demo\\index.mp.ts',
+            'D:\\repo\\alipayMp\\src\\pages\\demo\\index.ts',
+        ]
+    );
+    assert.deepEqual(
+        resolveSiblingOakComponentPathForProvider(
+            'D:/repo/src/pages/demo/index.wechat.xml',
+            'wechat'
+        ).slice(0, 3),
+        [
+            'D:\\repo\\src\\pages\\demo\\index.wechat.ts',
+            'D:\\repo\\src\\pages\\demo\\index.mp.ts',
+            'D:\\repo\\src\\pages\\demo\\index.ts',
+        ]
+    );
 });
 
 test('rejects non-template documents outside pages/components', () => {

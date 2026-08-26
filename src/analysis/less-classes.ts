@@ -1,14 +1,14 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as ts from 'typescript';
-import { requireWechatMpShared } from '../support/shared';
+import { requireMiniProgramShared } from '../support/shared';
 import type {
     FileSystemLike,
     LessAnalysis,
     LessStoreOptions,
 } from '../types';
 
-const lessClasses = requireWechatMpShared('less-classes');
+const lessClasses = requireMiniProgramShared('less-classes');
 
 const PATH_CONFIG_NAMES = [
     'tsconfig.paths.json',

@@ -356,6 +356,7 @@ export interface TemplateAnalysisOptions {
         clear?(): void;
     };
     templateSymbols?: TemplateSymbols;
+    provider?: 'wechat' | 'alipay';
 }
 
 export interface DebugArtifactInput {
@@ -527,6 +528,7 @@ export interface NativeComponentDefinition {
 export interface NativeComponentsModule {
     COMMON_ATTRIBUTES: NativeAttributeDefinition[];
     COMPONENTS: NativeComponentDefinition[];
+    ALIPAY_COMPONENTS?: NativeComponentDefinition[];
     [key: string]: unknown;
 }
 
@@ -563,12 +565,20 @@ export interface ComponentPropertiesModule {
 }
 
 export interface TemplateChecksModule {
-    analyzeLoopScopeDeclarations(source: string): RuntimeIssue[];
-    analyzeNativeComponentAttributes(source: string): RuntimeIssue[];
+    analyzeLoopScopeDeclarations(
+        source: string,
+        tags?: unknown[],
+        provider?: 'wechat' | 'alipay'
+    ): RuntimeIssue[];
+    analyzeNativeComponentAttributes(
+        source: string,
+        tags?: unknown[],
+        options?: { provider?: 'wechat' | 'alipay' }
+    ): RuntimeIssue[];
     analyzeRelativeResourcePaths(
         filePath: string,
         source: string,
-        options: { fileSystem: FileSystemLike }
+        options: { fileSystem: FileSystemLike; provider?: 'wechat' | 'alipay' }
     ): RuntimeResourceAnalysis;
 }
 

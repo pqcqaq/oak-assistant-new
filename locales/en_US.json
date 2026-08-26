@@ -7,7 +7,8 @@
         "none": "(none)",
         "enabled": "enabled",
         "disabled": "disabled",
-        "wechatDocumentation": "WeChat documentation"
+        "wechatDocumentation": "WeChat documentation",
+        "alipayDocumentation": "Alipay Mini Program documentation"
     },
     "componentCreation": {
         "nameTitle": "Create Oak component: name",
@@ -52,7 +53,9 @@
     "source": {
         "oakRuntime": "Oak runtime",
         "wxmlBuiltin": "WXML built-in",
+        "alipayBuiltin": "Alipay AXML built-in",
         "wechatComponent": "WeChat Component",
+        "alipayComponent": "Alipay Component",
         "oakComponent": "OakComponent"
     },
     "symbolKind": {
@@ -62,7 +65,8 @@
     },
     "wxmlSourceKind": {
         "import": "import",
-        "include": "include"
+        "include": "include",
+        "module": "SJS module"
     },
     "native": {
         "componentDetail": "WeChat built-in component",
@@ -100,12 +104,14 @@
     },
     "diagnostic": {
         "blockControlOnly": "`<block>` only accepts WXML control attributes such as `wx:if`, `wx:for`, and `wx:key`.",
+        "blockControlOnlyAlipay": "`<block>` only accepts Alipay mini-program conditional and loop control attributes.",
         "wxElifPrevious": "`wx:elif` must directly follow a sibling with `wx:if` or `wx:elif`.",
         "wxElsePrevious": "`wx:else` must directly follow a sibling with `wx:if` or `wx:elif`.",
         "wxElseNoValue": "`wx:else` should not have a value.",
         "wxForMissingKey": "`wx:for` is missing `wx:key`. Official guidance recommends adding a stable key when list items can reorder or change.",
         "validIdentifier": "`{attribute}` must be a valid JavaScript identifier.",
         "wxKeyFormat": "`wx:key` should be a property name or `*this`, without Mustache braces.",
+        "wxKeyFormatAlipay": "`a:key` should be a property name or `*this`, without Mustache braces.",
         "onlyWithWxFor": "`{attribute}` should only be used together with `wx:for`.",
         "templateNameOrIs": "`<template>` should declare `name` when defining a template or `is` when rendering one.",
         "duplicateTemplate": "Duplicate template name `{name}`.",
@@ -114,10 +120,14 @@
         "wxsModuleIdentifier": "`wxs module` must be a valid JavaScript identifier.",
         "duplicateWxsModule": "Duplicate WXS module `{name}`.",
         "missingWxmlSource": "Cannot resolve WXML {kind} `{src}`.",
+        "missingMiniProgramSource": "Cannot resolve mini-program template {kind} `{src}`.",
         "templateNotDeclared": "Template `{name}` is not declared in this file or direct WXML imports.",
         "lessMissing": "`index.less` is missing; XML classes cannot be validated.",
         "lessParse": "Cannot parse `index.less`: {error}",
         "classNotFound": "Class `{className}` is not declared in `index.less` or its imports.",
+        "lessMissingForFile": "`{file}` is missing; XML classes cannot be validated.",
+        "lessParseForFile": "Cannot parse `{file}`: {error}",
+        "classNotFoundForFile": "Class `{className}` is not declared in `{file}` or its imports.",
         "syntaxError": "WXML syntax error: {error}",
         "duplicateAttribute": "Attribute `{attribute}` is duplicated in the same tag; first declared at line {line}, column {column}.",
         "undeclaredMethod": "`{name}` is not declared in sibling OakComponent methods{source}.",

@@ -39,7 +39,7 @@ function isRainbowTagDocument(document: VscodeTextDocumentLike | undefined): boo
     if (!document || document.uri?.scheme !== 'file') {
         return false;
     }
-    return /\.(?:xml|wxml)$/iu.test(document.uri.fsPath || '');
+    return /(?:\.ali\.xml|\.(?:xml|wxml|axml))$/iu.test(document.uri.fsPath || '');
 }
 
 function findOpeningTagIndex(stack: RainbowStackEntry[], name: string): number {

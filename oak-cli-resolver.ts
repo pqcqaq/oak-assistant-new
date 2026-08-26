@@ -80,6 +80,10 @@ function requireOakCliExport(
     options?: FindOakCliRootOptions
 ): OakTypeScriptRuntime;
 function requireOakCliExport(
+    exportPath: 'mini-program/runtime',
+    options?: FindOakCliRootOptions
+): OakTypeScriptRuntime;
+function requireOakCliExport(
     exportPath: 'wechat-mp/shared/component-properties',
     options?: FindOakCliRootOptions
 ): ComponentPropertiesModule;
@@ -99,6 +103,18 @@ function requireOakCliExport(
     exportPath: 'wechat-mp/shared/wxml-tags',
     options?: FindOakCliRootOptions
 ): WxmlTagsModule;
+function requireOakCliExport(
+    exportPath: 'mini-program/shared/template-checks',
+    options?: FindOakCliRootOptions
+): TemplateChecksModule;
+function requireOakCliExport(
+    exportPath: 'mini-program/shared/xml-tags',
+    options?: FindOakCliRootOptions
+): WxmlTagsModule;
+function requireOakCliExport(
+    exportPath: 'mini-program/shared/xml-parser',
+    options?: FindOakCliRootOptions
+): import('./src/types').WxmlParserModule;
 function requireOakCliExport<T = Record<string, unknown>>(
     exportPath: string,
     options?: FindOakCliRootOptions
@@ -124,15 +140,19 @@ function requireOakCliExport(
         }
         // The fallback remains inside the bundled package and supports runtime
         // snapshots created before every public export was declared.
-        const fallbackPath = exportPath === 'wechat-mp/runtime'
+        const fallbackPath = exportPath === 'wechat-mp/runtime' ||
+            exportPath === 'mini-program/runtime'
             ? path.join(root, 'lib', 'vscode', 'wechatMpTypeScript', 'index.js')
-            : exportPath.startsWith('wechat-mp/runtime/')
+            : exportPath.startsWith('wechat-mp/runtime/') ||
+                exportPath.startsWith('mini-program/runtime/')
                 ? path.join(
                     root,
                     'lib',
                     'vscode',
                     'wechatMpTypeScript',
-                    `${exportPath.slice('wechat-mp/runtime/'.length)}.js`
+                    `${exportPath
+                        .replace(/^mini-program\/runtime\//u, '')
+                        .replace(/^wechat-mp\/runtime\//u, '')}.js`
                 )
                 : exportPath === 'render-types/runtime'
                     ? path.join(root, 'lib', 'vscode', 'renderTypeScript', 'index.js')
@@ -144,13 +164,22 @@ function requireOakCliExport(
                             'renderTypeScript',
                             `${exportPath.slice('render-types/runtime/'.length)}.js`
                         )
-                : path.join(
+                : exportPath.startsWith('mini-program/shared/')
+                    ? path.join(
+                        root,
+                        'lib',
+                        'vscode',
+                        'wechatMpShared',
+                        `${exportPath.slice('mini-program/shared/'.length)
+                            .replace(/^xml-(?:tags|parser)$/u, (value) => value === 'xml-tags' ? 'wxml-tags' : 'wxml-parser')}.js`
+                    )
+                    : path.join(
                     root,
                     'lib',
                     'vscode',
                     'wechatMpShared',
                     `${exportPath.slice('wechat-mp/shared/'.length)}.js`
-                );
+                    );
         return projectRequire(fallbackPath);
     }
 }

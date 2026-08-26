@@ -10,6 +10,7 @@ import {
     isMpTemplateDocument,
     normalizePath,
 } from '../support/paths';
+import { getMiniProgramTemplateProvider } from '../support/mini-program-provider';
 import {
     getAttributeAtPosition,
     getOpenTagRangeAt,
@@ -27,12 +28,14 @@ import type { MetadataStore } from '../metadata/store';
 
 function formatComponentHover(
     component: ComponentMetadata,
-    options: { useOakComponentMetadata?: boolean } = {}
+    options: { useOakComponentMetadata?: boolean; provider?: 'wechat' | 'alipay' } = {}
 ): vscode.MarkdownString {
     const markdown = new vscode.MarkdownString();
     markdown.appendMarkdown(`**${component.originalTagName || component.tagName}**\n\n`);
     const componentKind = component.componentKind === 'native'
-        ? t('source.wechatComponent')
+        ? t(options.provider === 'alipay'
+            ? 'source.alipayComponent'
+            : 'source.wechatComponent')
         : t('source.oakComponent');
     markdown.appendMarkdown(`${t('hover.kind')}: \`${componentKind}\`\n\n`);
     const sourcePath = normalizePath(component.sourcePath || component.componentPath);
@@ -70,7 +73,7 @@ function formatComponentHover(
         markdown.appendMarkdown('| --- | --- |\n');
         events.forEach((event) => {
             markdown.appendMarkdown(
-                `| \`${event}\` | ${getComponentEventBindingNames(event)
+                `| \`${event}\` | ${getComponentEventBindingNames(event, options.provider || 'wechat')
                     .map((binding) => `\`${binding}\``).join(' / ')} |\n`
             );
         });
@@ -144,9 +147,14 @@ function findComponentProp(
 function findKnownProp(
     component: ComponentMetadata | undefined,
     tagName: string,
-    attributeName: string
+    attributeName: string,
+    document: VscodeTextDocumentLike
 ): ComponentProp | undefined {
-    return getComponentPropsWithBuiltins(component, tagName).find((prop) => (
+    return getComponentPropsWithBuiltins(
+        component,
+        tagName,
+        getMiniProgramTemplateProvider(document)
+    ).find((prop) => (
         prop.name === attributeName ||
         prop.kebabName === attributeName
     ));
@@ -197,14 +205,20 @@ function provideHover(
     }
 
     const component = metadataStore.getComponent(document, tag.tagName);
-    const builtinTag = getBuiltinTag(tag.tagName);
+    const builtinTag = getBuiltinTag(
+        tag.tagName,
+        getMiniProgramTemplateProvider(document)
+    );
     if (!component && !builtinTag) {
         return undefined;
     }
 
     if (tag.tagNameRange.contains(position)) {
         const contents = component
-            ? formatComponentHover(component, metadataStore)
+            ? formatComponentHover(component, {
+                useOakComponentMetadata: metadataStore.useOakComponentMetadata,
+                provider: getMiniProgramTemplateProvider(document),
+            })
             : builtinTag
                 ? formatBuiltinTagHover(builtinTag)
                 : [];
@@ -216,7 +230,10 @@ function provideHover(
     const attribute = getAttributeAtPosition(document, tag, position);
     if (!attribute) {
         const contents = component
-            ? formatComponentHover(component, metadataStore)
+            ? formatComponentHover(component, {
+                useOakComponentMetadata: metadataStore.useOakComponentMetadata,
+                provider: getMiniProgramTemplateProvider(document),
+            })
             : builtinTag
                 ? formatBuiltinTagHover(builtinTag)
                 : [];
@@ -226,7 +243,7 @@ function provideHover(
         );
     }
 
-    const prop = findKnownProp(component, tag.tagName, attribute.name);
+    const prop = findKnownProp(component, tag.tagName, attribute.name, document);
     if (!prop) {
         return undefined;
     }

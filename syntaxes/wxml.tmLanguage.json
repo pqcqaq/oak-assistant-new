@@ -92,11 +92,11 @@
                     "include": "#mustache"
                 },
                 {
-                    "match": "\\b(wx:(?:if|elif|else|for|for-item|for-index|key))\\b",
+                "match": "\\b((?:wx|a):(?:if|elif|else|for|for-item|for-index|key))\\b",
                     "name": "keyword.control.directive.wxml"
                 },
                 {
-                    "match": "\\b((?:capture-)?(?:bind|catch):[A-Za-z][\\w-]*|(?:bind|catch)[A-Za-z][\\w-]*|mut-bind:[A-Za-z][\\w-]*)\\b",
+                "match": "\\b((?:capture-)?(?:bind|catch):[A-Za-z][\\w-]*|(?:bind|catch)[A-Za-z][\\w-]*|mut-bind:[A-Za-z][\\w-]*|(?:on|catch)[A-Z][A-Za-z0-9_-]*)\\b",
                     "name": "entity.name.function.event.wxml"
                 },
                 {

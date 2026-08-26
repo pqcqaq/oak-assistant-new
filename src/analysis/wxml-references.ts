@@ -10,6 +10,10 @@ import type {
     WxmlAnalysis,
     AttributeMetadata,
 } from '../types';
+import {
+    getMiniProgramTemplateProvider,
+    getMiniProgramTemplateSyntax,
+} from '../support/mini-program-provider';
 
 function createDiagnostic(
     vscode: VscodeApi,
@@ -26,7 +30,11 @@ function createTextDocument(text: string, filePath: string): VscodeTextDocumentL
     const source = String(text || '');
     const lines = source.split('\n');
     return {
-        languageId: filePath.endsWith('.wxml') ? 'wxml' : 'xml',
+        languageId: filePath.endsWith('.wxml')
+            ? 'wxml'
+            : filePath.endsWith('.axml') || filePath.endsWith('.ali.xml')
+                ? 'axml'
+                : 'xml',
         uri: {
             fsPath: filePath,
             scheme: 'file',
@@ -148,6 +156,24 @@ function collectDirectImportedTemplates({
     };
 }
 
+function collectSjsReferences(
+    wxmlAnalysis: WxmlAnalysis,
+    documentPath: string,
+    fileSystem: FileSystemLike
+): Array<AttributeMetadata & { filePath: string }> {
+    const syntax = getMiniProgramTemplateSyntax(documentPath);
+    return (wxmlAnalysis.wxsModules || [])
+        .filter((entry) => entry.tagName === syntax.moduleTag && entry.src)
+        .map((entry) => {
+            const filePath = resolveWxmlSourcePath(documentPath, entry.src);
+            return filePath
+                ? { ...entry, kind: 'module', filePath, range: entry.sourceRange || entry.range }
+                : undefined;
+        })
+        .filter((entry): entry is AttributeMetadata & { filePath: string; kind: string } => Boolean(entry))
+        .filter((entry) => fileSystem.existsSync(entry.filePath));
+}
+
 function createMissingSourceDiagnostics({
     wxmlAnalysis,
     documentPath,
@@ -163,6 +189,9 @@ function createMissingSourceDiagnostics({
     [
         ...(wxmlAnalysis.imports || []).map((entry) => ({ ...entry, kind: 'import' })),
         ...(wxmlAnalysis.includes || []).map((entry) => ({ ...entry, kind: 'include' })),
+        ...(wxmlAnalysis.wxsModules || [])
+            .filter((entry) => entry.src)
+            .map((entry) => ({ ...entry, kind: 'module' })),
     ].forEach((entry) => {
         const filePath = resolveWxmlSourcePath(documentPath, entry.src);
         if (!filePath || fileSystem.existsSync(filePath)) {
@@ -172,7 +201,9 @@ function createMissingSourceDiagnostics({
             createDiagnostic(
                 vscode,
                 entry.range,
-                t('diagnostic.missingWxmlSource', {
+                t(getMiniProgramTemplateProvider(documentPath) === 'alipay'
+                    ? 'diagnostic.missingMiniProgramSource'
+                    : 'diagnostic.missingWxmlSource', {
                     kind: t(`wxmlSourceKind.${entry.kind}`),
                     src: entry.src || '',
                 }),
@@ -244,6 +275,7 @@ function analyzeWxmlReferences(
         fileSystem,
         vscode,
     });
+    const sjsReferences = collectSjsReferences(wxmlAnalysis, documentPath, fileSystem);
 
     return {
         diagnostics: [
@@ -259,8 +291,26 @@ function analyzeWxmlReferences(
                 vscode,
             }),
         ],
-        importedTemplates: templates,
-        resolvedImports,
+            importedTemplates: templates,
+            resolvedImports: [
+                ...resolvedImports,
+                ...sjsReferences.map((entry) => ({
+                    ...entry,
+                    analysis: {
+                        diagnostics: [],
+                        bindings: [],
+                        localReferences: [],
+                        classReferences: [],
+                        eventHandlers: [],
+                        imports: [],
+                        includes: [],
+                        wxsModules: [],
+                        templateDefinitions: [],
+                        templateUsages: [],
+                        semanticTokens: [],
+                    } as WxmlAnalysis,
+                })),
+            ],
     };
 }
 

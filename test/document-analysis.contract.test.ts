@@ -255,6 +255,47 @@ test('document analyzer distinguishes missing and invalid sibling LESS', () => {
     }
 });
 
+test('document analyzer uses the Alipay provider style candidate for AXML', () => {
+    const vscode = createVscodeStub();
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oak-alipay-xml-style-'));
+    const pagePath = path.join(root, 'alipayMp', 'src', 'pages', 'demo');
+    const templatePath = path.join(pagePath, 'index.ali.xml');
+    fs.mkdirSync(pagePath, { recursive: true });
+    fs.writeFileSync(
+        path.join(pagePath, 'index.ali.less'),
+        '.knownClass { color: green; }\n',
+        'utf8'
+    );
+    fs.writeFileSync(
+        path.join(pagePath, 'index.ali.ts'),
+        'export default OakComponent({});\n',
+        'utf8'
+    );
+
+    try {
+        const document = createDocument(
+            '<view class="knownClass missingClass"></view>',
+            { fsPath: templatePath, languageId: 'xml' }
+        );
+        const analysis = analyzeTemplateDocument(document, { vscode });
+        const styleDiagnostics = analysis.diagnostics.filter((diagnostic) => (
+            diagnostic.code === 'oak-wxml-class-not-found'
+        ));
+        assert.equal(styleDiagnostics.length, 1);
+        assert.match(styleDiagnostics[0].message, /missingClass/u);
+        assert.equal(
+            (analysis as any).styleAnalysis.lessAnalysis.classNames.has('knownClass'),
+            true
+        );
+        assert.equal(
+            (analysis as any).styleAnalysis.lessAnalysis.filePath.endsWith('index.ali.less'),
+            true
+        );
+    } finally {
+        fs.rmSync(root, { force: true, recursive: true });
+    }
+});
+
 test('document analyzer still returns WXML analysis when sibling script is missing', () => {
     const vscode = createVscodeStub();
     const document = createDocument('<view wx:else>fallback</view>');

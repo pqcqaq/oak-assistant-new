@@ -1,6 +1,6 @@
 import { t } from '../i18n';
 import { getDocumentText, positionAt } from '../support/document';
-import { requireWechatMpShared } from '../support/shared';
+import { requireMiniProgramShared } from '../support/shared';
 import type * as vscodeTypes from 'vscode';
 import type {
     VscodeApi,
@@ -11,7 +11,7 @@ import type {
 const {
     collectTagIssues,
     scanWxmlTags,
-} = requireWechatMpShared('wxml-tags');
+} = requireMiniProgramShared('xml-tags');
 
 function createTagRange(
     vscode: VscodeApi,

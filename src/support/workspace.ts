@@ -1,11 +1,13 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
+    ALIPAY_METADATA_PATH,
     DEFAULT_METADATA_PATH,
 } from './constants';
 import {
-    getDefaultMetadataPathFromDirectory,
+    getDefaultMetadataPathsFromDirectory,
 } from './paths';
+import { getMiniProgramTemplateProvider } from './mini-program-provider';
 import type * as vscodeTypes from 'vscode';
 import type {
     FileSystemLike,
@@ -32,6 +34,9 @@ function getConfiguredMetadataPaths(
     const config = vscode.workspace.getConfiguration('oak-assistant', folder?.uri);
     const value = config.get('metadataPath', DEFAULT_METADATA_PATH);
     const values = Array.isArray(value) ? value : [value];
+    if (String(value) === DEFAULT_METADATA_PATH || values.includes(DEFAULT_METADATA_PATH)) {
+        values.push(ALIPAY_METADATA_PATH);
+    }
     return values
         .map((entry) => String(entry || '').trim())
         .filter(Boolean)
@@ -51,10 +56,12 @@ function findNearestDefaultMetadataPath(
     let currentDirectory = path.dirname(path.resolve(filePath));
 
     while (true) {
-        const metadataPath = getDefaultMetadataPathFromDirectory(currentDirectory);
-        if (fileSystem.existsSync(metadataPath)) {
-            return metadataPath;
-        }
+        const metadataPath = getDefaultMetadataPathsFromDirectory(
+            currentDirectory,
+            getMiniProgramTemplateProvider(filePath)
+        )
+            .find((candidate) => fileSystem.existsSync(candidate));
+        if (metadataPath) return metadataPath;
 
         if (workspaceRoot && currentDirectory === workspaceRoot) {
             break;

@@ -40,6 +40,8 @@
         "onLanguage:xml",
         "onLanguage:html",
         "onLanguage:wxml",
+        "onLanguage:axml",
+        "workspaceContains:node_modules/.cache/oak-cli-alipay-mp-props/alipay-mp-component-props.json",
         "onStartupFinished",
         "workspaceContains:oak.config.json",
         "workspaceContains:node_modules/.cache/oak-cli-wechat-mp-props/wechat-mp-component-props.json"
@@ -70,13 +72,36 @@
                     ".wxml"
                 ],
                 "configuration": "./syntaxes/language-configuration.json"
+            },
+            {
+                "id": "axml",
+                "aliases": [
+                    "AXML",
+                    "axml"
+                ],
+                "extensions": [
+                    ".axml"
+                ],
+                "configuration": "./syntaxes/language-configuration.json"
             }
         ],
         "grammars": [
             {
-                "language": "wxml",
+            "language": "wxml",
                 "scopeName": "text.xml.wxml",
                 "path": "./syntaxes/wxml.tmLanguage.json"
+            },
+            {
+                "language": "axml",
+                "scopeName": "text.xml.axml",
+                "path": "./syntaxes/wxml.tmLanguage.json"
+            },
+            {
+                "scopeName": "text.xml.axml.injection",
+                "path": "./syntaxes/wxml-injection.tmLanguage.json",
+                "injectTo": [
+                    "text.xml.axml"
+                ]
             },
             {
                 "scopeName": "text.xml.wxml.injection",
@@ -149,6 +174,11 @@
             },
             {
                 "command": "oak-assistant.pickCurrentProp",
+                "key": "ctrl+space",
+                "when": "editorTextFocus && (resourceFilename == index.axml || resourceFilename == index.ali.xml)"
+            },
+            {
+                "command": "oak-assistant.pickCurrentProp",
                 "key": "alt+enter",
                 "when": "editorTextFocus && resourceFilename == index.xml"
             },
@@ -159,6 +189,11 @@
             },
             {
                 "command": "oak-assistant.pickCurrentProp",
+                "key": "alt+enter",
+                "when": "editorTextFocus && (resourceFilename == index.axml || resourceFilename == index.ali.xml)"
+            },
+            {
+                "command": "oak-assistant.pickCurrentProp",
                 "key": "ctrl+alt+space",
                 "when": "editorTextFocus && resourceFilename == index.xml"
             },
@@ -166,6 +201,11 @@
                 "command": "oak-assistant.pickCurrentProp",
                 "key": "ctrl+alt+space",
                 "when": "editorTextFocus && resourceFilename == index.wxml"
+            },
+            {
+                "command": "oak-assistant.pickCurrentProp",
+                "key": "ctrl+alt+space",
+                "when": "editorTextFocus && (resourceFilename == index.axml || resourceFilename == index.ali.xml)"
             }
         ],
         "configuration": {

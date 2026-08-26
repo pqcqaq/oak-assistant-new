@@ -8,11 +8,11 @@
             "include": "#mustache"
         },
         {
-            "match": "\\b(wx:(?:if|elif|else|for|for-item|for-index|key))(?=\\s*(?:=|/?>))",
+            "match": "\\b((?:wx|a):(?:if|elif|else|for|for-item|for-index|key))(?=\\s*(?:=|/?>))",
             "name": "keyword.control.directive.wxml"
         },
         {
-            "match": "\\b((?:capture-)?(?:bind|catch):[A-Za-z][\\w-]*|(?:bind|catch)[A-Za-z][\\w-]*|mut-bind:[A-Za-z][\\w-]*)(?=\\s*=)",
+            "match": "\\b((?:capture-)?(?:bind|catch):[A-Za-z][\\w-]*|(?:bind|catch)[A-Za-z][\\w-]*|mut-bind:[A-Za-z][\\w-]*|(?:on|catch)[A-Z][A-Za-z0-9_-]*)(?=\\s*=)",
             "name": "entity.name.function.event.wxml"
         }
     ],

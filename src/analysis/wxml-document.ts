@@ -5,12 +5,19 @@ import {
     BUILTIN_TAGS,
     TEMPLATE_AND_IMPORT_ATTRIBUTES,
     WXML_EVENT_BINDINGS,
+    ALIPAY_TEMPLATE_AND_IMPORT_ATTRIBUTES,
+    BUILTIN_TAGS_BY_PROVIDER,
 } from '../support/constants';
+import {
+    getMiniProgramTemplateProvider,
+    getMiniProgramTemplateSyntax,
+    isMiniProgramEventAttribute,
+} from '../support/mini-program-provider';
 import {
     getDocumentText,
     positionAt,
 } from '../support/document';
-import { requireWechatMpShared } from '../support/shared';
+import { requireMiniProgramShared } from '../support/shared';
 import type * as vscodeTypes from 'vscode';
 import type {
     AttributeMetadata,
@@ -35,7 +42,7 @@ const {
     getElementChildren: getParserElementChildren,
     getPreviousElementSibling: getParserPreviousElementSibling,
     parseWxml,
-} = requireWechatMpShared('wxml-parser');
+} = requireMiniProgramShared('xml-parser');
 
 interface OpenTag {
     startOffset: number;
@@ -43,8 +50,13 @@ interface OpenTag {
     source: string;
 }
 
-const BUILTIN_TAG_SET = new Set(BUILTIN_TAGS.map((tag) => tag.name));
-const EVENT_BINDING_SET = new Set(WXML_EVENT_BINDINGS.map((attribute) => attribute.name));
+const BUILTIN_TAG_SET_BY_PROVIDER = {
+    wechat: new Set(BUILTIN_TAGS_BY_PROVIDER.wechat.map((tag) => tag.name)),
+    alipay: new Set(BUILTIN_TAGS_BY_PROVIDER.alipay.map((tag) => tag.name)),
+};
+const EVENT_BINDING_SET = new Set([
+    ...WXML_EVENT_BINDINGS,
+].map((attribute) => attribute.name));
 const NATIVE_EVENT_BINDINGS_BY_TAG = new Map(
     BUILTIN_TAGS.map((tag) => [
         tag.name,
@@ -61,24 +73,16 @@ const NATIVE_EVENT_BINDINGS_BY_TAG = new Map(
 const TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG = new Map<string, Set<string>>();
 const WXML_SCOPE_IDENTIFIER = /^[A-Za-z_$][\w$]*$/u;
 const WXML_KEY_PROPERTY_NAME = /^[A-Za-z_$][\w$]*$/u;
-const CUSTOM_EVENT_ATTRIBUTE = /^(?:(?:bind|catch|mut-bind|capture-bind|capture-catch):[A-Za-z_$][\w$-]*)$/u;
-const WXML_BLOCK_CONTROL_ATTRIBUTES = new Set([
-    'wx:if',
-    'wx:elif',
-    'wx:else',
-    'wx:for',
-    'wx:for-item',
-    'wx:for-index',
-    'wx:key',
-]);
-TEMPLATE_AND_IMPORT_ATTRIBUTES.forEach((attribute) => {
+const CUSTOM_EVENT_ATTRIBUTE = /^(?:bind|catch|mut-bind|capture-bind|capture-catch):[A-Za-z_$][\w$-]*$/u;
+[...TEMPLATE_AND_IMPORT_ATTRIBUTES, ...ALIPAY_TEMPLATE_AND_IMPORT_ATTRIBUTES]
+    .forEach((attribute) => {
     (attribute.tags || []).forEach((tagName) => {
         if (!TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG.has(tagName)) {
             TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG.set(tagName, new Set());
         }
         TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG.get(tagName)?.add(attribute.name);
     });
-});
+    });
 
 function createRangeFromOffset(
     vscode: VscodeApi,
@@ -429,7 +433,14 @@ function isValidWxKey(value: string | undefined): boolean {
     return key === '*this' || WXML_KEY_PROPERTY_NAME.test(key);
 }
 
-function isWxmlEventAttributeName(name: string, tagName?: string): boolean {
+function isWxmlEventAttributeName(
+    name: string,
+    tagName?: string,
+    provider: 'wechat' | 'alipay' = 'wechat'
+): boolean {
+    if (provider === 'alipay') {
+        return isMiniProgramEventAttribute(name, provider);
+    }
     if (EVENT_BINDING_SET.has(name) || CUSTOM_EVENT_ATTRIBUTE.test(name)) {
         return true;
     }
@@ -476,7 +487,8 @@ function createElementScope(
     vscode: VscodeApi,
     document: VscodeTextDocumentLike
 ): ScopeState {
-    if (!attributeMap.has('wx:for')) {
+    const syntax = getMiniProgramTemplateSyntax(document);
+    if (!attributeMap.has(syntax.directives.for)) {
         return scope;
     }
 
@@ -485,11 +497,11 @@ function createElementScope(
         new Map(scope.declarations)
     );
     const itemName = getWxmlScopeIdentifier(
-        getAttributeValue(attributeMap, 'wx:for-item'),
+        getAttributeValue(attributeMap, syntax.directives.forItem),
         'item'
     );
     const indexName = getWxmlScopeIdentifier(
-        getAttributeValue(attributeMap, 'wx:for-index'),
+        getAttributeValue(attributeMap, syntax.directives.forIndex),
         'index'
     );
 
@@ -500,8 +512,8 @@ function createElementScope(
             createLoopScopeDeclaration(
                 vscode,
                 document,
-                attributeMap.get('wx:for-item'),
-                attributeMap.get('wx:for'),
+                attributeMap.get(syntax.directives.forItem),
+                attributeMap.get(syntax.directives.for),
                 itemName,
                 'item'
             )
@@ -514,8 +526,8 @@ function createElementScope(
             createLoopScopeDeclaration(
                 vscode,
                 document,
-                attributeMap.get('wx:for-index'),
-                attributeMap.get('wx:for'),
+                attributeMap.get(syntax.directives.forIndex),
+                attributeMap.get(syntax.directives.for),
                 indexName,
                 'index'
             )
@@ -558,15 +570,19 @@ function collectWxsModuleNames(
     document: VscodeTextDocumentLike,
     text: string
 ): Set<string> {
+    const provider = getMiniProgramTemplateProvider(document);
+    const syntax = getMiniProgramTemplateSyntax(provider);
     const names = new Set<string>();
 
     walkElementTree(root, (element) => {
-        if (element.tagName !== 'wxs') {
+        if (element.tagName !== syntax.moduleTag) {
             return undefined;
         }
         const attributes = collectAttributeRecords(vscode, document, element, text);
         const attributeMap = new Map(attributes.map((attribute) => [attribute.name, attribute]));
-        const moduleName = getWxmlScopeIdentifier(getAttributeValue(attributeMap, 'module'));
+        const moduleName = getWxmlScopeIdentifier(
+            getAttributeValue(attributeMap, syntax.moduleNameAttribute)
+        );
         if (moduleName) {
             names.add(moduleName);
         }
@@ -582,6 +598,9 @@ function analyzeWxmlDocument(
 ): WxmlAnalysis {
     const { vscode } = options;
     const text = getDocumentText(document);
+    const provider = getMiniProgramTemplateProvider(document);
+    const syntax = getMiniProgramTemplateSyntax(provider);
+    const blockControlAttributes = new Set(Object.values(syntax.directives));
     const diagnostics: vscodeTypes.Diagnostic[] = [];
     const bindings: WxmlBinding[] = [];
     const classReferences: ClassReference[] = [];
@@ -609,7 +628,7 @@ function analyzeWxmlDocument(
     );
 
     walkElementTree(root, (element, scope) => {
-        if (BUILTIN_TAG_SET.has(element.tagName)) {
+        if (BUILTIN_TAG_SET_BY_PROVIDER[provider].has(element.tagName)) {
             const openTag = getElementOpenTag(vscode, document, element, text);
             semanticTokens.push({
                 range: createRangeFromOffset(
@@ -642,12 +661,14 @@ function analyzeWxmlDocument(
 
         if (element.tagName === 'block') {
             attributes.forEach((attribute) => {
-                if (!WXML_BLOCK_CONTROL_ATTRIBUTES.has(attribute.name)) {
+                if (!blockControlAttributes.has(attribute.name)) {
                     diagnostics.push(
                         createDiagnostic(
                             vscode,
                             attribute.nameRange,
-                            t('diagnostic.blockControlOnly'),
+                            t(provider === 'alipay'
+                                ? 'diagnostic.blockControlOnlyAlipay'
+                                : 'diagnostic.blockControlOnly'),
                             vscode.DiagnosticSeverity.Warning
                         )
                     );
@@ -656,19 +677,19 @@ function analyzeWxmlDocument(
         }
 
         attributes.forEach((attribute) => {
-            if (attribute.name.startsWith('wx:')) {
+            if (attribute.name.startsWith(provider === 'alipay' ? 'a:' : 'wx:')) {
                 semanticTokens.push({
                     range: attribute.nameRange,
                     tokenType: 'keyword',
                 });
-            } else if (isWxmlEventAttributeName(attribute.name, element.tagName)) {
+            } else if (isWxmlEventAttributeName(attribute.name, element.tagName, provider)) {
                 semanticTokens.push({
                     range: attribute.nameRange,
                     tokenType: 'function',
                 });
             }
 
-            if (isWxmlEventAttributeName(attribute.name, element.tagName)) {
+            if (isWxmlEventAttributeName(attribute.name, element.tagName, provider)) {
                 const { value: name, range } = getAttributeUnwrappedValueRange(vscode, document, attribute);
                 eventHandlers.push({
                     name,
@@ -691,7 +712,7 @@ function analyzeWxmlDocument(
                 document,
                 vscode
             ).forEach((binding) => {
-                const bindingScopeNames = attribute.name === 'wx:for'
+                const bindingScopeNames = attribute.name === syntax.directives.for
                     ? scope
                     : elementScope;
                 bindings.push({
@@ -733,26 +754,27 @@ function analyzeWxmlDocument(
             });
         });
 
-        const wxElifAttribute = attributeMap.get('wx:elif');
+        const wxElifAttribute = attributeMap.get(syntax.directives.elif);
         if (wxElifAttribute) {
             const previousSibling = getParserPreviousElementSibling(element);
             const previousAttributes = previousSibling
                 ? new Map(collectAttributeRecords(vscode, document, previousSibling, text)
                     .map((attribute) => [attribute.name, attribute]))
                 : undefined;
-            if (!previousAttributes?.has('wx:if') && !previousAttributes?.has('wx:elif')) {
+            if (!previousAttributes?.has(syntax.directives.if) &&
+                !previousAttributes?.has(syntax.directives.elif)) {
                 diagnostics.push(
                     createDiagnostic(
                         vscode,
                         wxElifAttribute.nameRange,
-                        t('diagnostic.wxElifPrevious'),
+                        t('diagnostic.wxElifPrevious').replaceAll('wx:', `${provider === 'alipay' ? 'a:' : 'wx:'}`),
                         vscode.DiagnosticSeverity.Warning
                     )
                 );
             }
         }
 
-        const wxElseAttribute = attributeMap.get('wx:else');
+        const wxElseAttribute = attributeMap.get(syntax.directives.else);
         if (wxElseAttribute) {
             const previousSibling = getParserPreviousElementSibling(element);
             const previousAttributes = previousSibling
@@ -760,12 +782,13 @@ function analyzeWxmlDocument(
                     .map((item) => [item.name, item]))
                 : undefined;
 
-            if (!previousAttributes?.has('wx:if') && !previousAttributes?.has('wx:elif')) {
+            if (!previousAttributes?.has(syntax.directives.if) &&
+                !previousAttributes?.has(syntax.directives.elif)) {
                 diagnostics.push(
                     createDiagnostic(
                         vscode,
                         wxElseAttribute.nameRange,
-                        t('diagnostic.wxElsePrevious'),
+                    t('diagnostic.wxElsePrevious').replaceAll('wx:', `${provider === 'alipay' ? 'a:' : 'wx:'}`),
                         vscode.DiagnosticSeverity.Warning
                     )
                 );
@@ -776,29 +799,29 @@ function analyzeWxmlDocument(
                     createDiagnostic(
                         vscode,
                         wxElseAttribute.nameRange,
-                        t('diagnostic.wxElseNoValue'),
+                        t('diagnostic.wxElseNoValue').replaceAll('wx:', `${provider === 'alipay' ? 'a:' : 'wx:'}`),
                         vscode.DiagnosticSeverity.Information
                     )
                 );
             }
         }
 
-        const wxForAttribute = attributeMap.get('wx:for');
-        if (wxForAttribute && !attributeMap.has('wx:key')) {
+        const wxForAttribute = attributeMap.get(syntax.directives.for);
+        if (wxForAttribute && !attributeMap.has(syntax.directives.key)) {
             diagnostics.push(
                 createDiagnostic(
                     vscode,
                     wxForAttribute.nameRange,
-                    t('diagnostic.wxForMissingKey'),
+                    t('diagnostic.wxForMissingKey').replaceAll('wx:', `${provider === 'alipay' ? 'a:' : 'wx:'}`),
                     vscode.DiagnosticSeverity.Information
                 )
             );
         }
 
-        ['wx:for-item', 'wx:for-index'].forEach((attributeName) => {
+        [syntax.directives.forItem, syntax.directives.forIndex].forEach((attributeName) => {
             const attribute = attributeMap.get(attributeName);
             if (
-                attributeMap.has('wx:for') &&
+                attributeMap.has(syntax.directives.for) &&
                 attribute &&
                 !getWxmlScopeIdentifier(attribute.value)
             ) {
@@ -813,28 +836,31 @@ function analyzeWxmlDocument(
             }
         });
 
-        const wxKeyAttribute = attributeMap.get('wx:key');
+        const wxKeyAttribute = attributeMap.get(syntax.directives.key);
         if (wxForAttribute && wxKeyAttribute) {
             if (!isValidWxKey(wxKeyAttribute.value)) {
                 diagnostics.push(
                     createDiagnostic(
                         vscode,
                         getAttributeValueRange(vscode, document, wxKeyAttribute),
-                        t('diagnostic.wxKeyFormat'),
+                        t(provider === 'alipay'
+                            ? 'diagnostic.wxKeyFormatAlipay'
+                            : 'diagnostic.wxKeyFormat'),
                         vscode.DiagnosticSeverity.Warning
                     )
                 );
             }
         }
 
-        ['wx:for-item', 'wx:for-index', 'wx:key'].forEach((attributeName) => {
+        [syntax.directives.forItem, syntax.directives.forIndex, syntax.directives.key].forEach((attributeName) => {
             const attribute = attributeMap.get(attributeName);
             if (attribute && !wxForAttribute) {
                 diagnostics.push(
                     createDiagnostic(
                         vscode,
                         attribute.nameRange,
-                        t('diagnostic.onlyWithWxFor', { attribute: attributeName }),
+                        t('diagnostic.onlyWithWxFor', { attribute: attributeName })
+                            .replaceAll('wx:', `${provider === 'alipay' ? 'a:' : 'wx:'}`),
                         vscode.DiagnosticSeverity.Warning
                     )
                 );
@@ -919,21 +945,24 @@ function analyzeWxmlDocument(
             }
         }
 
-        if (element.tagName === 'wxs' && !attributeMap.has('module')) {
+        if (element.tagName === syntax.moduleTag && !attributeMap.has(syntax.moduleNameAttribute)) {
             const openTag = getElementOpenTag(vscode, document, element, text);
             diagnostics.push(
                 createDiagnostic(
                     vscode,
                     createRangeFromOffset(vscode, document, openTag.startOffset + 1, element.tagName.length),
-                    t('diagnostic.wxsRequiresModule'),
+                    t('diagnostic.wxsRequiresModule')
+                        .replaceAll('<wxs>', provider === 'alipay' ? '<import-sjs>' : '<wxs>')
+                        .replaceAll('module', provider === 'alipay' ? 'name' : 'module'),
                     vscode.DiagnosticSeverity.Warning
                 )
             );
         }
 
-        const wxsModuleAttribute = attributeMap.get('module');
-        if (element.tagName === 'wxs' && wxsModuleAttribute) {
+        const wxsModuleAttribute = attributeMap.get(syntax.moduleNameAttribute);
+        if (element.tagName === syntax.moduleTag && wxsModuleAttribute) {
             const attribute = wxsModuleAttribute;
+            const sourceAttribute = attributeMap.get(syntax.moduleSourceAttribute);
             const name = String(attribute.value || '').trim();
             if (name && !getWxmlScopeIdentifier(name)) {
                 diagnostics.push(
@@ -946,7 +975,15 @@ function analyzeWxmlDocument(
                 );
             }
             if (name && getWxmlScopeIdentifier(name)) {
-                const entry = createAttributeMetadata(attribute, { name });
+                const entry = createAttributeMetadata(attribute, {
+                    name,
+                    src: sourceAttribute?.value?.trim() || undefined,
+                    sourceAttributeName: syntax.moduleSourceAttribute,
+                    sourceRange: sourceAttribute
+                        ? getAttributeValueRange(vscode, document, sourceAttribute)
+                        : undefined,
+                    tagName: element.tagName,
+                });
                 wxsModules.push(entry);
                 if (wxsModuleNames.has(name)) {
                     diagnostics.push(
@@ -960,6 +997,16 @@ function analyzeWxmlDocument(
                 } else {
                     wxsModuleNames.set(name, entry);
                 }
+            }
+        } else if (element.tagName === syntax.moduleTag) {
+            const sourceAttribute = attributeMap.get(syntax.moduleSourceAttribute);
+            if (sourceAttribute?.value?.trim()) {
+                wxsModules.push(createAttributeMetadata(sourceAttribute, {
+                    src: sourceAttribute.value.trim(),
+                    sourceAttributeName: syntax.moduleSourceAttribute,
+                    sourceRange: getAttributeValueRange(vscode, document, sourceAttribute),
+                    tagName: element.tagName,
+                }));
             }
         }
 

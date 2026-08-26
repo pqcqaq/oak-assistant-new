@@ -34,7 +34,7 @@ interface FormattingOptions {
 }
 
 const DEFAULT_MAX_LINE_LENGTH = 120;
-const XML_FILE_NAME = /\.(?:xml|wxml)$/iu;
+const XML_FILE_NAME = /(?:\.(?:wechat|ali)\.xml|\.(?:xml|wxml|axml))$/iu;
 
 function findSequenceEnd(
     source: string,
@@ -441,6 +441,7 @@ function renderElement(
     }
     if (
         tag.name.toLowerCase() === 'wxs' ||
+        tag.name.toLowerCase() === 'import-sjs' ||
         element.children.some((child) => child.type === 'cdata') ||
         hasMixedContent(element)
     ) {

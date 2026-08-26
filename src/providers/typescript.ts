@@ -3,8 +3,9 @@ import * as vscode from 'vscode';
 import { requireOakCliExport } from '../../oak-cli-resolver';
 import {
     isMpTemplateDocument,
-    resolveSiblingOakComponentPath,
+    resolveSiblingOakComponentPathForProvider,
 } from '../support/paths';
+import { getMiniProgramTemplateProvider } from '../support/mini-program-provider';
 import {
     TYPESCRIPT_EXTENSION_ID,
 } from '../support/typescript-compatibility';
@@ -76,7 +77,7 @@ interface TypeScriptServiceOptions {
 }
 
 function loadOakTypeScriptRuntime(): OakTypeScriptRuntime {
-    return requireOakCliExport<OakTypeScriptRuntime>('wechat-mp/runtime');
+    return requireOakCliExport<OakTypeScriptRuntime>('mini-program/runtime');
 }
 
 function normalizeFileName(fileName: string | undefined): string {
@@ -94,7 +95,10 @@ function getScriptFileName(
     if (metadata?.scriptPath && fs.existsSync(metadata.scriptPath)) {
         return metadata.scriptPath;
     }
-    return resolveSiblingOakComponentPath(document.uri.fsPath)
+    return resolveSiblingOakComponentPathForProvider(
+        document.uri.fsPath,
+        getMiniProgramTemplateProvider(document)
+    )
         .find((candidate) => fs.existsSync(candidate));
 }
 
@@ -515,6 +519,7 @@ class OakTypeScriptTemplateService {
                             sourceContextTypeName: virtual.sourceContextTypeName,
                             virtualCode: virtual.code,
                             virtualFileName: virtual.fileName,
+                            provider: getMiniProgramTemplateProvider(document),
                         },
                         {
                             isAsync: true,

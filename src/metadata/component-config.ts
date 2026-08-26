@@ -7,9 +7,9 @@ import type {
     ComponentMetadata,
     FileSystemLike,
 } from '../types';
-import { requireWechatMpShared } from '../support/shared';
+import { requireMiniProgramShared } from '../support/shared';
 
-const componentProperties = requireWechatMpShared('component-properties');
+const componentProperties = requireMiniProgramShared('component-properties');
 
 const CONFIG_FILE_NAMES = [
     'index.config.ts',

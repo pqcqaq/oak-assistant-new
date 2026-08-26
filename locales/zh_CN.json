@@ -7,7 +7,8 @@
         "none": "（无）",
         "enabled": "已启用",
         "disabled": "已禁用",
-        "wechatDocumentation": "微信官方文档"
+        "wechatDocumentation": "微信官方文档",
+        "alipayDocumentation": "支付宝小程序官方文档"
     },
     "componentCreation": {
         "nameTitle": "创建 Oak 组件：组件名称",
@@ -52,7 +53,9 @@
     "source": {
         "oakRuntime": "Oak 运行时",
         "wxmlBuiltin": "WXML 内置",
+        "alipayBuiltin": "支付宝 AXML 内置",
         "wechatComponent": "微信 Component",
+        "alipayComponent": "支付宝 Component",
         "oakComponent": "OakComponent"
     },
     "symbolKind": {
@@ -62,7 +65,8 @@
     },
     "wxmlSourceKind": {
         "import": "导入文件",
-        "include": "包含文件"
+        "include": "包含文件",
+        "module": "SJS 模块"
     },
     "native": {
         "componentDetail": "微信原生组件",
@@ -100,12 +104,14 @@
     },
     "diagnostic": {
         "blockControlOnly": "`<block>` 只接受 `wx:if`、`wx:for`、`wx:key` 等 WXML 控制属性。",
+        "blockControlOnlyAlipay": "`<block>` 只接受支付宝小程序的条件和循环控制属性。",
         "wxElifPrevious": "`wx:elif` 前一个同级节点必须使用 `wx:if` 或 `wx:elif`。",
         "wxElsePrevious": "`wx:else` 前一个同级节点必须使用 `wx:if` 或 `wx:elif`。",
         "wxElseNoValue": "`wx:else` 不应设置属性值。",
         "wxForMissingKey": "`wx:for` 缺少 `wx:key`。当列表项可能重排或变化时，官方建议添加稳定的 key。",
         "validIdentifier": "`{attribute}` 必须是合法的 JavaScript 标识符。",
         "wxKeyFormat": "`wx:key` 应为属性名或 `*this`，不要使用 Mustache 大括号。",
+        "wxKeyFormatAlipay": "`a:key` 应为属性名或 `*this`，不要使用 Mustache 大括号。",
         "onlyWithWxFor": "`{attribute}` 只能和 `wx:for` 一起使用。",
         "templateNameOrIs": "定义 `<template>` 时应声明 `name`，渲染模板时应声明 `is`。",
         "duplicateTemplate": "模板名称 `{name}` 重复。",
@@ -114,10 +120,14 @@
         "wxsModuleIdentifier": "`wxs module` 必须是合法的 JavaScript 标识符。",
         "duplicateWxsModule": "WXS 模块 `{name}` 重复。",
         "missingWxmlSource": "无法解析 WXML {kind} `{src}`。",
+        "missingMiniProgramSource": "无法解析小程序模板资源 {kind} `{src}`。",
         "templateNotDeclared": "模板 `{name}` 未在当前文件或直接导入的 WXML 中声明。",
         "lessMissing": "`index.less` 不存在，无法验证 XML class。",
         "lessParse": "无法解析 `index.less`：{error}",
         "classNotFound": "Class `{className}` 未在 `index.less` 或其导入文件中声明。",
+        "lessMissingForFile": "`{file}` 不存在，无法验证 XML class。",
+        "lessParseForFile": "无法解析 `{file}`：{error}",
+        "classNotFoundForFile": "Class `{className}` 未在 `{file}` 或其导入文件中声明。",
         "syntaxError": "WXML 语法错误：{error}",
         "duplicateAttribute": "属性 `{attribute}` 在同一标签中重复，首次声明位于第 {line} 行第 {column} 列。",
         "undeclaredMethod": "`{name}` 未在同级 OakComponent methods 中声明{source}。",

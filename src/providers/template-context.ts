@@ -14,7 +14,7 @@ interface ParsedTag {
 }
 
 interface MarkupContext {
-    kind: 'comment' | 'declaration' | 'attributeValue' | 'tag' | 'wxs';
+    kind: 'comment' | 'declaration' | 'attributeValue' | 'tag' | 'module';
     tagStart: number;
 }
 
@@ -77,11 +77,12 @@ function parseTagAt(source: string, tagStart: number): ParsedTag | undefined {
     };
 }
 
-function findInlineWxsClose(
+function findInlineModuleClose(
     source: string,
-    offset: number
+    offset: number,
+    moduleTag: 'wxs' | 'import-sjs'
 ): { start: number; end: number } | undefined {
-    const pattern = /<\/wxs\s*>/giu;
+    const pattern = new RegExp(`</${moduleTag}\\s*>`, 'giu');
     pattern.lastIndex = offset;
     const match = pattern.exec(source);
     return match
@@ -146,10 +147,12 @@ function getMarkupContextAt(source: string, offset: number): MarkupContext | und
                 tagStart: start,
             };
         }
-        if (!tag.closing && !tag.selfClosing && tag.name.toLowerCase() === 'wxs') {
-            const close = findInlineWxsClose(source, tag.end + 1);
+        if (!tag.closing && !tag.selfClosing &&
+            (tag.name.toLowerCase() === 'wxs' || tag.name.toLowerCase() === 'import-sjs')) {
+            const moduleTag = tag.name.toLowerCase() as 'wxs' | 'import-sjs';
+            const close = findInlineModuleClose(source, tag.end + 1, moduleTag);
             if (!close || close.start >= offset) {
-                return { kind: 'wxs', tagStart: start };
+                return { kind: 'module', tagStart: start };
             }
             index = close.end;
             continue;
@@ -200,7 +203,7 @@ function getOpenTagRangeAt(
         tagStart < previousTagEnd ||
         markupContext?.kind === 'comment' ||
         markupContext?.kind === 'declaration' ||
-        markupContext?.kind === 'wxs' ||
+        markupContext?.kind === 'module' ||
         (
             markupContext?.kind === 'attributeValue' &&
             markupContext.tagStart !== tagStart
@@ -268,7 +271,7 @@ function getTagNameCompletionContext(
         markupContext?.kind === 'attributeValue' ||
         markupContext?.kind === 'comment' ||
         markupContext?.kind === 'declaration' ||
-        markupContext?.kind === 'wxs' ||
+        markupContext?.kind === 'module' ||
         text[tagStart + 1] === '/' ||
         text[tagStart + 1] === '!' ||
         text[tagStart + 1] === '?'

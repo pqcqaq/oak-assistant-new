@@ -330,3 +330,33 @@ test('wxml analyzer records default item and index declarations on wx:for', () =
         assert.equal(reference.target.range.end.character, loopTargetOffset + 'wx:for'.length);
     });
 });
+
+test('axml analyzer uses Alipay directives, events, SJS modules, and loop scopes', () => {
+    const vscode = createVscodeStub();
+    const source = [
+        '<view a:if="{{visible}}" onTap="open">',
+        '  <view a:for="{{items}}" a:for-item="row" a:for-index="rowIndex" a:key="id">{{row.name}}</view>',
+        '</view>',
+        '<import-sjs from="./format.sjs" name="format" />',
+    ].join('\n');
+    const analysis = analyzeWxmlDocument(createDocument(source, {
+        fsPath: 'D:/repo/alipayMp/src/pages/demo/index.axml',
+        languageId: 'axml',
+    }), { vscode });
+    assert.equal(analysis.diagnostics.length, 0);
+    assert.ok(analysis.bindings.some((binding) => binding.expression === 'visible'));
+    assert.ok(analysis.eventHandlers.some((handler) => handler.attributeName === 'onTap' && handler.name === 'open'));
+    assert.ok(analysis.wxsModules.some((entry) => entry.name === 'format'));
+    assert.ok(analysis.localReferences.some((entry) => entry.name === 'row'));
+});
+
+test('axml analyzer treats inline import-sjs as script instead of nested XML', () => {
+    const vscode = createVscodeStub();
+    const source = '<import-sjs name="math">function less(a, b) { return a < b; }</import-sjs>';
+    const analysis = analyzeWxmlDocument(createDocument(source, {
+        fsPath: 'D:/repo/alipayMp/src/pages/demo/index.axml',
+        languageId: 'axml',
+    }), { vscode });
+    assert.equal(analysis.diagnostics.length, 0);
+    assert.ok(analysis.wxsModules.some((entry) => entry.name === 'math'));
+});

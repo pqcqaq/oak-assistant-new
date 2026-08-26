@@ -1,7 +1,9 @@
 import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { t } from '../i18n';
 import { getDocumentText, positionAt } from '../support/document';
-import { requireWechatMpShared } from '../support/shared';
+import { requireMiniProgramShared } from '../support/shared';
+import { getMiniProgramTemplateProvider } from '../support/mini-program-provider';
 import type * as vscodeTypes from 'vscode';
 import type {
     FileSystemLike,
@@ -9,13 +11,14 @@ import type {
     RuntimeIssue,
     VscodeApi,
     VscodeTextDocumentLike,
+    WxmlAnalysis,
 } from '../types';
 
 const {
     analyzeLoopScopeDeclarations,
     analyzeNativeComponentAttributes,
     analyzeRelativeResourcePaths,
-} = requireWechatMpShared('template-checks');
+} = requireMiniProgramShared('template-checks');
 
 function createRange(
     vscode: VscodeApi,
@@ -68,7 +71,7 @@ function createDiagnostic(
 
 function analyzeTemplateResources(
     document: VscodeTextDocumentLike,
-    options: { vscode?: VscodeApi; fileSystem?: FileSystemLike } = {}
+    options: { vscode?: VscodeApi; fileSystem?: FileSystemLike; wxmlAnalysis?: WxmlAnalysis } = {}
 ): ResourceAnalysis {
     const vscode = options.vscode;
     const fileSystem = options.fileSystem || fs;
@@ -77,23 +80,58 @@ function analyzeTemplateResources(
         return { diagnostics: [], references: [] };
     }
     const source = getDocumentText(document);
-    const nativeIssues = analyzeNativeComponentAttributes(source);
-    const scopeIssues = analyzeLoopScopeDeclarations(source);
+    const provider = getMiniProgramTemplateProvider(document);
+    const nativeIssues = analyzeNativeComponentAttributes(source, undefined, { provider });
+    const scopeIssues = analyzeLoopScopeDeclarations(source, undefined, provider);
     const resourceAnalysis = analyzeRelativeResourcePaths(filePath, source, {
         fileSystem,
+        provider,
     });
     const resourceDiagnostics = resourceAnalysis.diagnostics.filter((issue) => !(
         issue.attrName === 'src' &&
         (issue.tagName === 'import' || issue.tagName === 'include')
     ));
+    const moduleReferences = (options.wxmlAnalysis?.wxsModules || [])
+        .filter((entry) => entry.src)
+        .map((entry) => {
+            const sourcePath = path.resolve(path.dirname(filePath), String(entry.src));
+            const sourceRange = entry.sourceRange as vscodeTypes.Range | undefined;
+            const offset = sourceRange
+                ? document.offsetAt?.(sourceRange.start) || 0
+                : document.offsetAt?.(entry.range.start) || 0;
+            return {
+                offset,
+                length: Math.max(String(entry.src).length, 1),
+                path: String(entry.src),
+                filePath: sourcePath,
+                value: String(entry.src),
+                tagName: entry.tagName,
+                attributeName: typeof entry.sourceAttributeName === 'string'
+                    ? entry.sourceAttributeName
+                    : undefined,
+                exists: fileSystem.existsSync(sourcePath),
+                range: sourceRange || createRange(
+                    vscode,
+                    document,
+                    offset,
+                    Math.max(String(entry.src).length, 1)
+                ),
+            };
+        });
+    const watchFiles = Array.from(new Set([
+        ...(resourceAnalysis.watchFiles || []),
+        ...moduleReferences
+            .filter((reference) => reference.exists)
+            .map((reference) => reference.filePath),
+    ]));
     return {
         diagnostics: [...nativeIssues, ...scopeIssues, ...resourceDiagnostics]
             .map((issue) => createDiagnostic(vscode, document, issue)),
-        references: resourceAnalysis.references.map((reference) => ({
+        references: [...resourceAnalysis.references.map((reference) => ({
             ...reference,
             range: createRange(vscode, document, reference.offset, reference.length),
-        })),
-        watchFiles: resourceAnalysis.watchFiles,
+        })), ...moduleReferences],
+        watchFiles,
     };
 }
 

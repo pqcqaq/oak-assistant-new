@@ -66,7 +66,62 @@ function requireWechatMpShared(
     }
 }
 
+function requireMiniProgramShared(
+    moduleName: 'component-properties',
+    options?: FindOakCliRootOptions
+): ComponentPropertiesModule;
+function requireMiniProgramShared(
+    moduleName: 'less-classes',
+    options?: FindOakCliRootOptions
+): LessClassesModule;
+function requireMiniProgramShared(
+    moduleName: 'native-components',
+    options?: FindOakCliRootOptions
+): NativeComponentsModule;
+function requireMiniProgramShared(
+    moduleName: 'template-checks',
+    options?: FindOakCliRootOptions
+): TemplateChecksModule;
+function requireMiniProgramShared(
+    moduleName: 'wxml-tags',
+    options?: FindOakCliRootOptions
+): WxmlTagsModule;
+function requireMiniProgramShared(
+    moduleName: 'wxml-parser',
+    options?: FindOakCliRootOptions
+): WxmlParserModule;
+function requireMiniProgramShared(
+    moduleName: 'xml-tags',
+    options?: FindOakCliRootOptions
+): WxmlTagsModule;
+function requireMiniProgramShared(
+    moduleName: 'xml-parser',
+    options?: FindOakCliRootOptions
+): WxmlParserModule;
+function requireMiniProgramShared(moduleName: string, options: FindOakCliRootOptions = {}): unknown {
+    try {
+        return requireOakCliExport(`mini-program/shared/${moduleName}`, options);
+    } catch (error) {
+        if (hasErrorCode(error, ['MODULE_NOT_FOUND', 'ERR_PACKAGE_PATH_NOT_EXPORTED'])) {
+            const legacyModuleName = moduleName === 'xml-tags'
+                ? 'wxml-tags'
+                : moduleName === 'xml-parser'
+                    ? 'wxml-parser'
+                    : moduleName;
+            return requireWechatMpShared(legacyModuleName as 'template-checks', options);
+        }
+        throw error;
+    }
+}
+
+function requireMiniProgramSharedRoot(options: FindOakCliRootOptions = {}): string | undefined {
+    const root = findOakCliRoot(options);
+    return root ? path.join(root, 'lib', 'vscode', 'wechatMpShared') : undefined;
+}
+
 export {
     findSharedWechatMpRoot,
     requireWechatMpShared,
+    requireMiniProgramShared,
+    requireMiniProgramSharedRoot,
 };

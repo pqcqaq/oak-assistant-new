@@ -2,7 +2,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { t } from '../i18n';
 import { analyzeOakComponentSource } from '../oak/component-source';
-import { resolveSiblingOakComponentPath } from '../support/paths';
+import { resolveSiblingOakComponentPathForProvider } from '../support/paths';
+import { getMiniProgramTemplateProvider } from '../support/mini-program-provider';
 import { analyzeTemplateResources } from './resource-references';
 import { LessClassStore } from './less-classes';
 import { buildOakTemplateLinking } from './oak-linking';
@@ -129,7 +130,15 @@ function analyzeTemplateClasses(
         };
     }
 
-    const lessFilePath = path.join(path.dirname(document.uri.fsPath), 'index.less');
+    const provider = options.provider || getMiniProgramTemplateProvider(document);
+    const styleCandidates = provider === 'alipay'
+        ? ['index.ali.less', 'index.less']
+        : ['index.wechat.less', 'index.less'];
+    const lessFilePath = styleCandidates
+        .map((fileName) => path.join(path.dirname(document.uri.fsPath), fileName))
+        .find((filePath) => (options.fileSystem || fs).existsSync(filePath))
+        || path.join(path.dirname(document.uri.fsPath), styleCandidates[styleCandidates.length - 1]);
+    const styleFileName = path.basename(lessFilePath);
     const lessClassStore = options.lessClassStore || new LessClassStore({
         fileSystem: options.fileSystem || fs,
     });
@@ -140,7 +149,9 @@ function analyzeTemplateClasses(
             diagnostics: [createStyleDiagnostic(
                 vscode,
                 references[0].range,
-                t('diagnostic.lessMissing'),
+                t(styleFileName === 'index.less'
+                    ? 'diagnostic.lessMissing'
+                    : 'diagnostic.lessMissingForFile', { file: styleFileName }),
                 vscode.DiagnosticSeverity.Warning,
                 'oak-wxml-less-missing'
             )],
@@ -152,7 +163,12 @@ function analyzeTemplateClasses(
             diagnostics: [createStyleDiagnostic(
                 vscode,
                 references[0].range,
-                t('diagnostic.lessParse', { error: lessAnalysis.errorMessage }),
+                t(styleFileName === 'index.less'
+                    ? 'diagnostic.lessParse'
+                    : 'diagnostic.lessParseForFile', {
+                    error: lessAnalysis.errorMessage,
+                    file: styleFileName,
+                }),
                 vscode.DiagnosticSeverity.Error,
                 'oak-wxml-less-parse'
             )],
@@ -166,7 +182,12 @@ function analyzeTemplateClasses(
             .map((reference) => createStyleDiagnostic(
                 vscode,
                 reference.range,
-                t('diagnostic.classNotFound', { className: reference.name }),
+                t(styleFileName === 'index.less'
+                    ? 'diagnostic.classNotFound'
+                    : 'diagnostic.classNotFoundForFile', {
+                    className: reference.name,
+                    file: styleFileName,
+                }),
                 vscode.DiagnosticSeverity.Warning,
                 'oak-wxml-class-not-found'
             )),
@@ -302,7 +323,10 @@ function findSiblingOakComponentSource(
     templatePath: string,
     fileSystem: FileSystemLike = fs
 ): string | undefined {
-    return resolveSiblingOakComponentPath(templatePath)
+    return resolveSiblingOakComponentPathForProvider(
+        templatePath,
+        getMiniProgramTemplateProvider(templatePath)
+    )
         .find((candidate) => fileSystem.existsSync(candidate));
 }
 
@@ -331,6 +355,7 @@ function analyzeTemplateDocument(
     const resourceAnalysis = analyzeTemplateResources(document, {
         vscode,
         fileSystem,
+        wxmlAnalysis,
     });
     const styleAnalysis = analyzeTemplateClasses(document, wxmlAnalysis, options);
     const discoveredScriptFilePath = document?.uri?.fsPath

@@ -21,8 +21,14 @@ import {
 } from './template-context';
 import {
     BUILTIN_TAGS,
+    BUILTIN_TAGS_BY_PROVIDER,
     WXML_EVENT_BINDINGS,
+    ALIPAY_EVENT_BINDINGS,
 } from '../support/constants';
+import {
+    getMiniProgramTemplateProvider,
+    isMiniProgramEventAttribute,
+} from '../support/mini-program-provider';
 import { t } from '../i18n';
 import type {
     ComponentAnalysis,
@@ -63,10 +69,8 @@ interface PropCompletionContext {
     propNames?: string[];
 }
 
-const KNOWN_EVENT_BINDINGS = new Set(
-    WXML_EVENT_BINDINGS.map((entry) => entry.name)
-);
-const CUSTOM_EVENT_ATTRIBUTE = /^(?:(?:bind|catch|mut-bind|capture-bind|capture-catch):[A-Za-z_$][\w$-]*)$/u;
+const KNOWN_EVENT_BINDINGS = new Set(WXML_EVENT_BINDINGS.map((entry) => entry.name));
+const CUSTOM_EVENT_ATTRIBUTE = /^(?:bind|catch|mut-bind|capture-bind|capture-catch):[A-Za-z_$][\w$-]*$/u;
 const IDENTIFIER_PREFIX = /[A-Za-z_$][\w$]*$/u;
 const EVENT_PROP_TYPES = new Set(['event', 'eventhandle', 'eventhandler']);
 
@@ -76,7 +80,14 @@ function isEventBindingAttribute(
     position: vscode.Position,
     name: string
 ): boolean {
-    if (KNOWN_EVENT_BINDINGS.has(name) || CUSTOM_EVENT_ATTRIBUTE.test(name)) {
+    const provider = getMiniProgramTemplateProvider(document);
+    if (
+        (provider === 'alipay'
+            ? ALIPAY_EVENT_BINDINGS.some((entry) => entry.name === name)
+            : KNOWN_EVENT_BINDINGS.has(name)) ||
+        CUSTOM_EVENT_ATTRIBUTE.test(name) ||
+        isMiniProgramEventAttribute(name, provider)
+    ) {
         return true;
     }
 
@@ -90,7 +101,11 @@ function isEventBindingAttribute(
     const eventPropName = name.startsWith('catch')
         ? `bind${name.slice('catch'.length)}`
         : name;
-    const prop = getComponentPropsWithBuiltins(component, tag.tagName)
+    const prop = getComponentPropsWithBuiltins(
+        component,
+        tag.tagName,
+        getMiniProgramTemplateProvider(document)
+    )
         .find((entry) => entry.name === name || entry.name === eventPropName);
     return Boolean(prop && EVENT_PROP_TYPES.has(String(prop.type || '').toLowerCase()));
 }
@@ -114,7 +129,7 @@ function provideTagCompletionItems(
     const items: vscode.CompletionItem[] = [];
     const seen = new Set<string>();
 
-    BUILTIN_TAGS.forEach((builtinTag) => {
+    (BUILTIN_TAGS_BY_PROVIDER[getMiniProgramTemplateProvider(document)] || []).forEach((builtinTag) => {
         if (seen.has(builtinTag.name)) {
             return;
         }
@@ -147,7 +162,9 @@ function provideTagCompletionItems(
             : t('completion.usingComponent');
         if (component) {
             const componentKind = component.componentKind === 'native'
-                ? t('source.wechatComponent')
+                ? t(getMiniProgramTemplateProvider(document) === 'alipay'
+                    ? 'source.alipayComponent'
+                    : 'source.wechatComponent')
                 : t('source.oakComponent');
             item.documentation = new vscode.MarkdownString(
                 t('completion.componentFrom', {
@@ -237,7 +254,11 @@ function provideAttributeValueCompletionItems(
     if (!context || context.value.includes('{{')) {
         return undefined;
     }
-    const prop = getComponentPropsWithBuiltins(component, tag.tagName)
+    const prop = getComponentPropsWithBuiltins(
+        component,
+        tag.tagName,
+        getMiniProgramTemplateProvider(document)
+    )
         .find((entry) => entry.name === context.attributeName);
     const declaredValues = prop?.values || [];
     const values: Array<{
@@ -510,9 +531,16 @@ function getCompletionDebugInfo(
     return {
         supported: true,
         tagName: tag.tagName,
-        componentFound: Boolean(component) || Boolean(getBuiltinTag(tag.tagName)),
+        componentFound: Boolean(component) || Boolean(getBuiltinTag(
+            tag.tagName,
+            getMiniProgramTemplateProvider(document)
+        )),
         propNames: shouldUseMetadataProps(component, metadataStore)
-            ? getComponentPropsWithBuiltins(component, tag.tagName).flatMap(createPropCompletionNames)
+            ? getComponentPropsWithBuiltins(
+                component,
+                tag.tagName,
+                getMiniProgramTemplateProvider(document)
+            ).flatMap(createPropCompletionNames)
             : [],
     };
 }
@@ -551,7 +579,7 @@ function getPropCompletionContext(
     }
 
     const component = metadataStore.getComponent(document, tag.tagName);
-    const builtinTag = getBuiltinTag(tag.tagName);
+    const builtinTag = getBuiltinTag(tag.tagName, getMiniProgramTemplateProvider(document));
     if (!component && !builtinTag) {
         return {
             reason: t('completionDebug.componentNotFound', { tag: tag.tagName }),
@@ -572,7 +600,11 @@ function getPropCompletionContext(
         tag,
         component,
         currentAttribute: getCurrentAttributeNameInfo(document, tag),
-        propNames: getComponentPropsWithBuiltins(component, tag.tagName).flatMap(createPropCompletionNames),
+        propNames: getComponentPropsWithBuiltins(
+            component,
+            tag.tagName,
+            getMiniProgramTemplateProvider(document)
+        ).flatMap(createPropCompletionNames),
     };
 }
 
@@ -638,7 +670,7 @@ function provideCompletionItems(
     }
 
     const component = metadataStore.getComponent(document, tag.tagName);
-    const builtinTag = getBuiltinTag(tag.tagName);
+    const builtinTag = getBuiltinTag(tag.tagName, getMiniProgramTemplateProvider(document));
     if (!component && !builtinTag) {
         return undefined;
     }
@@ -659,7 +691,11 @@ function provideCompletionItems(
 
     const currentAttribute = getCurrentAttributeNameInfo(document, tag);
     const items: vscode.CompletionItem[] = [];
-    const props = getComponentPropsWithBuiltins(component, tag.tagName);
+    const props = getComponentPropsWithBuiltins(
+        component,
+        tag.tagName,
+        getMiniProgramTemplateProvider(document)
+    );
 
     props.forEach((prop) => {
         createPropCompletionNames(prop).forEach((name) => {
@@ -669,7 +705,9 @@ function provideCompletionItems(
             );
             item.detail = `${component?.originalTagName || component?.tagName || tag.tagName}: ${prop.type || t('common.unknown')}`;
             const componentKind = component?.componentKind === 'native'
-                ? t('source.wechatComponent')
+                ? t(getMiniProgramTemplateProvider(document) === 'alipay'
+                    ? 'source.alipayComponent'
+                    : 'source.wechatComponent')
                 : t('source.oakComponent');
             item.documentation = new vscode.MarkdownString(
                 prop.documentation ||
@@ -719,7 +757,7 @@ function isMetadataOnlyCompletionContext(
         return true;
     }
     const component = metadataStore.getComponent(document, tag.tagName);
-    const builtinTag = getBuiltinTag(tag.tagName);
+    const builtinTag = getBuiltinTag(tag.tagName, getMiniProgramTemplateProvider(document));
     if (!component && !builtinTag) {
         return false;
     }
@@ -733,7 +771,11 @@ function isMetadataOnlyCompletionContext(
     if (!context || context.value.includes('{{')) {
         return false;
     }
-    const prop = getComponentPropsWithBuiltins(component, tag.tagName)
+    const prop = getComponentPropsWithBuiltins(
+        component,
+        tag.tagName,
+        getMiniProgramTemplateProvider(document)
+    )
         .find((entry) => entry.name === context.attributeName);
     return Boolean(prop && (
         prop.type === 'boolean' || Boolean(prop.values?.length)

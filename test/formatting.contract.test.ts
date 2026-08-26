@@ -114,7 +114,7 @@ test('declines malformed tag pairs instead of rewriting source', () => {
 });
 
 test('formats every file-backed XML and WXML document', () => {
-    for (const fileName of ['layout.xml', 'template.wxml', 'INDEX.XML']) {
+    for (const fileName of ['layout.xml', 'template.wxml', 'template.axml', 'template.ali.xml', 'INDEX.XML']) {
         assert.equal(isXmlFormattingDocument({
             uri: {
                 fsPath: path.join('D:\\workspace', 'misc', fileName),

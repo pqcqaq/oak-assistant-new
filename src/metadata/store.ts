@@ -3,12 +3,17 @@ import * as path from 'node:path';
 import { t } from '../i18n';
 import {
     BUILTIN_TAGS,
+    BUILTIN_TAGS_BY_PROVIDER,
     OAK_RUNTIME_PROPS,
     OUTPUT_CHANNEL_NAME,
     TEMPLATE_AND_IMPORT_ATTRIBUTES,
     WXML_COMMON_ATTRIBUTES,
+    ALIPAY_COMMON_ATTRIBUTES,
     WXML_DIRECTIVE_ATTRIBUTES,
     WXML_EVENT_BINDINGS,
+    ALIPAY_DIRECTIVE_ATTRIBUTES,
+    ALIPAY_EVENT_BINDINGS,
+    ALIPAY_TEMPLATE_AND_IMPORT_ATTRIBUTES,
 } from '../support/constants';
 import {
     normalizePath,
@@ -65,14 +70,15 @@ const BUILTIN_TAGS_BY_NAME = new Map<string, NativeTagMetadata>(
 );
 
 const TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG = new Map<string, ComponentProp[]>();
-TEMPLATE_AND_IMPORT_ATTRIBUTES.forEach((attribute) => {
+[...TEMPLATE_AND_IMPORT_ATTRIBUTES, ...ALIPAY_TEMPLATE_AND_IMPORT_ATTRIBUTES]
+    .forEach((attribute) => {
     (attribute.tags || []).forEach((tagName) => {
         if (!TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG.has(tagName)) {
             TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG.set(tagName, []);
         }
         TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG.get(tagName)?.push(attribute);
     });
-});
+    });
 
 function isString(value: string | undefined): value is string {
     return typeof value === 'string' && value.length > 0;
@@ -218,21 +224,35 @@ function createBuiltinAttributeProp(attribute: ComponentProp): ComponentProp {
     };
 }
 
-function getBuiltinTag(tagName: string): NativeTagMetadata | undefined {
-    return BUILTIN_TAGS_BY_NAME.get(tagName);
+function getBuiltinTag(tagName: string, provider: 'wechat' | 'alipay' = 'wechat'): NativeTagMetadata | undefined {
+    return provider === 'alipay'
+        ? BUILTIN_TAGS_BY_PROVIDER.alipay.find((tag) => tag.name === tagName)
+        : BUILTIN_TAGS_BY_NAME.get(tagName);
 }
 
-function getBuiltinAttributesForTag(tagName: string): ComponentProp[] {
-    const attributes: ComponentProp[] = [
+function getBuiltinAttributesForTag(tagName: string, provider?: 'wechat' | 'alipay'): ComponentProp[] {
+    const attributes: ComponentProp[] = provider === 'alipay'
+        ? [
+            ...ALIPAY_COMMON_ATTRIBUTES,
+            ...ALIPAY_DIRECTIVE_ATTRIBUTES,
+            ...ALIPAY_EVENT_BINDINGS,
+            ...ALIPAY_TEMPLATE_AND_IMPORT_ATTRIBUTES,
+        ]
+        : [
         ...WXML_COMMON_ATTRIBUTES,
         ...WXML_DIRECTIVE_ATTRIBUTES,
         ...WXML_EVENT_BINDINGS,
-    ];
-    const builtinTag = getBuiltinTag(tagName);
+        ...(provider ? [] : ALIPAY_DIRECTIVE_ATTRIBUTES),
+        ...(provider ? [] : ALIPAY_EVENT_BINDINGS),
+        ...(provider ? [] : ALIPAY_TEMPLATE_AND_IMPORT_ATTRIBUTES),
+        ];
+    const builtinTag = getBuiltinTag(tagName, provider);
     if (builtinTag?.attributes?.length) {
         attributes.push(...builtinTag.attributes);
     }
-    const tagSpecific = TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG.get(tagName);
+    const tagSpecific = provider === 'alipay'
+        ? undefined
+        : TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG.get(tagName);
     if (tagSpecific?.length) {
         attributes.push(...tagSpecific);
     }
@@ -282,7 +302,14 @@ function getComponentEventNames(component: ComponentMetadata | undefined): strin
     ));
 }
 
-function getComponentEventBindingNames(eventName: string): string[] {
+function getComponentEventBindingNames(
+    eventName: string,
+    provider: 'wechat' | 'alipay' = 'wechat'
+): string[] {
+    if (provider === 'alipay') {
+        const normalized = eventName.charAt(0).toUpperCase() + eventName.slice(1);
+        return [`on${normalized}`, `catch${normalized}`];
+    }
     return [
         'bind',
         'bind:',
@@ -295,14 +322,17 @@ function getComponentEventBindingNames(eventName: string): string[] {
 }
 
 function createComponentEventProps(
-    component: ComponentMetadata | undefined
+    component: ComponentMetadata | undefined,
+    provider: 'wechat' | 'alipay' = 'wechat'
 ): ComponentProp[] {
     return getComponentEventNames(component).flatMap((eventName) => (
-        getComponentEventBindingNames(eventName).map((name) => {
+        getComponentEventBindingNames(eventName, provider).map((name) => {
             return {
                 name,
                 type: 'event',
-                source: t('source.wechatComponent'),
+                source: provider === 'alipay'
+                    ? t('source.alipayComponent')
+                    : t('source.wechatComponent'),
                 documentation: t('event.customDocumentation', { event: eventName }),
                 snippet: `${name}="\${1:handlerName}"`,
             };
@@ -312,19 +342,23 @@ function createComponentEventProps(
 
 function getComponentPropsWithBuiltins(
     component: ComponentMetadata | undefined,
-    tagName: string
+    tagName: string,
+    provider?: 'wechat' | 'alipay'
 ): ComponentProp[] {
     const props = component ? getComponentPropsForEditor(component) : [];
     const seen = new Set(props.map((prop) => prop.name));
 
-    createComponentEventProps(component).forEach((prop) => {
+    createComponentEventProps(component, provider || 'wechat').forEach((prop) => {
         if (!seen.has(prop.name)) {
             props.push(prop);
             seen.add(prop.name);
         }
     });
 
-    getBuiltinAttributesForTag(tagName).forEach((prop) => {
+    getBuiltinAttributesForTag(
+        tagName,
+        provider
+    ).forEach((prop) => {
         if (!seen.has(prop.name)) {
             props.push(prop);
             seen.add(prop.name);

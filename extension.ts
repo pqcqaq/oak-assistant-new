@@ -119,7 +119,7 @@ const XML_DOCUMENT_SELECTOR = TEMPLATE_LANGUAGES.flatMap((language) => (
 ));
 
 const FORMAT_DOCUMENT_SELECTOR = TEMPLATE_LANGUAGES.flatMap((language) => (
-    ['**/*.xml', '**/*.wxml'].map((pattern) => ({
+    ['**/*.xml', '**/*.wxml', '**/*.axml'].map((pattern) => ({
         scheme: 'file',
         language,
         pattern,
