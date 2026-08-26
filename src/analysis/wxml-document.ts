@@ -4,7 +4,6 @@ import { collectExpressionIdentifiers } from './expression-identifiers';
 import {
     BUILTIN_TAGS,
     TEMPLATE_AND_IMPORT_ATTRIBUTES,
-    WXML_EVENT_BINDINGS,
     ALIPAY_TEMPLATE_AND_IMPORT_ATTRIBUTES,
     BUILTIN_TAGS_BY_PROVIDER,
 } from '../support/constants';
@@ -12,6 +11,7 @@ import {
     getMiniProgramTemplateProvider,
     getMiniProgramTemplateSyntax,
     isMiniProgramEventAttribute,
+    getMiniProgramDiagnosticTranslationKey,
 } from '../support/mini-program-provider';
 import {
     getDocumentText,
@@ -54,9 +54,6 @@ const BUILTIN_TAG_SET_BY_PROVIDER = {
     wechat: new Set(BUILTIN_TAGS_BY_PROVIDER.wechat.map((tag) => tag.name)),
     alipay: new Set(BUILTIN_TAGS_BY_PROVIDER.alipay.map((tag) => tag.name)),
 };
-const EVENT_BINDING_SET = new Set([
-    ...WXML_EVENT_BINDINGS,
-].map((attribute) => attribute.name));
 const NATIVE_EVENT_BINDINGS_BY_TAG = new Map(
     BUILTIN_TAGS.map((tag) => [
         tag.name,
@@ -73,7 +70,6 @@ const NATIVE_EVENT_BINDINGS_BY_TAG = new Map(
 const TEMPLATE_AND_IMPORT_ATTRIBUTES_BY_TAG = new Map<string, Set<string>>();
 const WXML_SCOPE_IDENTIFIER = /^[A-Za-z_$][\w$]*$/u;
 const WXML_KEY_PROPERTY_NAME = /^[A-Za-z_$][\w$]*$/u;
-const CUSTOM_EVENT_ATTRIBUTE = /^(?:bind|catch|mut-bind|capture-bind|capture-catch):[A-Za-z_$][\w$-]*$/u;
 [...TEMPLATE_AND_IMPORT_ATTRIBUTES, ...ALIPAY_TEMPLATE_AND_IMPORT_ATTRIBUTES]
     .forEach((attribute) => {
     (attribute.tags || []).forEach((tagName) => {
@@ -438,11 +434,11 @@ function isWxmlEventAttributeName(
     tagName?: string,
     provider: 'wechat' | 'alipay' = 'wechat'
 ): boolean {
-    if (provider === 'alipay') {
-        return isMiniProgramEventAttribute(name, provider);
-    }
-    if (EVENT_BINDING_SET.has(name) || CUSTOM_EVENT_ATTRIBUTE.test(name)) {
+    if (isMiniProgramEventAttribute(name, provider)) {
         return true;
+    }
+    if (getMiniProgramTemplateSyntax(provider).events.capitalizeName) {
+        return false;
     }
     const nativeEventNames = NATIVE_EVENT_BINDINGS_BY_TAG.get(tagName || '');
     if (!nativeEventNames) {
@@ -666,9 +662,7 @@ function analyzeWxmlDocument(
                         createDiagnostic(
                             vscode,
                             attribute.nameRange,
-                            t(provider === 'alipay'
-                                ? 'diagnostic.blockControlOnlyAlipay'
-                                : 'diagnostic.blockControlOnly'),
+                            t(getMiniProgramDiagnosticTranslationKey(provider, 'blockControl')),
                             vscode.DiagnosticSeverity.Warning
                         )
                     );
@@ -677,7 +671,8 @@ function analyzeWxmlDocument(
         }
 
         attributes.forEach((attribute) => {
-            if (attribute.name.startsWith(provider === 'alipay' ? 'a:' : 'wx:')) {
+            const directivePrefix = getMiniProgramTemplateSyntax(provider).directives.if.split(':', 1)[0];
+            if (attribute.name.startsWith(`${directivePrefix}:`)) {
                 semanticTokens.push({
                     range: attribute.nameRange,
                     tokenType: 'keyword',
@@ -767,7 +762,7 @@ function analyzeWxmlDocument(
                     createDiagnostic(
                         vscode,
                         wxElifAttribute.nameRange,
-                        t('diagnostic.wxElifPrevious').replaceAll('wx:', `${provider === 'alipay' ? 'a:' : 'wx:'}`),
+                        t('diagnostic.wxElifPrevious').replaceAll('wx:', `${getMiniProgramTemplateSyntax(provider).directives.if.split(':', 1)[0]}:`),
                         vscode.DiagnosticSeverity.Warning
                     )
                 );
@@ -788,7 +783,7 @@ function analyzeWxmlDocument(
                     createDiagnostic(
                         vscode,
                         wxElseAttribute.nameRange,
-                    t('diagnostic.wxElsePrevious').replaceAll('wx:', `${provider === 'alipay' ? 'a:' : 'wx:'}`),
+                    t('diagnostic.wxElsePrevious').replaceAll('wx:', `${getMiniProgramTemplateSyntax(provider).directives.if.split(':', 1)[0]}:`),
                         vscode.DiagnosticSeverity.Warning
                     )
                 );
@@ -799,7 +794,7 @@ function analyzeWxmlDocument(
                     createDiagnostic(
                         vscode,
                         wxElseAttribute.nameRange,
-                        t('diagnostic.wxElseNoValue').replaceAll('wx:', `${provider === 'alipay' ? 'a:' : 'wx:'}`),
+                        t('diagnostic.wxElseNoValue').replaceAll('wx:', `${getMiniProgramTemplateSyntax(provider).directives.if.split(':', 1)[0]}:`),
                         vscode.DiagnosticSeverity.Information
                     )
                 );
@@ -812,7 +807,7 @@ function analyzeWxmlDocument(
                 createDiagnostic(
                     vscode,
                     wxForAttribute.nameRange,
-                    t('diagnostic.wxForMissingKey').replaceAll('wx:', `${provider === 'alipay' ? 'a:' : 'wx:'}`),
+                    t('diagnostic.wxForMissingKey').replaceAll('wx:', `${getMiniProgramTemplateSyntax(provider).directives.if.split(':', 1)[0]}:`),
                     vscode.DiagnosticSeverity.Information
                 )
             );
@@ -843,9 +838,7 @@ function analyzeWxmlDocument(
                     createDiagnostic(
                         vscode,
                         getAttributeValueRange(vscode, document, wxKeyAttribute),
-                        t(provider === 'alipay'
-                            ? 'diagnostic.wxKeyFormatAlipay'
-                            : 'diagnostic.wxKeyFormat'),
+                        t(getMiniProgramDiagnosticTranslationKey(provider, 'keyFormat')),
                         vscode.DiagnosticSeverity.Warning
                     )
                 );
@@ -860,7 +853,7 @@ function analyzeWxmlDocument(
                         vscode,
                         attribute.nameRange,
                         t('diagnostic.onlyWithWxFor', { attribute: attributeName })
-                            .replaceAll('wx:', `${provider === 'alipay' ? 'a:' : 'wx:'}`),
+                            .replaceAll('wx:', `${getMiniProgramTemplateSyntax(provider).directives.if.split(':', 1)[0]}:`),
                         vscode.DiagnosticSeverity.Warning
                     )
                 );
@@ -952,8 +945,8 @@ function analyzeWxmlDocument(
                     vscode,
                     createRangeFromOffset(vscode, document, openTag.startOffset + 1, element.tagName.length),
                     t('diagnostic.wxsRequiresModule')
-                        .replaceAll('<wxs>', provider === 'alipay' ? '<import-sjs>' : '<wxs>')
-                        .replaceAll('module', provider === 'alipay' ? 'name' : 'module'),
+                        .replaceAll('<wxs>', `<${syntax.moduleTag}>`)
+                        .replaceAll('module', syntax.moduleNameAttribute),
                     vscode.DiagnosticSeverity.Warning
                 )
             );

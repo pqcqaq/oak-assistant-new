@@ -86,8 +86,29 @@ test('always resolves the Oak CLI runtime bundled with the extension', () => {
 test('loads the bundled Oak CLI through its public language exports', () => {
     const runtime = requireOakCliExport('wechat-mp/runtime');
     const shared = requireOakCliExport('wechat-mp/shared/native-components');
+    const provider = requireOakCliExport('mini-program/shared/provider');
     assert.equal(typeof runtime.createOakVirtualTsx, 'function');
     assert.ok(Array.isArray(shared.COMPONENTS));
+    assert.equal(typeof provider.getMiniProgramTemplateSyntax, 'function');
+    assert.equal(provider.inferMiniProgramTemplateProvider('index.ali.xml'), 'alipay');
+    assert.equal(provider.isMiniProgramEventAttribute('onTap', 'alipay'), true);
+    const alipaySyntax = provider.getMiniProgramTemplateSyntax('alipay') as {
+        events: { bindingPrefixes: readonly string[] };
+    };
+    assert.deepEqual(alipaySyntax.events.bindingPrefixes, ['on', 'catch']);
+    assert.equal(provider.isMiniProgramTemplateFileName('index.wechat.xml'), true);
+    assert.deepEqual(
+        provider.getMiniProgramTemplateFileProviders('index.xml', 'package').sort(),
+        ['alipay', 'wechat']
+    );
+    assert.deepEqual(
+        provider.getMiniProgramTemplateFileProviders('index.ali.xml', 'package'),
+        ['alipay']
+    );
+    assert.equal(
+        provider.getMiniProgramEditorMetadata('alipay').metadataFile,
+        'alipay-mp-component-props.json'
+    );
 });
 
 test('loads the compiled TypeScript server plugin from the installed VSIX layout', () => {

@@ -3,7 +3,10 @@ import * as path from 'node:path';
 import { t } from '../i18n';
 import { analyzeOakComponentSource } from '../oak/component-source';
 import { resolveSiblingOakComponentPathForProvider } from '../support/paths';
-import { getMiniProgramTemplateProvider } from '../support/mini-program-provider';
+import {
+    getMiniProgramSourceFileNames,
+    getMiniProgramTemplateProvider,
+} from '../support/mini-program-provider';
 import { analyzeTemplateResources } from './resource-references';
 import { LessClassStore } from './less-classes';
 import { buildOakTemplateLinking } from './oak-linking';
@@ -131,9 +134,7 @@ function analyzeTemplateClasses(
     }
 
     const provider = options.provider || getMiniProgramTemplateProvider(document);
-    const styleCandidates = provider === 'alipay'
-        ? ['index.ali.less', 'index.less']
-        : ['index.wechat.less', 'index.less'];
+    const styleCandidates = getMiniProgramSourceFileNames(provider, 'style', 'index');
     const lessFilePath = styleCandidates
         .map((fileName) => path.join(path.dirname(document.uri.fsPath), fileName))
         .find((filePath) => (options.fileSystem || fs).existsSync(filePath))

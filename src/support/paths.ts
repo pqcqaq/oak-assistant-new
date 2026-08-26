@@ -1,12 +1,15 @@
 import * as path from 'node:path';
 import {
-    ALIPAY_METADATA_PATH,
     DEFAULT_METADATA_PATH,
     TEMPLATE_LANGUAGES,
 } from './constants';
 import type { VscodeTextDocumentLike } from '../types';
 import {
+    getMiniProgramEditorMetadata,
+    getMiniProgramTemplateFileProviders,
     getMiniProgramTemplateProvider,
+    getMiniProgramSourceFileNames,
+    isMiniProgramTemplateFileName,
 } from './mini-program-provider';
 import type { MiniProgramTemplateProvider } from './mini-program-provider';
 
@@ -32,8 +35,13 @@ function isMpTemplateDocument(document: VscodeTextDocumentLike | undefined): boo
     }
 
     const normalizedPath = normalizePath(document.uri.fsPath);
-    return /\/src\/(?:pages|components)\/.+\/index(?:\.(?:wechat|ali))?\.(?:xml|wxml|axml)$/.test(normalizedPath) ||
-        /\/src\/.+\.(?:wxml|axml|ali\.xml|wechat\.xml)$/.test(normalizedPath);
+    if (!/\/src\//u.test(normalizedPath) || !isMiniProgramTemplateFileName(normalizedPath)) {
+        return false;
+    }
+    const isConventionalEntry = /\/src\/(?:pages|components)\/.+\/index[^/]*$/u
+        .test(normalizedPath);
+    return isConventionalEntry ||
+        getMiniProgramTemplateFileProviders(normalizedPath, 'package').length === 1;
 }
 
 function getDefaultMetadataPathFromDirectory(directoryPath: string): string {
@@ -44,15 +52,15 @@ function getDefaultMetadataPathsFromDirectory(
     directoryPath: string,
     provider?: MiniProgramTemplateProvider
 ): string[] {
-    return provider === 'alipay'
-        ? [
-            path.join(directoryPath, ALIPAY_METADATA_PATH),
-            path.join(directoryPath, DEFAULT_METADATA_PATH),
-        ]
-        : [
-            path.join(directoryPath, DEFAULT_METADATA_PATH),
-            path.join(directoryPath, ALIPAY_METADATA_PATH),
-        ];
+    const metadata = getMiniProgramEditorMetadata(provider || 'wechat');
+    const preferred = path.join(
+        directoryPath,
+        'node_modules',
+        '.cache',
+        metadata.cacheDirectory,
+        metadata.metadataFile
+    );
+    return [preferred];
 }
 
 function resolveSiblingOakComponentPath(templatePath: string): string[] {
@@ -73,15 +81,8 @@ function resolveSiblingOakComponentPathForProvider(
 ): string[] {
     const parsed = path.parse(templatePath);
     const directory = parsed.dir;
-    const marker = provider === 'alipay' ? 'ali' : 'wechat';
-    const scriptExtensions = [
-        '.ts', '.tsx', '.js', '.jsx', '.mts', '.mjs', '.cts', '.cjs',
-    ];
-    return scriptExtensions.flatMap((extension) => [
-        path.join(directory, `index.${marker}${extension}`),
-        path.join(directory, `index.mp${extension}`),
-        path.join(directory, `index${extension}`),
-    ]);
+    return getMiniProgramSourceFileNames(provider, 'script', 'index')
+        .map((fileName) => path.join(directory, fileName));
 }
 
 export {

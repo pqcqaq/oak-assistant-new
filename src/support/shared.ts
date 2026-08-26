@@ -114,14 +114,8 @@ function requireMiniProgramShared(moduleName: string, options: FindOakCliRootOpt
     }
 }
 
-function requireMiniProgramSharedRoot(options: FindOakCliRootOptions = {}): string | undefined {
-    const root = findOakCliRoot(options);
-    return root ? path.join(root, 'lib', 'vscode', 'wechatMpShared') : undefined;
-}
-
 export {
     findSharedWechatMpRoot,
     requireWechatMpShared,
     requireMiniProgramShared,
-    requireMiniProgramSharedRoot,
 };

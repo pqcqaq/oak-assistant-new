@@ -7,6 +7,12 @@ import {
     resolveSiblingOakComponentPath,
     resolveSiblingOakComponentPathForProvider,
 } from '../src/support/paths';
+import {
+    getMiniProgramEditorMetadata,
+    getMiniProgramSourceFileNames,
+    getMiniProgramTemplateSyntax,
+    isMiniProgramEventAttribute,
+} from '../src/support/mini-program-provider';
 import { createDocument, createVscodeStub } from './harness';
 
 const extensionManifest = JSON.parse(fs.readFileSync(
@@ -29,6 +35,18 @@ test('recognizes provider-native Alipay template documents', () => {
     ]) {
         assert.equal(isMpTemplateDocument(createDocument('<view />', { fsPath })), true);
     }
+});
+
+test('uses the bundled CLI provider contract for Alipay template syntax', () => {
+    const syntax = getMiniProgramTemplateSyntax('alipay');
+    assert.equal(syntax.directives.if, 'a:if');
+    assert.equal(syntax.moduleTag, 'import-sjs');
+    assert.equal(isMiniProgramEventAttribute('onTap', 'alipay'), true);
+    assert.equal(isMiniProgramEventAttribute('bind:tap', 'alipay'), false);
+    assert.deepEqual(
+        syntax.events.bindingPrefixes,
+        ['on', 'catch']
+    );
 });
 
 test('recognizes the provider-native WeChat index.wechat.xml entry', () => {
@@ -66,6 +84,33 @@ test('resolves provider script priority for Alipay and WeChat templates', () => 
             'D:\\repo\\src\\pages\\demo\\index.ts',
         ]
     );
+});
+
+test('uses the CLI provider contract for template and style candidates', () => {
+    assert.deepEqual(getMiniProgramSourceFileNames('wechat', 'template'), [
+        'index.wechat.xml',
+        'index.xml',
+    ]);
+    assert.deepEqual(getMiniProgramSourceFileNames('alipay', 'template'), [
+        'index.ali.xml',
+        'index.xml',
+    ]);
+    assert.deepEqual(getMiniProgramSourceFileNames('alipay', 'style').slice(0, 3), [
+        'index.ali.less',
+        'index.ali.css',
+        'index.less',
+    ]);
+});
+
+test('uses provider editor metadata from the CLI contract', () => {
+    assert.deepEqual(getMiniProgramEditorMetadata('alipay'), {
+        cacheDirectory: 'oak-cli-alipay-mp-props',
+        metadataFile: 'alipay-mp-component-props.json',
+        htmlCustomDataFile: 'alipay-mp-html-custom-data.json',
+        schemaFile: 'alipay-mp-components.xsd',
+        vscodeHtmlCustomDataFile: 'oak-alipay-mp-html-custom-data.json',
+        vscodeSchemaFile: 'oak-alipay-mp-components.xsd',
+    });
 });
 
 test('rejects non-template documents outside pages/components', () => {

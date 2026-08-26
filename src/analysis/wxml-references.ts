@@ -13,6 +13,7 @@ import type {
 import {
     getMiniProgramTemplateProvider,
     getMiniProgramTemplateSyntax,
+    getMiniProgramMissingSourceTranslationKey,
 } from '../support/mini-program-provider';
 
 function createDiagnostic(
@@ -201,9 +202,7 @@ function createMissingSourceDiagnostics({
             createDiagnostic(
                 vscode,
                 entry.range,
-                t(getMiniProgramTemplateProvider(documentPath) === 'alipay'
-                    ? 'diagnostic.missingMiniProgramSource'
-                    : 'diagnostic.missingWxmlSource', {
+                t(getMiniProgramMissingSourceTranslationKey(getMiniProgramTemplateProvider(documentPath)), {
                     kind: t(`wxmlSourceKind.${entry.kind}`),
                     src: entry.src || '',
                 }),

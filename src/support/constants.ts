@@ -3,6 +3,9 @@ import {
     t,
 } from '../i18n';
 import { requireMiniProgramShared } from './shared';
+import {
+    getMiniProgramDocumentationTranslationKey,
+} from './mini-program-provider';
 import type { ComponentProp, NativeAttributeDefinition } from '../types';
 
 const {
@@ -103,7 +106,7 @@ function appendDocumentationUrl(
     return [
         documentation,
         documentationUrl
-            ? `[${t(provider === 'alipay' ? 'common.alipayDocumentation' : 'common.wechatDocumentation')}](${documentationUrl})`
+            ? `[${t(getMiniProgramDocumentationTranslationKey(provider))}](${documentationUrl})`
             : '',
     ].filter(Boolean).join('\n\n');
 }

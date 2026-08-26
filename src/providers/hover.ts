@@ -12,6 +12,9 @@ import {
 } from '../support/paths';
 import { getMiniProgramTemplateProvider } from '../support/mini-program-provider';
 import {
+    getMiniProgramComponentSourceTranslationKey,
+} from '../support/mini-program-provider';
+import {
     getAttributeAtPosition,
     getOpenTagRangeAt,
 } from './template-context';
@@ -33,9 +36,7 @@ function formatComponentHover(
     const markdown = new vscode.MarkdownString();
     markdown.appendMarkdown(`**${component.originalTagName || component.tagName}**\n\n`);
     const componentKind = component.componentKind === 'native'
-        ? t(options.provider === 'alipay'
-            ? 'source.alipayComponent'
-            : 'source.wechatComponent')
+        ? t(getMiniProgramComponentSourceTranslationKey(options.provider || 'wechat'))
         : t('source.oakComponent');
     markdown.appendMarkdown(`${t('hover.kind')}: \`${componentKind}\`\n\n`);
     const sourcePath = normalizePath(component.sourcePath || component.componentPath);
@@ -47,7 +48,7 @@ function formatComponentHover(
     // attribute hover is provided by the imported TypeScript component type.
     const props = component.componentKind === 'native' ||
         options.useOakComponentMetadata === true
-        ? getComponentPropsForEditor(component)
+        ? getComponentPropsForEditor(component, options.provider || 'wechat')
         : [];
     const events = component.componentKind === 'native'
         ? getComponentEventNames(component)
@@ -136,9 +137,10 @@ function formatPropHover(
 
 function findComponentProp(
     component: ComponentMetadata,
-    attributeName: string
+    attributeName: string,
+    provider: 'wechat' | 'alipay' = 'wechat'
 ): ComponentProp | undefined {
-    return getComponentPropsForEditor(component).find((prop) => (
+    return getComponentPropsForEditor(component, provider).find((prop) => (
         prop.name === attributeName ||
         prop.kebabName === attributeName
     ));
@@ -243,7 +245,10 @@ function provideHover(
         );
     }
 
-    const prop = findKnownProp(component, tag.tagName, attribute.name, document);
+    const prop = findKnownProp(component, tag.tagName, attribute.name, document) ||
+        (component
+            ? findComponentProp(component, attribute.name, getMiniProgramTemplateProvider(document))
+            : undefined);
     if (!prop) {
         return undefined;
     }

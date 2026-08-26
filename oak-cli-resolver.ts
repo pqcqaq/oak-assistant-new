@@ -28,6 +28,33 @@ interface FindOakCliRootOptions {
     searchPaths?: string[];
 }
 
+interface MiniProgramProviderRuntime {
+    getMiniProgramTemplateSyntax(provider?: 'wechat' | 'alipay'): unknown;
+    inferMiniProgramTemplateProvider(filePath?: string): 'wechat' | 'alipay';
+    isMiniProgramEventAttribute?(
+        name: string,
+        provider?: 'wechat' | 'alipay'
+    ): boolean;
+    getMiniProgramSourceFileNames(
+        provider: 'wechat' | 'alipay',
+        kind: 'config' | 'style' | 'script' | 'template' | 'package-template',
+        baseName?: string
+    ): string[];
+    isMiniProgramTemplateFileName?(filePath: string): boolean;
+    getMiniProgramTemplateFileProviders?(
+        filePath: string,
+        scope?: 'project' | 'package'
+    ): Array<'wechat' | 'alipay'>;
+    getMiniProgramEditorMetadata?(provider?: 'wechat' | 'alipay'): {
+        cacheDirectory: string;
+        metadataFile: string;
+        htmlCustomDataFile: string;
+        schemaFile: string;
+        vscodeHtmlCustomDataFile: string;
+        vscodeSchemaFile: string;
+    };
+}
+
 function hasErrorCode(error: unknown, code: string): boolean {
     return error instanceof Error &&
         'code' in error &&
@@ -115,6 +142,10 @@ function requireOakCliExport(
     exportPath: 'mini-program/shared/xml-parser',
     options?: FindOakCliRootOptions
 ): import('./src/types').WxmlParserModule;
+function requireOakCliExport(
+    exportPath: 'mini-program/shared/provider',
+    options?: FindOakCliRootOptions
+): MiniProgramProviderRuntime;
 function requireOakCliExport<T = Record<string, unknown>>(
     exportPath: string,
     options?: FindOakCliRootOptions
@@ -164,6 +195,14 @@ function requireOakCliExport(
                             'renderTypeScript',
                             `${exportPath.slice('render-types/runtime/'.length)}.js`
                         )
+                : exportPath === 'mini-program/shared/provider'
+                    ? path.join(
+                        root,
+                        'lib',
+                        'vscode',
+                        'miniProgramShared',
+                        'provider.js'
+                    )
                 : exportPath.startsWith('mini-program/shared/')
                     ? path.join(
                         root,

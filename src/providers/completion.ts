@@ -22,12 +22,11 @@ import {
 import {
     BUILTIN_TAGS,
     BUILTIN_TAGS_BY_PROVIDER,
-    WXML_EVENT_BINDINGS,
-    ALIPAY_EVENT_BINDINGS,
 } from '../support/constants';
 import {
     getMiniProgramTemplateProvider,
     isMiniProgramEventAttribute,
+    getMiniProgramComponentSourceTranslationKey,
 } from '../support/mini-program-provider';
 import { t } from '../i18n';
 import type {
@@ -69,8 +68,6 @@ interface PropCompletionContext {
     propNames?: string[];
 }
 
-const KNOWN_EVENT_BINDINGS = new Set(WXML_EVENT_BINDINGS.map((entry) => entry.name));
-const CUSTOM_EVENT_ATTRIBUTE = /^(?:bind|catch|mut-bind|capture-bind|capture-catch):[A-Za-z_$][\w$-]*$/u;
 const IDENTIFIER_PREFIX = /[A-Za-z_$][\w$]*$/u;
 const EVENT_PROP_TYPES = new Set(['event', 'eventhandle', 'eventhandler']);
 
@@ -81,13 +78,7 @@ function isEventBindingAttribute(
     name: string
 ): boolean {
     const provider = getMiniProgramTemplateProvider(document);
-    if (
-        (provider === 'alipay'
-            ? ALIPAY_EVENT_BINDINGS.some((entry) => entry.name === name)
-            : KNOWN_EVENT_BINDINGS.has(name)) ||
-        CUSTOM_EVENT_ATTRIBUTE.test(name) ||
-        isMiniProgramEventAttribute(name, provider)
-    ) {
+    if (isMiniProgramEventAttribute(name, provider)) {
         return true;
     }
 
@@ -162,9 +153,7 @@ function provideTagCompletionItems(
             : t('completion.usingComponent');
         if (component) {
             const componentKind = component.componentKind === 'native'
-                ? t(getMiniProgramTemplateProvider(document) === 'alipay'
-                    ? 'source.alipayComponent'
-                    : 'source.wechatComponent')
+                ? t(getMiniProgramComponentSourceTranslationKey(getMiniProgramTemplateProvider(document)))
                 : t('source.oakComponent');
             item.documentation = new vscode.MarkdownString(
                 t('completion.componentFrom', {
@@ -705,9 +694,7 @@ function provideCompletionItems(
             );
             item.detail = `${component?.originalTagName || component?.tagName || tag.tagName}: ${prop.type || t('common.unknown')}`;
             const componentKind = component?.componentKind === 'native'
-                ? t(getMiniProgramTemplateProvider(document) === 'alipay'
-                    ? 'source.alipayComponent'
-                    : 'source.wechatComponent')
+                ? t(getMiniProgramComponentSourceTranslationKey(getMiniProgramTemplateProvider(document)))
                 : t('source.oakComponent');
             item.documentation = new vscode.MarkdownString(
                 prop.documentation ||
