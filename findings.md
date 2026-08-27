@@ -1,5 +1,16 @@
 # 虚拟 TSX 类型重构发现
 
+## 2026-08-28 已发布 VSIX XML 能力回归
+
+- 发布前 `3.8.5` 只运行了 231 项契约测试；此前真实 Host 只确认多项目 `@project` 标签定义跳转，没有以最终 VSIX 安装布局验证真实 XML 的完整 TypeScript 注入链。
+- 本机安装目录 `C:/Users/pqcmm/.vscode/extensions/oak-team.oak-assistant-new-3.8.5` 包含 `dist/extension.js`、`node_modules/oak-wechat-mp-typescript-plugin` 和内置 `@xuchangzju/oak-cli/lib/vscode`，初步排除整个依赖目录漏包。
+- 现有 `OAK_MP_XML_TEST_DOCUMENT` 分支会分析真实 XML，但普通 XML 没有统一断言 extension active、tsserver protocol、hover/completion/diagnostics；测试存在发布链路盲区。
+- 使用本机实际安装的 `3.8.5` 启动 VS Code 1.129 Host 后，在扩展激活阶段稳定失败：缺少 `node_modules/@xuchangzju/oak-cli/lib/vscode/miniProgramShared/provider.js`。因此不是 XML 配置或缓存问题，而是 VSIX staging 仍只复制旧的四个 runtime 目录，遗漏了支付宝/微信统一 provider 及其 `lib/shared/mini-program.js` 依赖。
+- 修复后的打包目录已成功激活；后续唯一失败来自测试 harness 在打开 Oak 父目录时，先用 `projectRootPath=oak` 对 TripSlayer `index.ts` 发一个脱离真实 XML 的合成协议请求，触发 TS Server 6.0.3 递归崩溃。该探针不代表正常文档操作，真实文档分支应直接验证自身链路。
+- 绕开错误合成探针后，真实 XML 基础分析正常（0 结构诊断、9 bindings、8 semantic tokens），但 `navMetrics.` 候选只有 `messageOffset/navMetrics/onConfirmMp/onBack/onConfirm` 等顶层静态符号，没有 `menuTop/navHeight`。说明扩展激活恢复，但 TypeScript 虚拟 TSX 请求仍未进入正确 TripSlayer tsserver project。
+- 既有完整 Host 在 XML 断言之前总会打开 `index.ts` 并执行 TypeScript hover，无意中预热了 tsserver project，掩盖了用户“直接打开 XML”时协议 handler 尚未注册的问题。XML 服务必须自行初始化 sibling script project；父工作区下请求根必须收敛到最近 package 根 `TripSlayer`。
+- 最终从新 VSIX 解包目录启动真实 VS Code 1.129 Host 通过：直接打开 `TripSlayer/src/pages/frontend/user/info/index.xml` 后，`navMetrics.` 返回 `menuTop/navHeight`，故意写入的缺失成员产生精确 TS2339，`oakFullpath` 保持 string，`user-info` 定义指向 `TripSlayer/src/components/user/info/index.ts`。
+
 ## 2026-07-26 Render 显式类型 alias 丢失
 
 - `checker.getTypeAtLocation(menuEmpty initializer)` 的真实类型仍带 `aliasSymbol=ReactNode`；直接 `typeToString` 会得到绝对 `import(...).ReactNode`，加 `UseAliasDefinedOutsideCurrentScope` 会得到不可直接使用的裸 `ReactNode`。

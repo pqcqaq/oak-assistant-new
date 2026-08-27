@@ -69,6 +69,7 @@ import {
 } from './src/providers/template-context';
 import {
     OakTypeScriptTemplateService,
+    resolveTemplateProjectRootPath,
     writeProjectDebugArtifacts,
 } from './src/providers/typescript';
 import {
@@ -667,6 +668,7 @@ const __test = {
     convertLegacyPageConfig,
     createLegacyPageConfigSource,
     resolveLegacyPageConfigTarget,
+    resolveTemplateProjectRootPath,
     showTypeScriptCompatibilityWarning,
     toggleComponentTagHover,
     writeProjectDebugArtifacts,

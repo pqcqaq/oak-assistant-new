@@ -2177,50 +2177,50 @@ async function run() {
     }
 
     const existingDocument = process.env.OAK_MP_XML_TEST_DOCUMENT;
-    const protocolScriptPath = existingDocument
-        ? path.join(path.dirname(existingDocument), 'index.ts')
-        : path.join(
+    if (!existingDocument) {
+        const protocolScriptPath = path.join(
             workspacePath,
             'src',
             'pages',
             'diagnostics',
             'index.ts'
         );
-    const protocolScript = await vscode.workspace.openTextDocument(
-        vscode.Uri.file(protocolScriptPath)
-    );
-    await vscode.commands.executeCommand(
-        'vscode.executeHoverProvider',
-        protocolScript.uri,
-        protocolScript.positionAt(0)
-    );
-    const directVirtualCode = [
-        'const room = {} as { imageUrl: string; name: string };',
-        'room.',
-        'export {};',
-    ].join('\n');
-    const directTsResponse = await vscode.commands.executeCommand(
-        'typescript.tsserverRequest',
-        '_oak:wechatMpTemplate',
-        {
-            kind: 'completion',
-            position: directVirtualCode.indexOf('room.') + 'room.'.length,
-            projectRootPath: workspacePath,
-            scriptFileName: protocolScriptPath,
-            virtualCode: directVirtualCode,
-            virtualFileName: path.join(
-                path.dirname(protocolScriptPath),
-                'protocol.__oak_wxml.tsx'
-            ),
-        },
-        { isAsync: true }
-    );
-    assert.ok(directTsResponse, 'Oak tsserver request should return a response.');
-    assert.ok(
-        directTsResponse.body?.entries?.some((entry) => entry.name === 'imageUrl'),
-        'Oak tsserver completion should include imageUrl.'
-    );
-    console.log('PASS Oak TypeScript server protocol handler is registered');
+        const protocolScript = await vscode.workspace.openTextDocument(
+            vscode.Uri.file(protocolScriptPath)
+        );
+        await vscode.commands.executeCommand(
+            'vscode.executeHoverProvider',
+            protocolScript.uri,
+            protocolScript.positionAt(0)
+        );
+        const directVirtualCode = [
+            'const room = {} as { imageUrl: string; name: string };',
+            'room.',
+            'export {};',
+        ].join('\n');
+        const directTsResponse = await vscode.commands.executeCommand(
+            'typescript.tsserverRequest',
+            '_oak:wechatMpTemplate',
+            {
+                kind: 'completion',
+                position: directVirtualCode.indexOf('room.') + 'room.'.length,
+                projectRootPath: workspacePath,
+                scriptFileName: protocolScriptPath,
+                virtualCode: directVirtualCode,
+                virtualFileName: path.join(
+                    path.dirname(protocolScriptPath),
+                    'protocol.__oak_wxml.tsx'
+                ),
+            },
+            { isAsync: true }
+        );
+        assert.ok(directTsResponse, 'Oak tsserver request should return a response.');
+        assert.ok(
+            directTsResponse.body?.entries?.some((entry) => entry.name === 'imageUrl'),
+            'Oak tsserver completion should include imageUrl.'
+        );
+        console.log('PASS Oak TypeScript server protocol handler is registered');
+    }
 
     if (
         process.env.OAK_MP_XML_TEST_TYPESCRIPT_FALLBACK !== '1'
@@ -3193,6 +3193,66 @@ async function run() {
             `bindings=${analysis.wxmlAnalysis.bindings.length}`,
             `semanticTokens=${analysis.semanticTokens.length}`,
         ].join(' '));
+        if (
+            existingDocument.replace(/\\/gu, '/').endsWith(
+                '/TripSlayer/src/pages/frontend/user/info/index.xml'
+            )
+        ) {
+            assert.equal(document.languageId, 'xml');
+            const navCompletions = await waitForCompletion(
+                document,
+                'navMetrics.',
+                'menuTop'
+            );
+            assert.ok(navCompletions.includes('navHeight'));
+            const userInfoOffset = document.getText().indexOf('<user-info') + 2;
+            const userInfoDefinitions = await vscode.commands.executeCommand(
+                'vscode.executeDefinitionProvider',
+                document.uri,
+                document.positionAt(userInfoOffset)
+            );
+            const expectedLocalDefinition = path.normalize(path.join(
+                workspacePath,
+                'TripSlayer',
+                'src',
+                'components',
+                'user',
+                'info',
+                'index.ts'
+            )).toLowerCase();
+            assert.ok(userInfoDefinitions?.length);
+            assert.ok(userInfoDefinitions.some((definition) => (
+                path.normalize(getDefinitionTarget(definition).uri.fsPath).toLowerCase()
+                    === expectedLocalDefinition
+            )));
+            const originalSource = document.getText();
+            const diagnosticProbeSource = originalSource.replace(
+                'navMetrics.navHeight',
+                'navMetrics.__oakMissingHostProbe'
+            );
+            assert.notEqual(diagnosticProbeSource, originalSource);
+            try {
+                assert.equal(
+                    await replaceDocument(document, diagnosticProbeSource),
+                    true
+                );
+                const probeDiagnostics = await waitForTypeScriptDiagnostics(
+                    document.uri,
+                    (current) => current.some((diagnostic) => (
+                        String(diagnostic.code).replace(/^TS/u, '') === '2339'
+                        && document.getText(diagnostic.range) === '__oakMissingHostProbe'
+                    )),
+                    'installed VSIX XML TypeScript diagnostic mapping'
+                );
+                assert.ok(probeDiagnostics.some((diagnostic) => (
+                    diagnostic.source === DIAGNOSTIC_SOURCE
+                    && document.getText(diagnostic.range) === '__oakMissingHostProbe'
+                )));
+            } finally {
+                assert.equal(await replaceDocument(document, originalSource), true);
+            }
+            console.log('PASS installed VSIX activates XML typing, completion, diagnostics, and local component navigation');
+        }
         const oakFullpathStart = document.getText().indexOf('oakFullpath');
         if (oakFullpathStart >= 0) {
             const oakFullpathPosition = document.positionAt(oakFullpathStart + 2);

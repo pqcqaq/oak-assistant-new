@@ -6,6 +6,18 @@ Oak Assistant 的重要变更均同时使用英文和中文记录。
 
 ## [Unreleased]
 
+## [3.8.6] - 2026-08-28
+
+### English
+
+- Fixed the published VSIX failing to activate because the bundled Oak CLI snapshot omitted the shared mini-program provider runtime. Packaging now validates the complete editor and tsserver runtime dependency closure before producing a VSIX.
+- Fixed XML TypeScript features not initializing when an XML file is opened directly, especially from a parent multi-project workspace. The sibling script project is initialized on first use and requests use the nearest package root.
+
+### 中文
+
+- 修复已发布 VSIX 因内置 Oak CLI 快照遗漏小程序统一 provider runtime 而无法激活的问题。打包阶段现在会在生成 VSIX 前校验编辑器与 tsserver runtime 的完整依赖闭包。
+- 修复直接打开 XML 时 TypeScript 类型能力未初始化的问题，尤其覆盖从父目录打开多项目工作区的场景。首次使用时会初始化同级脚本项目，并以最近的 package 根作为请求项目根。
+
 ## [3.8.5] - 2026-08-27
 
 ### English

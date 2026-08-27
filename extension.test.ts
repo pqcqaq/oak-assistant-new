@@ -988,6 +988,31 @@ test('finds nearest project metadata from a parent workspace', () => {
     }
 });
 
+test('uses the nearest package as the XML TypeScript project root', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oak-template-project-root-'));
+    const projectRoot = path.join(root, 'TripSlayer');
+    const templatePath = path.join(
+        projectRoot,
+        'src',
+        'pages',
+        'frontend',
+        'user',
+        'info',
+        'index.xml'
+    );
+    try {
+        fs.mkdirSync(path.dirname(templatePath), { recursive: true });
+        fs.writeFileSync(path.join(projectRoot, 'package.json'), '{}\n', 'utf8');
+        fs.writeFileSync(templatePath, '<view />\n', 'utf8');
+        assert.equal(
+            __test.resolveTemplateProjectRootPath(templatePath, root),
+            projectRoot
+        );
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+});
+
 test('keeps metadata resolution independent for multiple Oak projects in one workspace', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oak-mp-multi-project-'));
     const projectPaths = ['TripSlayer', 'AnotherOakApp'].map((projectName) => {

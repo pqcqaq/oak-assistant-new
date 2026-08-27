@@ -19,6 +19,15 @@ type OakCliPackageManifest = {
     version: string;
 };
 
+type MiniProgramProviderRuntime = {
+    getMiniProgramTemplateSyntax(provider?: 'wechat' | 'alipay'): unknown;
+    inferMiniProgramTemplateProvider(filePath?: string): 'wechat' | 'alipay';
+};
+
+type MiniProgramTypeScriptRuntime = {
+    createOakVirtualTsx?: unknown;
+};
+
 type CopyEntryOptions = {
     dereference?: boolean;
     filter?: (source: string, destination: string) => boolean;
@@ -130,26 +139,23 @@ function stageOakCliRuntime(): OakCliPackageManifest {
     // snapshot selected for this VSIX.
     fs.rmSync(packageRoot, { force: true, recursive: true });
     fs.mkdirSync(packageRoot, { recursive: true });
-    fs.cpSync(
-        path.join(oakCliRoot, 'lib', 'vscode', 'wechatMpTypeScript'),
-        path.join(packageRoot, 'lib', 'vscode', 'wechatMpTypeScript'),
-        { recursive: true }
-    );
-    fs.cpSync(
-        path.join(oakCliRoot, 'lib', 'vscode', 'wechatMpShared'),
-        path.join(packageRoot, 'lib', 'vscode', 'wechatMpShared'),
-        { recursive: true }
-    );
-    fs.cpSync(
-        path.join(oakCliRoot, 'lib', 'vscode', 'renderTypeScript'),
-        path.join(packageRoot, 'lib', 'vscode', 'renderTypeScript'),
-        { recursive: true }
-    );
-    fs.cpSync(
-        path.join(oakCliRoot, 'lib', 'vscode', 'componentReuse'),
-        path.join(packageRoot, 'lib', 'vscode', 'componentReuse'),
-        { recursive: true }
-    );
+    const runtimeEntries = [
+        ['lib', 'vscode', 'wechatMpTypeScript'],
+        ['lib', 'vscode', 'wechatMpShared'],
+        ['lib', 'vscode', 'miniProgramShared'],
+        ['lib', 'vscode', 'renderTypeScript'],
+        ['lib', 'vscode', 'componentReuse'],
+        ['lib', 'shared', 'mini-program.js'],
+        ['lib', 'shared', 'mini-program.d.ts'],
+    ];
+    runtimeEntries.forEach((segments) => {
+        const source = path.join(oakCliRoot, ...segments);
+        const destination = path.join(packageRoot, ...segments);
+        fs.mkdirSync(path.dirname(destination), { recursive: true });
+        fs.cpSync(source, destination, {
+            recursive: fs.statSync(source).isDirectory(),
+        });
+    });
     fs.writeFileSync(
         path.join(packageRoot, 'package.json'),
         `${JSON.stringify({
@@ -160,6 +166,9 @@ function stageOakCliRuntime(): OakCliPackageManifest {
                 './package.json': './package.json',
                 './wechat-mp/runtime': './lib/vscode/wechatMpTypeScript/index.js',
                 './wechat-mp/runtime/*': './lib/vscode/wechatMpTypeScript/*.js',
+                './mini-program/runtime': './lib/vscode/wechatMpTypeScript/index.js',
+                './mini-program/runtime/*': './lib/vscode/wechatMpTypeScript/*.js',
+                './mini-program/shared/provider': './lib/vscode/miniProgramShared/provider.js',
                 './render-types/runtime': './lib/vscode/renderTypeScript/index.js',
                 './render-types/runtime/*': './lib/vscode/renderTypeScript/*.js',
                 './component-reuse/runtime': './lib/vscode/componentReuse/index.js',
@@ -170,10 +179,40 @@ function stageOakCliRuntime(): OakCliPackageManifest {
                 './wechat-mp/shared/template-checks': './lib/vscode/wechatMpShared/template-checks.js',
                 './wechat-mp/shared/wxml-tags': './lib/vscode/wechatMpShared/wxml-tags.js',
                 './wechat-mp/shared/wxml-parser': './lib/vscode/wechatMpShared/wxml-parser.js',
+                './mini-program/shared/native-components': './lib/vscode/wechatMpShared/native-components.js',
+                './mini-program/shared/component-properties': './lib/vscode/wechatMpShared/component-properties.js',
+                './mini-program/shared/less-classes': './lib/vscode/wechatMpShared/less-classes.js',
+                './mini-program/shared/template-checks': './lib/vscode/wechatMpShared/template-checks.js',
+                './mini-program/shared/wxml-tags': './lib/vscode/wechatMpShared/wxml-tags.js',
+                './mini-program/shared/wxml-parser': './lib/vscode/wechatMpShared/wxml-parser.js',
+                './mini-program/shared/xml-tags': './lib/vscode/wechatMpShared/wxml-tags.js',
+                './mini-program/shared/xml-parser': './lib/vscode/wechatMpShared/wxml-parser.js',
             },
         }, null, 4)}\n`,
         'utf8'
     );
+    const stagedRequire = createRequire(path.join(packageRoot, 'package.json'));
+    const provider = stagedRequire(
+        '@xuchangzju/oak-cli/mini-program/shared/provider'
+    ) as MiniProgramProviderRuntime;
+    const runtime = stagedRequire(
+        '@xuchangzju/oak-cli/mini-program/runtime'
+    ) as MiniProgramTypeScriptRuntime;
+    const templatePlugin = stagedRequire(
+        '@xuchangzju/oak-cli/mini-program/runtime/tsserverPlugin'
+    );
+    const renderPlugin = stagedRequire(
+        '@xuchangzju/oak-cli/render-types/runtime/tsserverPlugin'
+    );
+    if (
+        typeof provider.getMiniProgramTemplateSyntax !== 'function'
+        || provider.inferMiniProgramTemplateProvider('index.ali.xml') !== 'alipay'
+        || typeof runtime.createOakVirtualTsx !== 'function'
+        || typeof templatePlugin !== 'function'
+        || typeof renderPlugin !== 'function'
+    ) {
+        throw new TypeError('The staged Oak CLI language runtime is incomplete.');
+    }
     return oakCliManifest;
 }
 

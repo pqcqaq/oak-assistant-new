@@ -178,7 +178,18 @@ test('publishes commands and settings under the oak-assistant namespace', () => 
     assert.match(stagingScript, /fs\.rmSync\(packageRoot/u);
     assert.match(stagingScript, /name !== '@xuchangzju\/oak-cli'/u);
     assert.match(stagingScript, /lib', 'vscode', 'componentReuse/u);
+    assert.match(stagingScript, /lib', 'vscode', 'miniProgramShared/u);
+    assert.match(stagingScript, /lib', 'shared', 'mini-program\.js/u);
     assert.match(stagingScript, /'\.\/component-reuse\/runtime'/u);
+    assert.match(stagingScript, /'\.\/mini-program\/shared\/provider'/u);
+    assert.match(
+        stagingScript,
+        /stagedRequire\(\s*'@xuchangzju\/oak-cli\/mini-program\/runtime'/u
+    );
+    assert.match(
+        stagingScript,
+        /stagedRequire\(\s*'@xuchangzju\/oak-cli\/mini-program\/runtime\/tsserverPlugin'/u
+    );
 });
 
 test('keeps internal Oak TypeScript runtime identifiers stable', () => {

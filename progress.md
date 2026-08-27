@@ -1,5 +1,18 @@
 # oak-assistant 进度记录
 
+## 2026-08-28：已发布 VSIX XML 类型能力回归
+
+- 用户报告从 Oak 父目录打开 TripSlayer `src/pages/frontend/user/info/index.xml` 后，类型注入检查和语法提示整体消失。
+- 已确认发布前验证不充分：契约 231/231 通过，组件跳转 Host 场景通过，但没有从最终 `3.8.5` VSIX/安装目录验证真实 XML 完整链路。
+- 已检查本机安装包基本布局，扩展主文件、tsserver plugin 和内置 Oak CLI 文件均存在；正在启动真实发布布局 Host 复现。
+- 修复前真实安装布局 Host 已形成红灯：扩展激活直接报 `Cannot find module .../lib/vscode/miniProgramShared/provider.js`，所以 XML providers 和 tsserver 注入均未注册。
+- 已开始修复 staging 闭包：新增统一 provider 与 `lib/shared/mini-program`，补齐 `mini-program/*` exports，并让打包过程实际加载 provider、虚拟 TSX runtime 和两个 tsserver plugin 后才允许生成 VSIX。
+- 契约测试 231/231 通过；新 VSIX 生成成功，包含 940 个文件、7.71 MB。首次最终解包命令因组合递归清理被终端策略拒绝且未产生修改，已改用全新目录继续。
+- 修复包 Host 已成功加载扩展并通过公共 WXML API 校验，确认缺包根因已消除；测试 harness 随后在不正确父 projectRoot 的合成 tsserver 请求处崩溃，正在改为真实 XML 直接验证。
+- 第二轮 Host 进入真实 XML 分析，但 `navMetrics.` 仅返回静态顶层候选，未得到 `MpNavMetrics` 成员；正在定位父工作区下 TypeScript 请求的项目根选择。
+- 第二层实现已落地：按 sibling script 路径缓存 TypeScript project 初始化，首次 XML 请求自动预热；虚拟 TSX 和协议请求统一使用最近 package 根，并新增父工作区根解析契约。
+- 最终发布布局 Host 退出码 0：XML 精确成员补全、TS2339 source map、Oak runtime 字段和项目本地组件跳转全部通过；TripSlayer 源码未改动。
+
 ## 2026-07-26：Oak Assistant 3.7.5 发布准备
 
 - 插件版本已从 `3.7.4` 更新到 `3.7.5`，README 与双语 CHANGELOG 已同步 Render 显式命名类型 alias 保留能力。

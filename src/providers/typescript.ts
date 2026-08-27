@@ -9,7 +9,10 @@ import { getMiniProgramTemplateProvider } from '../support/mini-program-provider
 import {
     TYPESCRIPT_EXTENSION_ID,
 } from '../support/typescript-compatibility';
-import { writeDebugArtifacts } from '../support/debug-artifacts';
+import {
+    findNearestProjectRoot,
+    writeDebugArtifacts,
+} from '../support/debug-artifacts';
 import {
     measurePerformance,
     measurePerformanceAsync,
@@ -125,6 +128,20 @@ function getComponentDescriptors(
         });
     });
     return Array.from(byTag.values());
+}
+
+function resolveTemplateProjectRootPath(
+    templateFileName: string,
+    workspaceRootPath?: string
+): string {
+    return findNearestProjectRoot(templateFileName, workspaceRootPath);
+}
+
+function getTemplateProjectRootPath(document: vscode.TextDocument): string {
+    return resolveTemplateProjectRootPath(
+        document.uri.fsPath,
+        vscode.workspace.getWorkspaceFolder(document.uri)?.uri.fsPath
+    );
 }
 
 function getMappedKind(
@@ -292,6 +309,7 @@ class OakTypeScriptTemplateService {
         promise: Promise<void>;
         version: number;
     }>();
+    readonly scriptProjectInitializations = new Map<string, Promise<boolean>>();
     activationPromise?: Promise<boolean>;
     disposed = false;
 
@@ -317,6 +335,7 @@ class OakTypeScriptTemplateService {
         this.diagnosticTimers.forEach((timer) => clearTimeout(timer));
         this.diagnosticTimers.clear();
         this.diagnosticRequests.clear();
+        this.scriptProjectInitializations.clear();
         this.virtualByDocument.clear();
         this.diagnosticsCollection.dispose();
     }
@@ -324,6 +343,7 @@ class OakTypeScriptTemplateService {
     clear(): void {
         this.virtualByDocument.clear();
         this.diagnosticRequests.clear();
+        this.scriptProjectInitializations.clear();
     }
 
     isEnabled(): boolean {
@@ -350,6 +370,34 @@ class OakTypeScriptTemplateService {
         return this.activationPromise;
     }
 
+    async ensureScriptProject(scriptFileName: string): Promise<boolean> {
+        const key = normalizeFileName(scriptFileName);
+        const cached = this.scriptProjectInitializations.get(key);
+        if (cached) {
+            return cached;
+        }
+        const initialization = measurePerformanceAsync(
+            'typescript.script-project.initialize',
+            async () => {
+                const scriptDocument = await vscode.workspace.openTextDocument(
+                    vscode.Uri.file(scriptFileName)
+                );
+                await vscode.commands.executeCommand(
+                    'vscode.executeHoverProvider',
+                    scriptDocument.uri,
+                    scriptDocument.positionAt(0)
+                );
+                return true;
+            }
+        ).catch(() => false);
+        this.scriptProjectInitializations.set(key, initialization);
+        const initialized = await initialization;
+        if (!initialized) {
+            this.scriptProjectInitializations.delete(key);
+        }
+        return initialized;
+    }
+
     getVirtual(document: vscode.TextDocument): VirtualTemplate | undefined {
         const key = normalizeFileName(document.uri.fsPath);
         const cached = this.virtualByDocument.get(key);
@@ -364,7 +412,7 @@ class OakTypeScriptTemplateService {
         const virtual = measurePerformance('typescript.virtual.create', () => (
             this.runtime.createOakVirtualTsx({
                 components: getComponentDescriptors(this.metadataStore, document),
-                projectRootPath: vscode.workspace.getWorkspaceFolder(document.uri)?.uri.fsPath,
+                projectRootPath: getTemplateProjectRootPath(document),
                 scriptFileName,
                 source: document.getText(),
                 templateFileName: document.uri.fsPath,
@@ -501,7 +549,11 @@ class OakTypeScriptTemplateService {
                 if (!await this.ensureTypeScript()) {
                     return undefined;
                 }
-                const folder = vscode.workspace.getWorkspaceFolder(document.uri);
+                const scriptFileName = getScriptFileName(this.metadataStore, document);
+                if (!scriptFileName || !await this.ensureScriptProject(scriptFileName)) {
+                    return undefined;
+                }
+                const projectRootPath = getTemplateProjectRootPath(document);
                 const response = await measurePerformanceAsync(
                     `typescript.request.${kind}.tsserver`,
                     () => Promise.resolve(vscode.commands.executeCommand<TypeScriptResponse>(
@@ -514,8 +566,8 @@ class OakTypeScriptTemplateService {
                             entryName,
                             kind,
                             position: generatedOffset,
-                            projectRootPath: folder?.uri.fsPath,
-                            scriptFileName: getScriptFileName(this.metadataStore, document),
+                            projectRootPath,
+                            scriptFileName,
                             sourceContextTypeName: virtual.sourceContextTypeName,
                             virtualCode: virtual.code,
                             virtualFileName: virtual.fileName,
@@ -546,6 +598,12 @@ class OakTypeScriptTemplateService {
                     virtual,
                 };
             } catch (error) {
+                const scriptFileName = getScriptFileName(this.metadataStore, document);
+                if (scriptFileName) {
+                    this.scriptProjectInitializations.delete(
+                        normalizeFileName(scriptFileName)
+                    );
+                }
                 this.onError?.(error, document);
                 return undefined;
             }
@@ -838,9 +896,11 @@ export {
     getComponentDescriptors,
     getMappedKind,
     getScriptFileName,
+    getTemplateProjectRootPath,
     isInsideMustache,
     loadOakTypeScriptRuntime,
     normalizeFileName,
     refineAssignmentRange,
+    resolveTemplateProjectRootPath,
     writeProjectDebugArtifacts,
 };
