@@ -6,6 +6,16 @@ Oak Assistant 的重要变更均同时使用英文和中文记录。
 
 ## [Unreleased]
 
+## [3.8.5] - 2026-08-27
+
+### English
+
+- Fixed XML/WXML component navigation when a page-level `usingComponents` entry overrides a dependency component with the same tag. Explicit `@project` mappings now keep the local component source as the definition target, including parent-directory multi-project workspaces.
+
+### 中文
+
+- 修复页面级 `usingComponents` 使用同名标签覆盖依赖组件时，XML/WXML 标签跳转仍进入依赖源码的问题。显式 `@project` 映射现在会以项目本地组件作为定义目标，并覆盖从公共父目录打开多个项目的工作区场景。
+
 ## [3.8.4] - 2026-08-12
 
 ### English

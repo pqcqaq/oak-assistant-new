@@ -569,7 +569,7 @@ class MetadataStore {
         );
         const documentMetadata = this.getNearestDocumentMetadata(document, folder);
         if (documentMetadata) {
-            return mergeComponentMaps(documentMetadata, configuredComponents);
+            return mergeComponentMaps(configuredComponents, documentMetadata);
         }
 
         if (!folder) {
@@ -577,8 +577,8 @@ class MetadataStore {
         }
 
         return mergeComponentMaps(
-            this.byWorkspace.get(folder.uri.toString()) || new Map(),
-            configuredComponents
+            configuredComponents,
+            this.byWorkspace.get(folder.uri.toString()) || new Map()
         );
     }
 
@@ -805,6 +805,7 @@ export {
     getWorkspaceFolder,
     loadMetadataFile,
     loadMetadataDocument,
+    mergeComponentMaps,
     normalizeMetadataComponents,
     normalizeTemplateMetadata,
 };

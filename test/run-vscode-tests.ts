@@ -1349,7 +1349,7 @@ function createTestWorkspace(options: any = {}) {
                     'export default CreateComponentConfig({',
                     '    mp: {',
                     '        usingComponents: {',
-                    `            '${projectName}-child': '../../components/child/index',`,
+                    `            '${projectName}-child': '@project/components/child/index',`,
                     '        },',
                     '    },',
                     '});',
@@ -1378,6 +1378,28 @@ function createTestWorkspace(options: any = {}) {
                     '    data: {},',
                     '    properties: {',
                     "        title: '',",
+                    '    },',
+                    '});',
+                ].join('\n'),
+                'utf8'
+            );
+            const dependencyChildPath = path.join(
+                projectRoot,
+                'node_modules',
+                'oak-general-business',
+                'src',
+                'components',
+                'child'
+            );
+            fs.mkdirSync(dependencyChildPath, { recursive: true });
+            fs.writeFileSync(
+                path.join(dependencyChildPath, 'index.ts'),
+                [
+                    "import { OakComponent } from 'oak-frontend-base';",
+                    'export default OakComponent({',
+                    '    data: {},',
+                    '    properties: {',
+                    "        dependencyOnly: '',",
                     '    },',
                     '});',
                 ].join('\n'),
@@ -1455,11 +1477,19 @@ function createTestWorkspace(options: any = {}) {
                 projectMetadataPath,
                 JSON.stringify({
                     version: 2,
-                    components: [{
-                        tagName: `${projectName}-card`,
-                        componentKind: 'native',
-                        props: [],
-                    }],
+                    components: [
+                        {
+                            tagName: `${projectName}-card`,
+                            componentKind: 'native',
+                            props: [],
+                        },
+                        {
+                            tagName: `${projectName}-child`,
+                            componentKind: 'oak',
+                            sourcePath: path.join(dependencyChildPath, 'index.ts'),
+                            props: [{ name: 'dependencyOnly', type: 'string' }],
+                        },
+                    ],
                     templates: [],
                 }, null, 2),
                 'utf8'

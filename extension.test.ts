@@ -269,6 +269,33 @@ test('normalizes component tag aliases and prop aliases', () => {
     );
 });
 
+test('explicit usingComponents metadata overrides cached dependency identity', () => {
+    const configured = __test.normalizeMetadataComponents([{
+        tagName: 'user-info',
+        componentKind: 'oak',
+        componentPath: '@project/components/user/info/index',
+        sourcePath: 'D:/workspace/TripSlayer/src/components/user/info/index.ts',
+        props: [],
+    }]);
+    const cached = __test.normalizeMetadataComponents([{
+        tagName: 'user-info',
+        componentKind: 'oak',
+        sourcePath: 'D:/workspace/TripSlayer/node_modules/oak-general-business/src/components/user/info/index.ts',
+        props: [{ name: 'dependencyOnly', type: 'string' }],
+        events: [{ name: 'loaded' }],
+    }]);
+
+    const merged = __test.mergeComponentMaps(configured, cached);
+    const userInfo = merged.get('user-info');
+    assert.equal(
+        userInfo.sourcePath,
+        'D:/workspace/TripSlayer/src/components/user/info/index.ts'
+    );
+    assert.equal(userInfo.componentPath, '@project/components/user/info/index');
+    assert.deepEqual(userInfo.props, []);
+    assert.deepEqual(userInfo.events, [{ name: 'loaded' }]);
+});
+
 test('finds open component tag at attribute completion position', () => {
     const document = createDocument('  <number-selector room-cnt="{{roomCnt}}" >');
     const position = new Position(0, '  <number-selector room'.length);

@@ -1792,7 +1792,31 @@ async function run() {
                 document.positionAt(childTagOffset)
             );
             const childHoverText = getHoverText(childTagHovers);
-            assert.match(childHoverText, /OakComponent|title: string/u);
+            assert.match(childHoverText, /OakComponent|title: string|dependencyOnly/u);
+            const childDefinitions = await vscode.commands.executeCommand(
+                'vscode.executeDefinitionProvider',
+                document.uri,
+                document.positionAt(childTagOffset)
+            );
+            assert.ok(childDefinitions?.length, `Expected ${project}-child definition.`);
+            const localChildPath = path.join(
+                workspacePath,
+                'projects',
+                project,
+                'src',
+                'components',
+                'child',
+                'index.ts'
+            );
+            assert.ok(
+                childDefinitions.some((definition) => (
+                    path.normalize(getDefinitionTarget(definition).uri.fsPath).toLowerCase()
+                    === path.normalize(localChildPath).toLowerCase()
+                )),
+                `Configured @project component must override cached dependency metadata: ${(
+                    childDefinitions || []
+                ).map((definition) => getDefinitionTarget(definition).uri.fsPath).join(', ')}`
+            );
 
             const virtualCode = 'const debugProjectRoot = true;\n';
             const virtualFileName = path.join(

@@ -15,6 +15,7 @@ import {
     createPropAliases,
     createPropCompletionNames,
     findNearestDefaultMetadataPath,
+    mergeComponentMaps,
     normalizeMetadataComponents,
 } from './src/metadata/store';
 import {
@@ -652,6 +653,7 @@ const __test = {
     isMetadataOnlyCompletionContext,
     isComponentTagHoverEnabled,
     isXmlFormattingDocument,
+    mergeComponentMaps,
     normalizeMetadataComponents,
     normalizeOakComponentName,
     pickCurrentProp,
