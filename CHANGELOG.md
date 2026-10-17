@@ -6,6 +6,16 @@ Oak Assistant 的重要变更均同时使用英文和中文记录。
 
 ## [Unreleased]
 
+## [3.8.7] - 2026-10-17
+
+### English
+
+- Bundled the Oak CLI `5.0.7` editor runtime, including the latest Render props contract inference for explicitly typed `formData` rows and `RowWithActions` fields.
+
+### 中文
+
+- 内置 Oak CLI `5.0.7` 编辑器 runtime，包含最新的 Render props 类型推导能力，能够保留显式声明的 `formData` 行类型以及 `RowWithActions` 字段。
+
 ## [3.8.6] - 2026-08-28
 
 ### English

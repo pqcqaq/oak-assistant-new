@@ -2,7 +2,7 @@
     "name": "oak-assistant-new",
     "displayName": "Oak Assistant (oak-team)",
     "description": "%extension.description%",
-    "version": "3.8.6",
+    "version": "3.8.7",
     "publisher": "oak-team",
     "license": "GPL-3.0-or-later",
     "icon": "assets/oak_tree.png",
