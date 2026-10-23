@@ -304,7 +304,7 @@ function createComponentCreationDependencyFixture(
     );
 }
 
-function createTestWorkspace(options: any = {}) {
+export function createTestWorkspace(options: any = {}) {
     const workspacePath = fs.mkdtempSync(
         path.join(os.tmpdir(), 'oak-mp-xml-vscode-test-')
     );
@@ -1688,7 +1688,9 @@ async function main() {
     }
 }
 
-main().catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
-});
+if (require.main === module || (!require.main && process.env.OAK_VSCODE_TEST_VERSION)) {
+    main().catch((error) => {
+        console.error(error);
+        process.exitCode = 1;
+    });
+}

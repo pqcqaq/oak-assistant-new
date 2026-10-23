@@ -204,12 +204,18 @@ function stageOakCliRuntime(): OakCliPackageManifest {
     const renderPlugin = stagedRequire(
         '@xuchangzju/oak-cli/render-types/runtime/tsserverPlugin'
     );
+    const nativeRender = stagedRequire('@xuchangzju/oak-cli/render-types/runtime/nativeContract') as { createOakNativeRenderContract?: unknown };
+    const nativeTemplate = stagedRequire('@xuchangzju/oak-cli/mini-program/runtime/nativeVirtualTsx') as { createOakNativeVirtualTsx?: unknown };
+    const nativeReuse = stagedRequire('@xuchangzju/oak-cli/component-reuse/runtime/native') as { expandOakNativeComponent?: unknown };
     if (
         typeof provider.getMiniProgramTemplateSyntax !== 'function'
         || provider.inferMiniProgramTemplateProvider('index.ali.xml') !== 'alipay'
         || typeof runtime.createOakVirtualTsx !== 'function'
         || typeof templatePlugin !== 'function'
         || typeof renderPlugin !== 'function'
+        || typeof nativeRender.createOakNativeRenderContract !== 'function'
+        || typeof nativeTemplate.createOakNativeVirtualTsx !== 'function'
+        || typeof nativeReuse.expandOakNativeComponent !== 'function'
     ) {
         throw new TypeError('The staged Oak CLI language runtime is incomplete.');
     }

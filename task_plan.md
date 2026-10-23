@@ -1,4 +1,43 @@
-# 虚拟 TSX 框架类型重构计划
+# TypeScript 7.1 编辑器兼容实现
+
+## 目标与约束
+
+- 使用当前编辑器 TS7.1 语言服务的单进程 API；异步适配共享 Oak 检查规则。
+- TS7.0 仅提示升级；不静默启动 TS5，也不启第二个 TS7 服务。
+- 不改变 Oak 项目的 TypeScript/build 版本；oak-domain 编译、emit 和 watch 不属于本次迁移范围。
+- 不修改用户 VS Code 配置，不发布或改版本；按用户最新要求提交本次修改。
+
+## 阶段与结果
+
+- [completed] A1：在官方 TS7.1 Beta Host 确认 LSP pipe、canonical/derived snapshot、增量、多项目及资源释放 API。
+- [completed] A2：将合同成员格式化/source map、Render JSX scope、XML 生成主体、locale 存储和实体规则提取为共享逻辑，并接入原生异步 checker。
+- [completed] A3：接通正式 extension activation、Render/XML/WXML、LESS/SCSS、i18n、entity、组件源码复用和 middleware。
+- [completed] A4：运行隔离真实 Host 与打包 VSIX Host，覆盖多根/父目录工作区、未保存更新、定义/补全/诊断、重启、debug 与诊断清理。
+- [completed] A5：构建、契约测试、包布局和改动复核；记录旧 TS6 Host 的既有 Server Error 与 TS7 补全 API 限制。
+
+验证摘要：插件契约 234/234；oak-cli Render/i18n 73/73、组件复用 12/12；TS7.1.0-beta 最终 VSIX Host（多根工作区）通过。旧版 VS Code Host 的 TS6.0.3 合成 tsserver 请求仍抛 Server Error，因此不能声称旧 Host 全套回归通过。
+
+本次按用户要求提交 oak-cli 和插件的修改，未发布、未更改版本。详细发现及历史审计见 `findings.md`、`progress.md` 和 `docs/typescript-7.1-compiler-api-audit.md`。
+
+## 2026-10-22 TypeScript 7.1 Compiler API 迁移可行性审计
+
+### 目标
+
+盘点 oak-domain 与 oak-cli 所有 TypeScript 5 compiler API 使用链路，对照 TypeScript 7.1 Beta 新 API，区分有等价入口、需要架构改造、不能直接替代的能力；本次只研究，不修改两个源码仓库。
+
+### 阶段
+
+- [completed] T1：确认 Oak CLI/Domain 的 TS 版本约束和 compiler API 使用文件/类别。
+- [completed] T2：检查官方 TypeScript 7.1 API、content mapper、VS Code 扩展接入面及实际 npm beta 导出声明。
+- [completed] T3：按 build/check/emit/watch/editor plugin/AST transformation 链路给出迁移矩阵和建议。
+- [completed] T4：专项审计 Oak VS Code tsserver 注入，核对 Project/ScriptInfo/LanguageService Proxy、自定义 protocol 与 TS7 content mapper/LSP middleware 的逐项边界。
+- [completed] T5：确认 TS7 mapper 支持 canonical/supplemental/SpanMap，但拒绝内置 `.tsx` 输入；补充 Render sidecar 与 XML/WXML mapper 的分阶段 Host 验收方案。
+
+详细交付文档：`docs/typescript-7.1-compiler-api-audit.md`。本轮只提交审计记录，没有修改 oak-cli 或 oak-domain 源码；未宣称 TS7.1 Oak 编译/真实 Host 兼容性已经通过。
+
+### 结论摘要
+
+TypeScript 7.1 Beta 已有新的 compiler API，但不是旧 `typescript` namespace 的 drop-in replacement。绝大部分 AST、Program、diagnostic、emit 和 TypeChecker 高层语义能力有可用入口；Oak `tscBuilder` 的 `CompilerHost`/watch builder 注入、`ts.transform` 变换器和旧 `tsserver` plugin 接口不能直接迁移。7.1 Beta 的 content mapper 与 LSP middleware 是相关替代方向，但需迁移到新 VS Code TypeScript Extension API，且要处理 workspace trust/外部代码运行许可。
 
 ## 2026-08-28 已发布 VSIX 的 XML 类型能力回归
 

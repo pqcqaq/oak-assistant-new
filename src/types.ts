@@ -368,7 +368,7 @@ export interface DebugArtifactInput {
         code: string;
         fileName: string;
         sourceMap: {
-            mappings: Array<{
+            mappings: ReadonlyArray<{
                 generatedStart: number;
                 generatedLength: number;
                 sourceStart: number;
@@ -385,7 +385,7 @@ export interface VirtualTemplate {
     fallbackContextTypeName?: string;
     sourceContextTypeName?: string;
     sourceMap: {
-        mappings: Array<{
+        mappings: ReadonlyArray<{
             generatedStart: number;
             generatedLength: number;
             sourceStart: number;

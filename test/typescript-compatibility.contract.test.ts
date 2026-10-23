@@ -10,6 +10,7 @@ import {
     isTypeScriptGoEnabled,
     showTypeScriptCompatibilityWarning,
 } from '../src/support/typescript-compatibility';
+import { supportsNativeTypeScriptSDK } from '../src/support/native-typescript-session';
 
 function createVscode({
     legacyTsgo = false,
@@ -89,6 +90,12 @@ test.afterEach(() => {
     initializeI18n('en-US');
 });
 
+test('requires native TS7.1 and accepts beta versions', () => {
+    for (const [version, supported] of [['7.0.2', false], ['7.1.0-beta', true], ['7.1.0', true], ['8.0.0', true], ['6.0.3', false]] as const) {
+        assert.equal(supportsNativeTypeScriptSDK({ version } as import('typescript-native-api/dist/vscode/extensionApi').TypeScriptSDK), supported);
+    }
+});
+
 test('detects both current and legacy global tsgo settings', async () => {
     for (const vscode of [
         createVscode({ tsgo: true }),
@@ -135,7 +142,18 @@ test('forwards the render debug setting to the contributed tsserver plugin', asy
     ]]);
 });
 
-test('shows a localized TypeScript 7 warning and opens version selection', async () => {
+test('detects the native API even when the built-in extension has no legacy version selector', async () => {
+    const vscode = createVscode();
+    vscode.extensions.getExtension = () => ({
+        activate: async () => undefined,
+        exports: { registerLspMiddleware() {}, registerContentMappers() {}, onLanguageServerInitialized() {} },
+    } as any);
+    const result = await detectTypeScriptCompatibility(vscode);
+    assert.equal(result.isTypeScript7, true);
+    assert.equal(result.source, 'native-api');
+});
+
+test('shows a localized TS7.1 upgrade notice without starting or suggesting a TS5 fallback', async () => {
     initializeI18n('zh-CN');
     const vscode = createVscode({
         version: '7.0.0',
@@ -148,10 +166,6 @@ test('shows a localized TypeScript 7 warning and opens version selection', async
     });
 
     assert.equal(vscode.warningCalls.length, 1);
-    assert.match(vscode.warningCalls[0][0], /TypeScript 6 或更低版本/u);
-    assert.match(vscode.warningCalls[0][0], /重启 VS Code/u);
-    assert.match(vscode.warningCalls[0][0], /元数据/u);
-    assert.deepEqual(vscode.commandCalls, [
-        ['typescript.selectTypeScriptVersion'],
-    ]);
+    assert.match(vscode.warningCalls[0][0], /7\.1/u);
+    assert.deepEqual(vscode.commandCalls, []);
 });

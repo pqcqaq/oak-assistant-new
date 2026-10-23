@@ -251,6 +251,7 @@
         "componentHoverToggled": "oak-assistant 组件标签悬浮提示{state}。"
     },
     "warning": {
+        "typescriptNativeUpgrade": "Oak 原生类型分析最低要求 TypeScript 7.1（当前：{version}）。请升级编辑器的 TypeScript SDK；Oak 不会额外启动 TypeScript 5 服务作为回退。",
         "typescript7Unsupported": "oak-assistant 检测到 TypeScript {version}。TypeScript 7 不会加载 tsserver 插件。请切换到 TypeScript 6 或更低版本，并重启 VS Code，以获得完整的 Oak 小程序语言能力。在此之前仍会保留基于元数据的补全、悬浮、跳转和静态诊断能力。",
         "selectCompatibleTypeScript": "选择 TypeScript 版本",
         "openTypeScriptSettings": "打开 TypeScript 设置"

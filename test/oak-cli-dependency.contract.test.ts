@@ -135,7 +135,7 @@ test('loads the compiled TypeScript server plugin from the installed VSIX layout
     try {
         fs.mkdirSync(pluginRoot, { recursive: true });
         fs.mkdirSync(path.dirname(resolverPath), { recursive: true });
-        for (const fileName of ['index.js', 'entityDiagnostics.js', 'i18n.js']) {
+        for (const fileName of ['index.js', 'entityDiagnostics.js', 'entityRules.js', 'entitySyntax.js', 'nativeEntityDiagnostics.js', 'i18n.js']) {
             fs.copyFileSync(
                 path.resolve(__dirname, '..', 'typescript-plugin', fileName),
                 path.join(pluginRoot, fileName)

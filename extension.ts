@@ -93,6 +93,7 @@ import {
     detectTypeScriptCompatibility,
     showTypeScriptCompatibilityWarning,
 } from './src/support/typescript-compatibility';
+import { OakNativeTypeScriptService } from './src/providers/typescript-native';
 import type { VscodeTextDocumentLike } from './src/types';
 import type { MetadataStore as MetadataStoreType } from './src/metadata/store';
 import type { DebugArtifactPaths } from './src/support/debug-artifacts';
@@ -515,7 +516,7 @@ async function activate(context: ExtensionContext): Promise<void> {
     }
     const finishConstruction = startPerformance('activation.construct-services');
     const metadataStore = createMetadataStore(context, {
-        useOakComponentMetadata: !typeScriptCompatibility.enabled,
+        useOakComponentMetadata: !typeScriptCompatibility.enabled && !typeScriptCompatibility.nativeAPI,
     });
     const rainbowTagsController = new RainbowTagsController(vscode);
     const styleLinksController = new StyleLinksController(vscode, metadataStore);
@@ -524,9 +525,14 @@ async function activate(context: ExtensionContext): Promise<void> {
     const typeScriptDiagnosticsCollection = vscode.languages.createDiagnosticCollection(
         'oak-wechat-mp-typescript'
     );
+    const nativeService = typeScriptCompatibility.nativeAPI
+        ? new OakNativeTypeScriptService(typeScriptCompatibility.nativeAPI, metadataStore.output)
+        : undefined;
+    if (nativeService) context.subscriptions.push(nativeService);
     const typeScriptService = new OakTypeScriptTemplateService({
         diagnosticsCollection: typeScriptDiagnosticsCollection,
-        enabled: typeScriptCompatibility.enabled,
+        enabled: typeScriptCompatibility.enabled || Boolean(nativeService),
+        transport: nativeService,
         metadataStore,
         onDebugArtifacts(artifacts: DebugArtifactPaths) {
             metadataStore.output.appendLine(
@@ -564,7 +570,7 @@ async function activate(context: ExtensionContext): Promise<void> {
         `[activate] ${t('log.activated', { locale: getLocale() })}`
     );
     metadataStore.output.appendLine(
-        `[typescript] ${t(typeScriptCompatibility.enabled
+        `[typescript] ${t(typeScriptCompatibility.enabled || nativeService
             ? 'log.typescriptFull'
             : 'log.typescriptFallback', {
             version: typeScriptCompatibility.version || t('common.unknown'),

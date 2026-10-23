@@ -13,7 +13,7 @@ Oak Assistant 是面向 Oak 项目的 VS Code 编辑器扩展。它为 `src/enti
 - 支持从业务包发布的 `src/components/**/index.ts` 递归复用 Oak 组件源码，同时保留消费项目自己的 Render、XML/WXML、config、style 和 locales。
 - Render 合同虚拟文件始终位于消费组件目录，最终复用源码只用于定义跳转、source map 和诊断，不会因依赖包路径越过消费项目的 `rootDir`。
 - 支持 Web/Native Render props 注入并保留 `data/properties` 的显式命名类型，同时提供 LESS/SCSS 类型与作用域、i18n 诊断和 hover、实体 Schema 诊断、WXML `wx:key`/标签/资源检查，以及 `Create OakComponent`。
-- TypeScript 6 及以下启用完整 tsserver plugin；TypeScript 7/tsgo 保留 metadata/native fallback，并显示本地化提示。
+- TypeScript 6 及以下使用原来的 tsserver plugin；TS7.1 使用编辑器同一进程的异步 SDK 完成 Oak 类型分析，不启动额外的 TS5 或 TS7 服务。
 
 ## English Overview
 
@@ -23,7 +23,7 @@ The extension is published as `oak-team.oak-assistant-new` with the display name
 
 Current capabilities include recursive source reuse from published `src/components/**/index.ts`, precise Web/Web PC/Native/Desktop Render contracts with explicit `data`/`properties` aliases preserved, LESS and Sass selector scopes, locale diagnostics and JSON navigation, SchemaBuilder-style entity diagnostics, WXML `wx:key` and tag/resource checks, the guided `Create Oak Component` command, and an Explorer migration command that converts legacy page `index.json` files into typed `index.config.ts` files without deleting the source JSON. Reused Render contracts are generated beside the consuming wrapper, while definitions and source maps still target the final reused source.
 
-TypeScript 6 and earlier enable the full tsserver plugin. TypeScript 7/tsgo keeps metadata and native fallbacks and shows a localized compatibility message. See the detailed Chinese capability sections below for configuration, build flags, debug artifacts, testing, and troubleshooting.
+TypeScript 6 and earlier use the existing tsserver plugin. Native TS7.1 uses the editor's own process and async SDK for Oak Render, template, style, i18n and entity analysis; no TS5 or additional TS7 server is started. See the detailed Chinese sections below for configuration, testing and limitations.
 
 ## 安装 / Installation
 
@@ -35,9 +35,9 @@ Search for `Oak Assistant (oak-team)` in the VS Code Marketplace, or run:
 code --install-extension oak-team.oak-assistant-new
 ```
 
-安装或升级后执行 `Developer: Reload Window`。完整类型能力需要工作区 TypeScript 6 或更低版本，并关闭 tsgo；TypeScript 7 用户仍可使用原生组件、metadata、格式化和基础诊断。
+安装或升级后执行 `Developer: Reload Window`。原生适配最低为 TS7.1，并要求扩展提供匹配 SDK 和 middleware API；TS5/TS6 编辑器继续使用原来的注入入口。项目的构建版本不会被自动修改。
 
-After installing or upgrading, run `Developer: Reload Window`. Full type features require workspace TypeScript 6 or earlier with tsgo disabled; TypeScript 7 users retain native-component, metadata, formatting, and basic diagnostic fallbacks.
+After installing or upgrading, run `Developer: Reload Window`. The native integration requires TS7.1 or newer with a matching SDK and middleware API. TS7.0 shows an upgrade notice; project compiler versions are not changed automatically.
 
 ## 能力边界
 
@@ -113,7 +113,7 @@ After installing or upgrading, run `Developer: Reload Window`. Full type feature
 - 本地组件可通过 `import OakComponent from '@oak-general-business/components/...'; export default OakComponent;` 复用依赖组件逻辑，并在同目录自定义 Web、Web PC、Native、Desktop Render 或 XML/WXML。插件内置的 Oak CLI runtime 会递归读取依赖包发布的 `src/components/**/index.ts`，展开到最终 `OakComponent({...})`，并重写为稳定的相对或包模块 import；中间复用壳不参与合同，当前组件继续使用自己的 Render、XML、config、style 和 locales。省略类型的 Render `props` 以及 XML/WXML 上下文都能获得精确 hover、补全、诊断和定义跳转。
 - 标准 Oak Render 中默认导入的 `*.less` 会注入为精确 CSS Module 类型；递归 `@import` 会按最近 TypeScript 项目的 `baseUrl` / `paths`（含 tsconfig `extends`）解析。`Styles.container` 与静态 `Styles['article-selected']` 共享 TypeScript 原生补全、hover、缺失 class 诊断、JSX 祖先作用域和 Ctrl+点击 LESS 定义，动态索引不伪造 class。虚拟类型保留 compound selector、后代/直接子代/相邻兄弟/普通兄弟、`:is/:where/:not/:local/:global` 和 Fragment/条件 JSX 结构；父 scope 使用 interface 继承，同时条件使用交叉类型，互斥条件使用联合类型。连字符 class 同时提供与 Vite 一致的 camelCase 属性并保持精确 LESS 跳转。
 - `render.native.tsx`、`render.ios.tsx` 和 `render.android.tsx` 中默认导入的 `.scss` / `.sass` 会先经 Dart Sass 真实编译，再注入为精确 Native 样式模块；变量、partials、`@use`、imports 和项目路径别名均参与分析。每个可导出的独立 class 返回 `ViewStyle & TextStyle & ImageStyle`，可直接用于 React Native `View`、`Text`、`Image` 的 `style`，并提供 class 补全、声明 hover、缺失诊断、SCSS 定义跳转和依赖变更刷新。
-- TypeScript 6 及以下启用 Oak tsserver plugin；TypeScript 7 或 tsgo 显示本地化警告并保留 metadata/native fallback，避免整个编辑器功能失效。
+- TypeScript 6 及以下启用原有 Oak tsserver plugin；TS7.1 使用编辑器同一语言服务进程的异步 SDK，TS7.0 仅提示升级，不启动隐藏的旧版服务。
 
 ### Entity Schema 即时诊断
 
@@ -124,7 +124,7 @@ After installing or upgrading, run `Developer: Reload Window`. Full type feature
 - 等价继承的 ActionDef 状态字段按枚举值去重；`string[]`、本地值对象数组等 `T[]` 作为普通存储属性，只有元素实际解析到实体 `Schema` 时才作为反向关系。普通反向关系目标不要求声明动态 `entity/entityId` 指针。
 - 每条诊断使用 source `oak-assistant`，范围落在实体名、属性、继承项、ActionDef、locale/index 字段等实际节点；中英文消息随插件 locale 切换。
 - 每个 tsserver Program 按 Oak 项目根隔离，并按 `Program + projectVersion + locale revision` 缓存。打开父目录或多项目 workspace 时不会把另一个项目的实体、locale 或继承关系混入当前项目。
-- 这项能力只读取源码，不调用或修改 schemaBuilder，也不写入生成目录；`make:domain` 仍是最终生成和编译验证。TypeScript 7/tsgo 暂时不能加载 tsserver plugin，因此不提供完整实体语义诊断。
+- 这项能力只读取源码，不调用或修改 schemaBuilder，也不写入生成目录；`make:domain` 仍是最终生成和编译验证。TS7.1 使用同一套 Oak 实体检查规则，通过异步 SDK 获取跨文件符号，不以普通 TypeScript 诊断代替 Oak 实体检查。
 
 ### Render i18n 检查
 
@@ -216,6 +216,14 @@ npm run test:contracts
 # 两套 VS Code Extension Host：正常 TypeScript + TypeScript 7 fallback
 npm run test:vscode
 
+# 真正加载原生 TS7 扩展，测试 TS5 项目及父目录中的多个项目
+$env:OAK_TS7_EXTENSION_PATH = '<TypeScriptTeam.native-preview 扩展目录>'
+npm run test:vscode:ts7
+# 测试具备 7.1 middleware 的扩展时额外要求 API 存在
+$env:OAK_TS7_EXPECT_MIDDLEWARE = '1'
+# 同一套测试也可使用多根工作区
+$env:OAK_TS7_MULTI_ROOT = '1'
+
 # 真实 VS Code 复杂多项目性能测试（P50/P95/max）
 npm run test:performance
 
@@ -255,7 +263,15 @@ VSIX 使用临时 staging 目录，包含扩展运行文件、生产依赖、`@x
 
 ### TypeScript 7 警告
 
-TypeScript 7/tsgo 当前不能加载 VS Code TypeScript server plugin。请在 TypeScript 版本选择器中切换到 TypeScript 6 或更低版本并重启 VS Code，以启用虚拟 TSX、完整类型诊断和精确映射。未切换时，原生组件提示、metadata 属性提示、基础 WXML 诊断和格式化仍然可用。
+TS7 不加载旧式 tsserver plugin。原生适配采用编辑器当前 TS7.1 SDK 的 `typescript/async`，通过 `API.fromLSPConnection` 连接同一语言服务进程，在派生 Snapshot 中覆盖虚拟 TSX。不会启动 TS5 或第二个 TS7 compiler，也不修改源码缓冲区和项目编译配置。
+
+当前源码已接通 Render props/data/methods、组件源码复用、XML/WXML、LESS/Native SCSS、i18n 和实体诊断。已使用官方 release-7.1 扩展与 TypeScript 7.1.0-beta 运行真实 Host，并从 VSIX 解包目录验证多根工作区、XML-only 启动、未保存内容、定义映射、诊断与补全、重启及 debug。实体正反例逐条对照原检查器的诊断代码、范围和文案。
+
+这次只迁移编辑器分析入口，不升级项目 TypeScript、不迁移 oak-domain 的编译/emit/watch 链。发布包仍保留旧 TypeScript 运行时供 TS5/TS6 编辑器及既有静态解析使用，但在 TS7 模式不会启动旧 tsserver 或建立 TS5 语义 Program。TS7.1 当前是 Beta；上游 SDK/扩展接口版本需要匹配，不能把单个裸原生可执行文件视为完整 SDK。原生补全 API 尚不提供旧 `getCompletionEntryDetails` 的全部导入编辑能力，不能承诺所有 TypeScript 内建语言服务功能一比一相同。
+
+已验证范围不代表旧 Render 推导器、i18n 诊断的每一种复杂语法都与 TS7 逐项等价：实体规则主体共用并对测试 fixture 做了诊断差分；i18n 的 locale 查找/缓存共用，但 TS7 类型分析为异步适配实现；Render 合同目前用真实 fixture 验证主要推导场景，尚未对所有历史推导分支做穷尽差分。TS7 请求也没有完整取消 token，文件变动时采用保守缓存失效。实现链路、详细缺口和已废弃的早期 sidecar 方案见 [`docs/typescript-7.1-compiler-api-audit.md`](docs/typescript-7.1-compiler-api-audit.md)。
+
+最低版本为 TS7.1，TS7.0 不启用隐藏辅助服务。同步 API 在当前 7.1 Beta 中不能连接 LSP pipe，因此不能把旧同步规则简单包一层后声称完成迁移。具体证据和验收清单见 `docs/typescript-7.1-compiler-api-audit.md`。
 
 ### XML 第一行提示 tsserver 崩溃
 

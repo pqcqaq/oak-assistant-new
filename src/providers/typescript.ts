@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as vscode from 'vscode';
+import type { CreateOakVirtualTsxOptions } from '@xuchangzju/oak-cli/lib/vscode/wechatMpTypeScript/virtualTsxCore';
 import { requireOakCliExport } from '../../oak-cli-resolver';
 import {
     isMpTemplateDocument,
@@ -39,6 +40,19 @@ import type {
 
 type RequestKind = 'completion' | 'completionDetails' | 'hover' | 'definition' | 'diagnostics';
 
+export interface TemplateRequestArguments {
+    scriptFileName: string;
+    virtualFileName: string;
+    virtualCode: string;
+    projectRootPath: string;
+    sourceContextTypeName?: string;
+    fallbackContextTypeName?: string;
+    kind: RequestKind;
+    position?: number;
+    entryName?: string;
+    includeVirtualCode: boolean;
+}
+
 interface TemplateResponseBody {
     entries?: TypeScriptCompletionEntry[];
     definitions?: TypeScriptDefinition[];
@@ -74,6 +88,10 @@ interface TypeScriptServiceOptions {
     metadataStore: MetadataStore;
     diagnosticsCollection: vscode.DiagnosticCollection;
     enabled?: boolean;
+    transport?: {
+        createVirtual(options: CreateOakVirtualTsxOptions): Promise<VirtualTemplate>;
+        templateRequest(command: string, args: TemplateRequestArguments): Promise<TypeScriptResponse>;
+    };
     onDebugArtifacts?: (artifacts: DebugArtifactPaths, document: vscode.TextDocument) => void;
     onDebugError?: (error: unknown, document: vscode.TextDocument) => void;
     onError?: (error: unknown, document: vscode.TextDocument) => void;
@@ -292,6 +310,7 @@ function writeProjectDebugArtifacts(
 }
 
 class OakTypeScriptTemplateService {
+    readonly transport?: TypeScriptServiceOptions['transport'];
     readonly metadataStore: MetadataStore;
     readonly diagnosticsCollection: vscode.DiagnosticCollection;
     readonly enabled: boolean;
@@ -317,6 +336,7 @@ class OakTypeScriptTemplateService {
         metadataStore,
         diagnosticsCollection,
         enabled = true,
+        transport,
         onDebugArtifacts,
         onDebugError,
         onError,
@@ -324,6 +344,7 @@ class OakTypeScriptTemplateService {
         this.metadataStore = metadataStore;
         this.diagnosticsCollection = diagnosticsCollection;
         this.enabled = Boolean(enabled);
+        this.transport = transport;
         this.onDebugArtifacts = onDebugArtifacts;
         this.onDebugError = onDebugError;
         this.onError = onError;
@@ -354,6 +375,7 @@ class OakTypeScriptTemplateService {
         if (!this.enabled) {
             return false;
         }
+        if (this.transport) return true;
         if (!this.activationPromise) {
             this.activationPromise = measurePerformanceAsync(
                 'typescript.extension.activate',
@@ -371,6 +393,7 @@ class OakTypeScriptTemplateService {
     }
 
     async ensureScriptProject(scriptFileName: string): Promise<boolean> {
+        if (this.transport) return true;
         const key = normalizeFileName(scriptFileName);
         const cached = this.scriptProjectInitializations.get(key);
         if (cached) {
@@ -398,8 +421,9 @@ class OakTypeScriptTemplateService {
         return initialized;
     }
 
-    getVirtual(document: vscode.TextDocument): VirtualTemplate | undefined {
+    async getVirtual(document: vscode.TextDocument): Promise<VirtualTemplate | undefined> {
         const key = normalizeFileName(document.uri.fsPath);
+        const version = document.version;
         const cached = this.virtualByDocument.get(key);
         if (cached?.version === document.version) {
             recordPerformance('typescript.virtual.cache-hit', 0);
@@ -409,20 +433,21 @@ class OakTypeScriptTemplateService {
         if (!scriptFileName) {
             return undefined;
         }
-        const virtual = measurePerformance('typescript.virtual.create', () => (
-            this.runtime.createOakVirtualTsx({
+        const virtual = await measurePerformanceAsync('typescript.virtual.create', async () => {
+            const options = {
                 components: getComponentDescriptors(this.metadataStore, document),
                 projectRootPath: getTemplateProjectRootPath(document),
                 scriptFileName,
                 source: document.getText(),
                 templateFileName: document.uri.fsPath,
                 templateSymbols: this.metadataStore.getTemplateSymbols(document),
-            })
-        ));
+            };
+            return this.transport ? this.transport.createVirtual(options) : this.runtime.createOakVirtualTsx(options);
+        });
         const value: CachedVirtual = {
             debugWritten: false,
             scriptFileName,
-            version: document.version,
+            version,
             virtual,
         };
         this.virtualByDocument.set(key, value);
@@ -478,7 +503,13 @@ class OakTypeScriptTemplateService {
             if (!this.enabled || !isMpTemplateDocument(document)) {
                 return undefined;
             }
-            const virtual = this.getVirtual(document);
+            let virtual: VirtualTemplate | undefined;
+            try {
+                virtual = await this.getVirtual(document);
+            } catch (error) {
+                this.onError?.(error, document);
+                return undefined;
+            }
             if (!virtual) {
                 return undefined;
             }
@@ -554,25 +585,27 @@ class OakTypeScriptTemplateService {
                     return undefined;
                 }
                 const projectRootPath = getTemplateProjectRootPath(document);
+                const requestArgs = {
+                    fallbackContextTypeName: virtual.fallbackContextTypeName,
+                    includeVirtualCode: kind === 'diagnostics' && this.isDebugEnabled(document),
+                    entryName,
+                    kind,
+                    position: generatedOffset,
+                    projectRootPath,
+                    scriptFileName,
+                    sourceContextTypeName: virtual.sourceContextTypeName,
+                    virtualCode: virtual.code,
+                    virtualFileName: virtual.fileName,
+                    provider: getMiniProgramTemplateProvider(document),
+                };
                 const response = await measurePerformanceAsync(
                     `typescript.request.${kind}.tsserver`,
-                    () => Promise.resolve(vscode.commands.executeCommand<TypeScriptResponse>(
+                    () => this.transport
+                        ? this.transport.templateRequest(this.runtime.OAK_WECHAT_MP_TS_REQUEST, requestArgs)
+                        : Promise.resolve(vscode.commands.executeCommand<TypeScriptResponse>(
                         'typescript.tsserverRequest',
                         this.runtime.OAK_WECHAT_MP_TS_REQUEST,
-                        {
-                            fallbackContextTypeName: virtual.fallbackContextTypeName,
-                            includeVirtualCode: kind === 'diagnostics' &&
-                                this.isDebugEnabled(document),
-                            entryName,
-                            kind,
-                            position: generatedOffset,
-                            projectRootPath,
-                            scriptFileName,
-                            sourceContextTypeName: virtual.sourceContextTypeName,
-                            virtualCode: virtual.code,
-                            virtualFileName: virtual.fileName,
-                            provider: getMiniProgramTemplateProvider(document),
-                        },
+                        requestArgs,
                         {
                             isAsync: true,
                             lowPriority: kind === 'diagnostics',

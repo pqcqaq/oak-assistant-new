@@ -1,5 +1,6 @@
 import { getLocale, t } from '../i18n';
 import type { VscodeCompatibilityApi } from '../types';
+import type { ExtensionAPI } from 'typescript-native-api/dist/vscode/extensionApi';
 
 const TYPESCRIPT_EXTENSION_ID = 'vscode.typescript-language-features';
 const OAK_TYPESCRIPT_PLUGIN_ID = 'oak-wechat-mp-typescript-plugin';
@@ -9,6 +10,15 @@ interface TypeScriptCompatibility {
     isTypeScript7: boolean;
     source?: string;
     version?: string;
+    nativeAPI?: ExtensionAPI;
+}
+
+function nativeAPI(value: unknown): ExtensionAPI | undefined {
+    if (!value || typeof value !== 'object') return undefined;
+    const candidate = value as Partial<ExtensionAPI>;
+    return typeof candidate.onLanguageServerInitialized === 'function'
+        && typeof candidate.registerLspMiddleware === 'function'
+        && typeof candidate.registerContentMappers === 'function' ? candidate as ExtensionAPI : undefined;
 }
 
 interface TypeScriptVersionInfo {
@@ -74,7 +84,19 @@ function getTypeScriptMajorVersion(version: string | undefined): number | undefi
 async function detectTypeScriptCompatibility(
     vscode: VscodeCompatibilityApi
 ): Promise<TypeScriptCompatibility> {
+    const preview = vscode.extensions.getExtension('typescriptteam.native-preview');
+    if (preview) {
+        await preview.activate();
+        const api = nativeAPI(preview.exports);
+        if (api) return { enabled: false, isTypeScript7: true, source: 'native-api', version: '7', nativeAPI: api };
+    }
     if (isTypeScriptGoEnabled(vscode)) {
+        const extension = vscode.extensions.getExtension(TYPESCRIPT_EXTENSION_ID);
+        if (extension) {
+            await extension.activate();
+            const api = nativeAPI(extension.exports);
+            if (api) return { enabled: false, isTypeScript7: true, source: 'native-api', version: '7', nativeAPI: api };
+        }
         return {
             enabled: false,
             isTypeScript7: true,
@@ -95,6 +117,8 @@ async function detectTypeScriptCompatibility(
 
     try {
         await extension.activate();
+        const native = nativeAPI(extension.exports);
+        if (native) return { enabled: false, isTypeScript7: true, source: 'native-api', version: '7', nativeAPI: native };
         const extensionExports = getTypeScriptExtensionExports(extension.exports);
         const api = extensionExports?.getAPI?.(0);
         const version = getTypeScriptVersionString(
@@ -151,23 +175,16 @@ function showTypeScriptCompatibilityWarning(
     vscode: VscodeCompatibilityApi,
     compatibility: TypeScriptCompatibility
 ): PromiseLike<unknown> {
-    if (!compatibility.isTypeScript7) {
+    if (!compatibility.isTypeScript7 || compatibility.nativeAPI) {
         return Promise.resolve(undefined);
     }
-    const selectAction = t('warning.selectCompatibleTypeScript');
     const settingsAction = t('warning.openTypeScriptSettings');
     return vscode.window.showWarningMessage(
-        t('warning.typescript7Unsupported', {
+        t('warning.typescriptNativeUpgrade', {
             version: compatibility.version || '7',
         }),
-        selectAction,
         settingsAction
     ).then((selection) => {
-        if (selection === selectAction) {
-            return vscode.commands.executeCommand(
-                'typescript.selectTypeScriptVersion'
-            );
-        }
         if (selection === settingsAction) {
             return vscode.commands.executeCommand(
                 'workbench.action.openSettings',

@@ -1,5 +1,90 @@
 # 虚拟 TSX 类型重构发现
 
+## 2026-10-23 TS7 兼容实现
+
+- 最新状态（优先于下方过程记录）：正式 activation 与包内 native runtime 已接通，TS7.1 单进程 Host 已通过多根和父目录工作区布局。旧 TS6.0.3 Host 的合成请求仍复现此前崩溃，不能用契约通过代替此回归。原生 `this.t()` 诊断已限制到 OakComponent，普通文件与移除组件后的旧诊断清理均经 Host 验证。
+
+- 当前原生 Render provider 仅在 API Host 手动实例化，正式 activation 仍是旧入口；必须接线后以完整 Host 验收。模板仍需要异步生成 hook，不能在原生路径调用 TS5 的表达式 parser。已有 XML/JSX 代码生成和实体规则已提取共用主体。
+
+- 续接确认：现有生产规则仍使用同步 checker；`NativeTypeScriptSession` 只是连接基础，没有接入生产。Render 的纯成员合并与映射可以直接提取共用，不能把旧 TS5 checker 强转为原生 checker。当前优先做两套 checker 的合同输出对照。
+- 共享成员模块已从 Render 旧实现提取；原生生成器只做 type-only SDK 引用，运行时由编辑器提供 `ast`/`async` 模块。API 差异：遍历为 `node.forEachChild()`；原生 PropertyDeclaration/MethodDeclaration 覆盖旧 property/method signature，不存在旧守卫名称。
+- oak-cli 安装开发声明首次被既有 Vite/esbuild peer 冲突阻止，未改业务依赖版本，按现有依赖布局使用 legacy peer 安装。开发别名带有 tsc bin，因此 build/dev 显式执行原 TS5 编译器，避免无关升级。
+- 原生 property/method signature 守卫准确名称为 `isPropertySignatureDeclaration` / `isMethodSignatureDeclaration`（与 class 的 Declaration 仍区分）；已据 SDK 声明修正成员位置提取。
+- 以下早期 TS5 sidecar 记录为已废弃候选方案，不代表当前设计。最新约束是最低 TS7.1、单进程、异步共享规则；`ensurePrograms: true` 已解决派生快照增量读取旧类型。
+
+- 追加方向：暂不采用 TS5 独立 checker 候选实现，验证 `API.fromLSPConnection` + canonical/derived snapshot 是否能直接复用编辑器 TS7.1 原生进程。必须区分已安装 7.0.2 扩展（无 middleware）与 release-7.1 扩展/API。
+- API 已核实：`Project.checker`、`Project.languageService.getCompletionsAtPosition`、`NodeHandle.resolve()` 可用于派生快照的类型、候选和声明定位；并非旧 `Program.getTypeChecker()` 接口。正式实现前先以隔离 Host 实测覆盖已打开文件的可行性。
+- 单进程 Host 新增正反检查：ReactNode 类型查询必须对 TypeReference 节点调用，查询其 QualifiedName 中的 Identifier 返回 any，不能误判为别名推导丢失。canonical -> derived 首次覆盖已通过，但 derived -> derived 再覆盖已打开文件仍读取旧 number（包括传 changed 通知），正在按原生 session overlay 优先级排查；尚不能宣称增量适配完成。
+- 添加 TS7 API 开发声明别名会同时安装 `tsc` bin，覆盖项目原来的 `.bin/tsc`；当前测试显式用 TS5 编译脚本构建，后续依赖/脚本必须避免此冲突，不修改业务项目的 TypeScript 版本。
+- 原生 TS7 扩展已安装在 `typescriptteam.native-preview-1.0.1-win32-x64`，公开初始化事件和 LSP response middleware；可在隔离 Host 中加载真实扩展，不再以设置开关模拟 TS7。
+- 实现采用插件内置 TS5 服务复用既有 Oak CLI 注入，而非声称把 compiler API 全面迁到 TS7。普通文件继续由原生 TS7 服务，Oak Render 类型检查以现有统一规则为准；用户项目编译配置不改动。
+- 原有已知脏文件只有本次及之前审计的规划/报告；oak-cli 和 oak-domain 工作区干净。
+
+## 2026-10-22 TypeScript 7.1 Compiler API 迁移审计
+
+### TS Server 注入专项补充
+
+- 当前 Oak 插件的真实注入边界已核对：`oak-assistant-new/src/providers/typescript.ts` 负责 XML/WXML 虚拟 TSX 请求和 source map；`typescript-plugin/index.ts` 组合 Oak CLI 的 WXML/Render plugin 和实体诊断；Oak CLI 两个 `tsserverPlugin.ts` 直接操作 `ts.server.Project`、`ScriptInfo`、LanguageService Proxy，并在 WXML 侧注册自定义 protocol。
+- TS7.1 content mapper 比此前报告描述得更完整：一次 transform 支持 canonical virtual source、多个 supplemental virtual source、每个输出独立 SpanMap、原始坐标 diagnostics 和 diagnostic directives；TS7 SourceFile 会保存 `contentMapper`、`virtualFileName`、`spanMap`、`SupplementalSourceFiles()`/`CanonicalSourceFile()`，所以 XML/WXML/LESS/SCSS 的虚拟文件链有实际迁移面。
+- 关键硬限制：TS7 mapper 注册会拒绝 `.ts`、`.tsx`、`.js`、`.jsx`、`.json` 及 module 变体等内置扩展。当前 `web.pc.tsx`、`render.native.tsx` 等 Render 文件不能直接通过 mapper 替换成 Oak 虚拟 TSX；LSP middleware 只能修改已完成的 response，不能在请求前改变 configured project 的输入图。
+- 因此，Render props/data/methods、JSX LESS scope、render i18n 以及自定义 definition 不能宣称已经可由 TS7 mapper 覆盖。现实选项是保留 TS5/TS6 plugin，或建立独立 TS7 sidecar Snapshot/Checker 后由 Oak provider 映射结果；两者都不是旧 tsserver plugin 的原样迁移。
+- `registerLspMiddleware()` 适合 hover/completion/definition/diagnostic 的结果变换和 Oak 诊断合并，但不能替代 `project.addRoot()`、`ScriptInfo.editContent()`、`session.addProtocolHandler()`、`getExternalFiles()` 或任意 CompilerHost/module-resolution hook。
+- 多项目缓存必须以项目根、tsconfig/compilerOptions、mapper identity、Oak CLI 版本、组件/locale/样式依赖版本和 mapper options 共同构成；TS7 mapper 运行还受 workspace trust、`js/ts.contentMappers.enabled`、`runExternalCode` 和 mapper process failure 影响。
+- 专项评级：XML/WXML mapper 高；LESS/SCSS mapper 中；i18n 自定义诊断中高；Render `.tsx` props 注入中低；自定义 tsserver protocol 低。推荐先做 TS7 XML/WXML mapper Host fixture，再做 Render sidecar fixture，生产继续保留 TS5.9.3/现有 fallback。
+
+### 版本与公共来源
+
+- 截至 2026-10-22，TypeScript 7.1 处于 Beta（7.1.0-beta，官方发布公告 2026-10-20）；npm registry 的 stable `latest` 为 7.0.2。Oak CLI 和 oak-domain 当前都固定依赖 TypeScript 5.9.3。
+- 官方公告：https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/
+- TypeScript 7.1 Beta package/export 声明经 npm `typescript@7.1.0-beta` tarball核对：API 分成 `typescript/sync`、`typescript/async`、`typescript/fs`、`typescript/ast`、`typescript/ast/is`、`typescript/ast/factory` 等入口；根 `typescript` 导出并非 TS 5 的完整 compiler namespace。
+
+### Oak 现有使用面
+
+- oak-domain：`compiler/schemaBuilder.ts` 用 Program/TypeChecker/AST factory/printer 做实体 schema 语义分析和代码生成；`tscBuilder.ts` 持有编译主链、`CompilerHost` 包装、增量 Program、watch Program、diagnostic 映射及 emit 后处理；`compiler/customChecks/*` 对 Program/Checker 做 AST 遍历和语义诊断；`dependencyBuilder.ts`、`entityDescEnum.ts`、`entitySource.ts`、`localeBuilder.ts`、`routerBuilder.ts` 以及 `utils/dependency-analyzer.ts` 做解析、检查、打印或生成。
+- oak-cli 的一般 AST/生成工具包括 `commands/add.ts`、`commands/migrateContext.ts`、`commands/migrateTsConfig.ts`、`create/finalize.ts`、`shared/template.ts`、`server/server-build.ts`。
+- oak-cli 的编辑器虚拟代码链包括 `vscode/renderTypeScript/{renderContract,virtualRender,lessModule,renderI18n,audit,compilerPlugin,declarationEmit,tsserverPlugin}.ts`、`vscode/componentReuse/{index,compilerPlugin}.ts`、`vscode/wechatMpTypeScript/{virtualTsx,componentContext,buildDiagnostics,tsserverPlugin}.ts` 和 `wechatMpShared/internal/component-properties.ts`。
+- 当前类型查询广泛依赖 SourceFile/Node 原位操作及 `Program.getTypeChecker()`；Render/componentReuse build 插件直接覆写 CompilerHost 的 `fileExists/readFile/getSourceFile/getSourceFileByPath/writeFile`。`tscBuilder` watch 使用 `createWatchCompilerHost/createWatchProgram` 及 `afterProgramCreate`。
+- 代码搜索确认 oak-cli 只有 `renderTypeScript/declarationEmit.ts` 使用旧 `ts.transform()`/TransformerFactory 管道；其余代码生成多使用 `ts.factory`、`visitEachChild` 和 printer。
+- 两个包的 TypeScript 版本目前固定为 5.9.3（domain 的 package.json 以及 cli 的 package.json）。
+
+### 新 API 对应能力
+
+- `typescript/sync` 和 `/async` 提供 API client、Program/Snapshot、LanguageService/Checker、诊断、模块解析、transpile、declaration emit、printer 和 BuildOrchestrator；高层 TypeChecker 查询（如类型/符号/签名/属性/类型节点打印）覆盖现有主流查询的大部分。
+- `typescript/ast` 提供 AST Node 类型与遍历/文本范围操作，`ast/is` 提供节点守卫，`ast/factory` 提供 create/update factory；AST 操作不是基于旧 TS5 的同一个 runtime namespace。
+- Snapshot + `typescript/fs` 的 file-system layer 可表达内存/覆盖文件和文件变更；`snapshot.update()` 可复用 Program 状态。新 API 要显式释放 API/Program/Snapshot 等 disposable 对象。
+- 7.1 新 content mapper 是 XML/WXML、Render 虚拟代码及样式辅助类型的潜在官方接入点：可为扩展名生成 TS 虚拟表示和源码映射；tsconfig 需注册，CLI 执行需要 `--runExternalCode`，VS Code 编辑器侧要求 workspace trust 和 mapper permission。
+- `typescript/vscode` 新 Extension API 暴露 `registerContentMappers`、`registerLspMiddleware` 和连接当前 TS Language Server API 的机制；middleware 覆盖 hover/completion/definition/diagnostic 等 LSP 响应。
+
+### 不可直接一比一替代的部分
+
+- 不是 drop-in API：TS7 package 使用子路径入口和 API client 对象；TS5 `import * as ts from 'typescript'`、`ts.Program`、`ts.TypeChecker`、`ts.server.*` 类型不能靠升级 package version 原样编译。
+- 无旧式可替换 `CompilerHost` hook：新 Program 从文件系统/Snapshot 创建，没有 `createProgram({host})` 等价的任意 callback host 对象。因此当前 Oak 插件链逐层接管 host 的方式需要重构为 Snapshot/file-system layer、content mapper 或 Oak 自有 TS7 编译协调器。
+- 无旧 transformer pipeline 的直接等价：`ast/factory`/visitor 支持构造和遍历，但公开 API 里没有 TS5 `ts.transform(source, TransformerFactory[])`、`TransformationContext` 的通用同形入口。declarationEmit 的路径改写/合同插入需要改为 AST visitor/factory + printer 或 emit 输出后处理；编译内自定义变换还需另找 mapper/协调层。
+- 无 `createWatchCompilerHost/createWatchProgram/BuilderProgram.afterProgramCreate` 同形接口。Snapshot 更新和 BuildOrchestrator 提供可组合基础，但 Oak 文件监听、diagnostic/emit 回调、changed-file 缓存和 tscBuilder 自定义检查需要自建编排。
+- 旧 tsserver plugin 接口（`init(modules)`, `PluginCreateInfo`, `ts.server.Project`, proxy `LanguageService` 和自定义 protocol handler）与 TS7 VS Code Extension API 不是同一契约；当前 Render/XML 自定义 language service 不能只换 import。可评估将虚拟文件变换迁成 content mapper、结果覆盖迁成 LSP middleware，其余补全/hover/诊断迁 VS Code providers。
+- TS7.1 的 API 仍是 Beta/preview，部分 TS5 checker 专用/内部行为、格式细节、config 加载边界、project reference、emit 路径、performance 和诊断映射一致性需要针对 Oak fixture 实测；不能只凭类型签名宣称完全兼容。
+
+### 迁移可行性评级
+
+| 链路 | 可行性 | 主要工作/限制 |
+| --- | --- | --- |
+| 只解析 AST、遍历、识别语法节点 | 高 | 转到 `typescript/ast` + `API.createSourceFile`；注意 source file lease 生命周期和文本位置一致性 |
+| TypeChecker 读取实体/Render/i18n 类型 | 中高 | 查询多数有 API 覆盖；调用边界变为 API client/新类型对象，async API 要异步化，sync API 要考虑 RPC 成本并用 batch |
+| Oak schemaBuilder 语义检查与生成 | 中 | Checker能力大致可覆盖，但 10k 行逻辑的类型和节点身份需要重写/适配并逐条语义对照；不要以“API 有 Program”视为零成本移植 |
+| 普通 AST 生成 + print | 中高 | factory/visitor/printer 有替代项；旧 printer/注释/格式输出要 golden-test |
+| `ts.transform` 声明重写 | 中低 | 无同形 pipeline；改写本身有限但必须保证 source range、imports、类型别名、emit 等价 |
+| tscBuilder host injection + declaration emit customization | 中低 | 需 Oak 自有 TS7 build driver、虚拟文件层/mapper 和 emit 输出收口；tsconfig 与错误路径/缓存要重新接线 |
+| watch/incremental build | 中 | snapshot 更新提供复用，但没有现成旧 watch host callback；需自管 watcher 和文件通知，重测性能 |
+| VS Code tsserver plugins | 低（原样迁移）/中（重构） | 必须转 `typescript/vscode` 扩展 API、content mapper/LSP middleware/providers；7.1 permission 与 VS Code 版本是硬要求 |
+
+### 建议
+
+先维持 TS5.9.3 为生产编译基线，不要全仓替换。建立独立 TS7 adapter/prototype，优先证明最有收益的路径：Render/组件复用/LESS虚拟类型和 WXML/XML content mapper，之后再评估 tscBuilder。对 schemaBuilder/定制检查做 golden fixtures（诊断代码、位置、生成文件）对照 TS5.9.3 与 TS7.1；编辑器另建真实 VS Code Host 对照 completion/hover/definition/diagnostics、映射与权限行为。TS7.1 出 stable、扩展最低 VS Code 引擎具备 API 后再决定切换。
+
+**总判断：**常规 AST/语义分析可以迁；整个 Oak 能力面不能“所有地方直接迁”。硬缺口集中于任意 CompilerHost 插件化、旧 transformer/watch 回调模型以及 TS Server plugin 协议，需以 Snapshot/content mapper/LSP middleware 重构，不是补几个 TS7 API import 即可。
+
+详细的逐调用点、签名级入口、迁移分级和验证矩阵见 [`docs/typescript-7.1-compiler-api-audit.md`](docs/typescript-7.1-compiler-api-audit.md)。复核后补充确认：TS7.1 的 `Program.getProgramDiagnostics()` 已包含 compiler-options diagnostics，不应虚构或依赖独立的 `getOptionsDiagnostics()`。
+
 ## 2026-08-28 已发布 VSIX XML 能力回归
 
 - 发布前 `3.8.5` 只运行了 231 项契约测试；此前真实 Host 只确认多项目 `@project` 标签定义跳转，没有以最终 VSIX 安装布局验证真实 XML 的完整 TypeScript 注入链。

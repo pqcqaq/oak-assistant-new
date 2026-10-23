@@ -251,6 +251,7 @@
         "componentHoverToggled": "oak-assistant component tag hover {state}."
     },
     "warning": {
+        "typescriptNativeUpgrade": "Oak native analysis requires TypeScript 7.1 or newer (current: {version}). Upgrade the editor TypeScript SDK. Oak will not start a fallback TypeScript 5 server.",
         "typescript7Unsupported": "oak-assistant detected TypeScript {version}. TypeScript 7 does not load tsserver plugins. Use TypeScript 6 or earlier and restart VS Code to get the full Oak mini-program language features. Metadata-based completion, hover, navigation, and static diagnostics will remain available until then.",
         "selectCompatibleTypeScript": "Select TypeScript Version",
         "openTypeScriptSettings": "Open TypeScript Settings"
