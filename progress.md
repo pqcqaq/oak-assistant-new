@@ -1,5 +1,11 @@
 # oak-assistant 进度记录
 
+## 2026-10-23：Oak Assistant 4.0.0 发布
+
+- 版本从 `3.8.7` 升级到 `4.0.0`，README 与双语 CHANGELOG 已同步更新；修复真实 Host 契约测试使用过期 Oak CLI 协议名的问题。
+- `npm run test:contracts` 通过（234/234）；VS Code 1.129 Extension Host 通过，包含 TypeScript 5 路径与 TypeScript 7 回退模式。
+- `npm run package:vsix` 成功生成 `oak-assistant-new-4.0.0.vsix`（968 个文件，7.74 MB）；Marketplace 已成功发布 `oak-team.oak-assistant-new v4.0.0`。
+
 ## 2026-10-23：TS7 编辑器适配
 
 - 用户要求提交本次修改：已核对 oak-cli 和插件差异、历史提交风格及 whitespace 检查；将分别提交，不推送、不发布、不改版本。oak-domain 没有修改。沿用已经完成的构建、契约与真实 Host 验证，不重复运行测试。

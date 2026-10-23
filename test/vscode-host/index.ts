@@ -2200,7 +2200,7 @@ async function run() {
         ].join('\n');
         const directTsResponse = await vscode.commands.executeCommand(
             'typescript.tsserverRequest',
-            '_oak:wechatMpTemplate',
+            '_oak:miniProgramTemplate',
             {
                 kind: 'completion',
                 position: directVirtualCode.indexOf('room.') + 'room.'.length,

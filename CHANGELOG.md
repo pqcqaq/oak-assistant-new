@@ -6,6 +6,16 @@ Oak Assistant 的重要变更均同时使用英文和中文记录。
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-10-23
+
+### English
+
+- Added native TypeScript 7.1 editor analysis in the same language-service process while preserving the existing TypeScript 5/6 plugin path. TypeScript 7.1 remains a beta prerequisite for the native path.
+
+### 中文
+
+- 新增在同一语言服务进程内运行的 TypeScript 7.1 原生编辑器分析，同时保留 TypeScript 5/6 的现有插件路径。原生路径目前要求 TypeScript 7.1（Beta）。
+
 ## [3.8.7] - 2026-10-17
 
 ### English
