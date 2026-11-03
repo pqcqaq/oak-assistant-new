@@ -6,6 +6,18 @@ Oak Assistant 的重要变更均同时使用英文和中文记录。
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-11-03
+
+### English
+
+- Added a localized Explorer command that converts a TypeScript module under `src` into Oak's multi-platform layout. It creates selected web/mp/native/backend platform files using either a barrel directory or flat-suffix layout, adjusts relative imports when files move, previews the planned files, and supports conflict-safe undo.
+- Fixed platform conversion so `import x = require('./x')` relative references are rewritten along with standard imports when moving into a directory layout. Conversion now aborts if the source changes during the confirmation flow, and undo refuses to overwrite files changed after conversion.
+
+### 中文
+
+- 新增本地化的资源管理器命令，可将 `src` 下的 TypeScript 模块转换为 Oak 多平台结构：按所选平台生成 web/mp/native/backend 文件，支持桶文件目录或文件平铺布局；移动文件时会调整相对导入，并提供文件预览与冲突保护的撤销能力。
+- 修复目录布局转换未调整 `import x = require('./x')` 相对路径的问题；若确认期间源文件发生变化则中止转换，撤销时若生成文件已被修改也会拒绝覆盖。
+
 ## [4.0.0] - 2026-10-23
 
 ### English

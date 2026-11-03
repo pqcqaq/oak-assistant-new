@@ -604,3 +604,13 @@
 - `oak-general-business` 的 address/list 原有 TDesign 路径不仅缺类型，实际文件也不存在。修复后它直接依赖 `tdesign-miniprogram`，该组件的四个真实依赖指向 `/npm_components/tdesign-miniprogram/miniprogram_dist/...`。
 - 扩展检查时发现 address/upsert 还引用了 TDesign 1.15.3 不存在的 `button-group`；这属于既有 UI/依赖迁移问题，不在本次 address/list 类型修复中擅自改写，已撤回对 upsert 和 area picker 的顺手迁移。
 - 插件配置元数据缓存此前只比较 `index.config.*` mtime；现把递归 props `watchFiles` 的 mtime 一并纳入命中条件，修改第三方/本地 props 文件后不会继续返回陈旧属性。
+# 2026-11-03 多平台转换能力审查
+
+- 新增功能由 `src/commands/convert-multi-platform.ts` 提供 Explorer 交互，文件规划/应用/撤销在 `src/oak/multi-platform-conversion.ts`。
+- 当前支持 `src` 下普通 `.ts/.tsx` 文件、目录/平铺两种布局、web/mp/native/backend 平台；`index.ts` 可就地拆分；目标检查排除 node_modules、声明文件和已平台后缀文件。
+- 转换支持默认/具名导出 barrel，并拒绝 `export =`。目录布局搬移实现时用 AST 改写相对 module specifier；平铺不改写。
+- 新增合同测试覆盖 export 形态、两种布局、相对 import、冲突保护、undo、BOM/CRLF；尚待执行以确认实际通过情况。
+- 待重点验证：目录操作的失败回滚是否会残留父目录；replace/delete 非原子写入边界；菜单 regex 的真实 VS Code 可见范围；QuickPick 取消/空选择；undo 异常路径；声明文件与 `.d.tsx` 识别。
+- 定向合同 19/19 通过，覆盖导出形态、目录/平铺、标准相对导入与 `import x = require(...)`、冲突保护、计划后源文件变化、undo 冲突以及 BOM/CRLF；真实 VS Code Host 也验证了命令菜单/注册、QuickPick、modal 确认、生成内容和显式撤销。
+- 实际发现并修复的是 Host 用例对编译目录的错误引用；生产转换实现的既有正反合同通过。全量合同另有 1 项相邻项目集成合同失败：TripSlayer 当前 dirty 工作树使 `TokenAccount.ts`、`System.ts`、`Enterprise.ts`、`TripBooking.ts` 被实体诊断器报告；本次没有修改那个项目或实体诊断能力。
+- `4.1.0` VSIX 已打包并成功发布至 Marketplace；发布身份为 `oak-team.oak-assistant-new`。

@@ -50,6 +50,48 @@
             "targetExists": "同目录 index.config.ts 已存在，未覆盖任何文件。{message}"
         }
     },
+    "multiPlatformConversion": {
+        "platformTitle": "转换为多平台写法",
+        "platformPlaceholder": "选择要生成的目标平台（可多选）",
+        "platform": {
+            "web": "Web",
+            "mp": "小程序（微信 / 支付宝）",
+            "native": "Native",
+            "backend": "Backend"
+        },
+        "platformDescription": {
+            "web": "生成 index.web.ts / <name>.web.ts",
+            "mp": "生成 index.mp.ts / <name>.mp.ts",
+            "native": "生成 index.native.ts / <name>.native.ts",
+            "backend": "原实现放入 backend 文件，供类型检查与服务端使用"
+        },
+        "layoutTitle": "选择目录结构",
+        "layoutPlaceholder": "选择平台文件的组织方式",
+        "layout": {
+            "directory": "目录结构",
+            "flat": "文件平铺"
+        },
+        "layoutDescription": {
+            "directory": "新建同名文件夹，内部放 index.ts 与各平台文件",
+            "flat": "在原文件旁生成 <name>.<platform>.ts 副本"
+        },
+        "confirm": "将在 {layout} 布局下生成 {count} 个文件：\n{files}",
+        "confirmDeleted": "将删除原文件：\n{files}",
+        "confirmButton": "生成",
+        "success": "已生成 {count} 个文件：\n{files}",
+        "undoButton": "撤销",
+        "undone": "已撤销多平台写法转换。",
+        "error": {
+            "missingTarget": "请在 Oak 项目 src 目录下的 TypeScript 文件上执行此命令。",
+            "invalidTarget": "所选文件无法转换为多平台写法。请选择 src 下不带平台后缀的 .ts 或 .tsx 文件。",
+            "missingPlatform": "请至少选择一个目标平台。",
+            "unsupportedModule": "使用了 \"export =\" 的文件无法转换。{message}",
+            "targetExists": "部分目标文件已经存在，未覆盖任何文件。{message}",
+            "sourceChanged": "确认期间源文件发生了变化，未执行转换：{message}",
+            "undoConflict": "转换后的文件已被修改，已取消撤销以保留这些修改：{message}",
+            "unknown": "转换为多平台写法失败。"
+        }
+    },
     "source": {
         "oakRuntime": "Oak 运行时",
         "wxmlBuiltin": "WXML 内置",

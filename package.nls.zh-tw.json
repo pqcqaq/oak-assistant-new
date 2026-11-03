@@ -7,6 +7,7 @@
     "command.toggleComponentTagHover": "oak-assistant：切换组件标签悬浮提示",
     "command.createOakComponent": "Create OakComponent",
     "command.convertLegacyPageConfig": "轉換為config.ts",
+    "command.convertToMultiPlatform": "轉換為多平台寫法",
     "configuration.metadataPath": "oak-cli 生成的小程序组件元数据路径，可填写一个或多个工作区相对路径。",
     "configuration.hoverComponentTags": "悬浮在小程序组件标签名上时显示已声明的属性；如果影响 Ctrl+单击跳转，可以关闭此项。",
     "configuration.rainbowTags.enabled": "使用適配主題的柔和配色，按巢狀層級顯示 XML 和 WXML 標籤語法。",

@@ -50,6 +50,48 @@
             "targetExists": "index.config.ts already exists in the same directory; no files were overwritten. {message}"
         }
     },
+    "multiPlatformConversion": {
+        "platformTitle": "Convert to multi-platform",
+        "platformPlaceholder": "Select the target platforms to generate (multi-select)",
+        "platform": {
+            "web": "Web",
+            "mp": "Mini Program (WeChat / Alipay)",
+            "native": "Native",
+            "backend": "Backend"
+        },
+        "platformDescription": {
+            "web": "Generate index.web.ts / <name>.web.ts",
+            "mp": "Generate index.mp.ts / <name>.mp.ts",
+            "native": "Generate index.native.ts / <name>.native.ts",
+            "backend": "Keep the implementation in the backend file for type checking and server usage"
+        },
+        "layoutTitle": "Choose a layout",
+        "layoutPlaceholder": "How should the platform files be organized?",
+        "layout": {
+            "directory": "Directory layout",
+            "flat": "Flat files"
+        },
+        "layoutDescription": {
+            "directory": "Create a folder named after the file with index.ts and per-platform files inside",
+            "flat": "Create <name>.<platform>.ts copies next to the original file"
+        },
+        "confirm": "Generate {count} file(s) with the {layout} layout:\n{files}",
+        "confirmDeleted": "The original file will be deleted:\n{files}",
+        "confirmButton": "Convert",
+        "success": "Generated {count} file(s):\n{files}",
+        "undoButton": "Undo",
+        "undone": "The multi-platform conversion was reverted.",
+        "error": {
+            "missingTarget": "Run this command from a TypeScript file under an Oak project's src directory.",
+            "invalidTarget": "The selected file cannot be converted to multi-platform form. Choose a .ts or .tsx file under src without a platform suffix.",
+            "missingPlatform": "Select at least one target platform.",
+            "unsupportedModule": "Files that use \"export =\" cannot be converted. {message}",
+            "targetExists": "Some target files already exist; no files were overwritten. {message}",
+            "sourceChanged": "The source changed while confirmation was open. Nothing was converted: {message}",
+            "undoConflict": "Undo was cancelled because converted files have changed. {message}",
+            "unknown": "Failed to convert the file to multi-platform form."
+        }
+    },
     "source": {
         "oakRuntime": "Oak runtime",
         "wxmlBuiltin": "WXML built-in",

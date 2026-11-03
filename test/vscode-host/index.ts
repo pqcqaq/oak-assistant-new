@@ -1342,6 +1342,91 @@ async function runPerformanceSuite(
     console.log('PASS real VS Code complex-workspace performance suite');
 }
 
+async function runMultiPlatformConversionHostSuite(workspacePath) {
+    const command = 'oak-assistant.convertToMultiPlatform';
+    const commands = await vscode.commands.getCommands(true);
+    assert.ok(commands.includes(command), `${command} must be registered.`);
+    const menu = runtimeRequire('../../../package.json').contributes.menus[
+        'explorer/context'
+    ].find((item) => item.command === command);
+    assert.ok(menu, 'Expected the multi-platform conversion Explorer menu.');
+    assert.match(menu.when, /!explorerResourceIsFolder/u);
+    assert.match(menu.when, /resourceExtname == '\.ts'/u);
+    assert.match(menu.when, /resourceExtname == '\.tsx'/u);
+    assert.match(menu.when, /src/u);
+
+    const sourcePath = path.join(workspacePath, 'src', 'utils', 'convertProbe.ts');
+    const source = [
+        "import helper = require('./helper');",
+        'export const value = helper.value;',
+        'export default value;',
+        '',
+    ].join('\n');
+    fs.mkdirSync(path.dirname(sourcePath), { recursive: true });
+    fs.writeFileSync(sourcePath, source, 'utf8');
+
+    const originalQuickPick = vscode.window.showQuickPick;
+    const originalWarning = vscode.window.showWarningMessage;
+    const originalInformation = vscode.window.showInformationMessage;
+    const picks = [];
+    try {
+        vscode.window.showQuickPick = async (items, options) => {
+            if (options.canPickMany) {
+                picks.push('platforms');
+                return items.filter((item) => ['web', 'backend'].includes(item.platform));
+            }
+            picks.push('layout');
+            return items.find((item) => item.layout === 'directory');
+        };
+        vscode.window.showWarningMessage = async (...args) => {
+            assert.equal(args[1]?.modal, true, 'Conversion must require explicit confirmation.');
+            assert.match(args[0], /convertProbe[\\/]index\.web\.ts/u);
+            assert.match(args[0], /convertProbe[\\/]index\.backend\.ts/u);
+            return args.at(-1);
+        };
+        vscode.window.showInformationMessage = async () => undefined;
+
+        const result = await vscode.commands.executeCommand(
+            command,
+            vscode.Uri.file(sourcePath)
+        );
+        assert.ok(result, 'The confirmed conversion should return its result.');
+        assert.deepEqual(picks, ['platforms', 'layout']);
+        const targetDirectory = path.join(path.dirname(sourcePath), 'convertProbe');
+        assert.equal(fs.existsSync(sourcePath), false);
+        assert.equal(
+            fs.readFileSync(path.join(targetDirectory, 'index.web.ts'), 'utf8'),
+            [
+                "import helper = require('../helper');",
+                'export const value = helper.value;',
+                'export default value;',
+                '',
+            ].join('\n')
+        );
+        assert.equal(
+            fs.readFileSync(path.join(targetDirectory, 'index.ts'), 'utf8'),
+            "export { default } from './index.backend';\nexport * from './index.backend';\n"
+        );
+        assert.ok(result.undo, 'The command should return undo information.');
+        runtimeRequire('../../src/oak/multi-platform-conversion')
+            .revertMultiPlatformConversion(result.undo);
+        assert.equal(fs.readFileSync(sourcePath, 'utf8'), source);
+        assert.equal(fs.existsSync(targetDirectory), false);
+        console.log('PASS multi-platform conversion Explorer command, confirmation, path rewrite, and undo');
+    } finally {
+        vscode.window.showQuickPick = originalQuickPick;
+        vscode.window.showWarningMessage = originalWarning;
+        vscode.window.showInformationMessage = originalInformation;
+        fs.rmSync(path.join(path.dirname(sourcePath), 'convertProbe'), {
+            force: true,
+            recursive: true,
+        });
+        if (!fs.existsSync(sourcePath)) {
+            fs.writeFileSync(sourcePath, source, 'utf8');
+        }
+    }
+}
+
 async function runCreateOakComponentHostSuite(workspacePath, extensionApi) {
     const command = 'oak-assistant.createOakComponent';
     const convertPageConfigCommand = 'oak-assistant.convertLegacyPageConfig';
@@ -1367,6 +1452,7 @@ async function runCreateOakComponentHostSuite(workspacePath, extensionApi) {
         /\bexplorerResourceIsFile\b/u,
         'Explorer menu conditions must not use the unregistered explorerResourceIsFile context key.'
     );
+    await runMultiPlatformConversionHostSuite(workspacePath);
 
     const componentsPath = path.join(workspacePath, 'src', 'components');
     const rootContext = extensionApi.resolveOakComponentCreationTarget(componentsPath);

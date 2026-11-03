@@ -910,3 +910,19 @@ TypeScript 7.1 Beta 已有新的 compiler API，但不是旧 `typescript` namesp
 - [completed] M15.2：审计 Oak CLI render 虚拟 overlay、合同生成、source map 和 tsserver completion/definition 转发链路。
 - [completed] M15.3：修复 data/methods 解构候选与定义映射，优先跳到同级 `index.ts` 的真实成员声明。
 - [completed] M15.4：补齐 Oak CLI 契约、真实 Host 和编译产物回归，记录边界并提交。
+# 2026-11-03 多平台 TypeScript 转换能力发布
+
+## 目标与约束
+
+- 审计并验证工作区新增的“转换为多平台写法” Explorer 命令；测试发现缺陷则最小化修复。
+- 按用户要求版本 `4.0.0` 增加 `0.1.0` 至 `4.1.0`，同步发布说明和锁文件。
+- 完成构建、聚焦合同、真实 VS Code Host 与 VSIX 打包验证；提交并推送分支和版本 tag。
+- Marketplace 发布为常规发布步骤；执行前确认当前凭据/脚本可用并验证发布目标。
+
+## 阶段
+
+- [completed] M1：审查转换规划/应用/回滚、菜单条件、文案和现有正反测试。
+- [completed] M2：完成 19 项转换合同与真实 VS Code Host 验证；修复 Host 测试路径错误并扩大交互验证；发现相邻脏 TripSlayer 项目导致 1 项既有实体兼容合同失败，未触碰该项目。
+- [completed] M3：更新至 `4.1.0`；聚焦转换/发布合同 36/36 通过，生成 7.74 MB VSIX。
+- [in_progress] M4：按历史格式提交，推送分支与 `v4.1.0`，确认工作区干净。
+- [completed] M5：Marketplace 已发布 `oak-team.oak-assistant-new@4.1.0`。

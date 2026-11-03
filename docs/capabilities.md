@@ -222,6 +222,18 @@ Rainbow Tags 对 XML/WXML 的开始标签和结束标签按 XML 嵌套深度使�
 - 保留 inline WXS、CDATA、混合文本和有意义的行内空白。
 - 对标签不完整、标签错配或无法安全构造树的文档拒绝重写，而不是破坏源文件。
 
+### 4.10 多平台写法转换
+
+在 `src` 下的 `.ts`/`.tsx` 文件上右键选择“转换为多平台写法”，插件按 Oak 的多端解析顺序生成平台文件：
+
+- 第一步多选目标平台：Web、小程序、Native，以及可选的 Backend（默认勾选 Web、小程序和 Backend）。
+- 第二步单选布局：
+  - 目录结构：把 `foo.ts` 转换为 `foo/index.ts` 桶文件，并按平台生成 `foo/index.web.ts`、`foo/index.mp.ts`、`foo/index.native.ts` 和 `foo/index.backend.ts`。选 Backend 时 `index.ts` 从 `index.backend` 导出，否则按 Web > 小程序 > Native 的顺序从第一个选中平台导出。
+  - 文件平铺：在原文件旁生成 `foo.web.ts`、`foo.mp.ts`、`foo.native.ts`；选择 Backend 时把原实现写入 `foo.backend.ts`，原 `foo.ts` 改写为桶文件，未选择 Backend 时原文件保持不变。
+- 桶文件按原模块导出形态生成：默认导出使用 `export { default } from ...`，具名导出使用 `export * from ...`，无导出时使用 `import ...`；`export =` 模块会给出明确错误。
+- 目录结构会移动原文件，因此会把源文件中的相对导入（`./x`、`../x`）自动补一级 `../`；平铺布局和就地转换 `index.ts` 不改写导入。
+- 生成前显示确认列表，生成后可在提示条上撤销。任一目标文件或目录已存在时中止并提示，不覆盖已有内容。
+
 ## 5. 诊断能力
 
 所有编辑器诊断使用 source `oak-assistant`；分析异常会发布可见的 `oak-wxml-analysis-failed` fallback diagnostic，而不是只写 Output Channel。
@@ -532,6 +544,7 @@ Oak CLI 相关源码和生成产物：
 ### 9.2 命令
 
 - `oak-assistant: Create Oak Component`：仅在资源管理器 `src/components/**` / `src/pages/**` 文件夹菜单出现。依次输入相对路径，选择虚拟或当前项目/递归 Oak 依赖实体、Single/List 类型及 Web PC/微信小程序/Native/Desktop 多个平台；按当前目录类型生成 `CreateComponentConfig` 或 `CreatePageConfig`，且不覆盖已有目标。
+- `oak-assistant: Convert to Multi-Platform`：仅在资源管理器 `src` 下的 `.ts`/`.tsx` 文件菜单出现。多选 Web/小程序/Native/Backend 平台后选择目录结构或文件平铺布局，按模块导出形态生成平台文件和 `index.ts` 桶文件；生成前显示清单，生成后可撤销，目标已存在时中止。
 - `oak-assistant: Reload Metadata`：清理并重新读取 metadata，刷新打开文档诊断。
 - `oak-assistant: Show Status`：显示当前文档是否受支持、项目根目录、metadata 路径、组件数量和当前补全上下文。
 - `oak-assistant: Show Current Props`：显示光标所在标签的属性来源和属性名。

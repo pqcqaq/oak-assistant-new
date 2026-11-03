@@ -882,3 +882,12 @@ VS Code 测试日志中出现的 updater mutex 和内置 Mermaid 扩展 API 警�
 - 最终 `npm run test:vscode:zh` 通过：真实 VS Code 1.129 Host 验证中文 Render/XML/WXML i18n 诊断、TS7 通知正文与按钮、中文内置组件 hover，并通过 TS7 fallback 子进程。
 - 最终 `npm run test:vscode` 通过：真实英文 Host 与 TS7 fallback 均通过。
 - Host 输出仅保留 VS Code 测试归档自身的 mutex、内置扩展 proposed API 和 Node `url.parse()` 警告，进程退出码均为 0，与本次功能无关。
+# 2026-11-03 多平台转换能力
+
+- 用户要求测试新能力，修复问题，按 `4.0.0 + 0.1.0 = 4.1.0` 发布，并提交推送。
+- 首轮仓库检查：`main` 在 `a663601`，与 `origin/main` 一致；工作区有 9 个修改文件和 3 个新文件，均为新增转换能力相关；`git diff --check` 通过，版本当前仍为 `4.0.0`。
+- 审查转换实现并补足 Host 验证：19/19 转换合同通过；真实 VS Code 1.129 Host 验证 Explorer 命令注册、QuickPick/确认、目录布局、路径重写、barrel 导出和显式撤销，TS7 fallback 一并通过。
+- Host 首次运行暴露测试模块相对路径错误，修正为编译后的 `dist/src/oak` 目标后重跑通过；测试改为在信息提示不选择撤销的条件下先检查生成结果，再显式调用撤销。
+- 完整合同测试 252/253 通过；唯一失败是 `test/entity-diagnostics.contract.test.ts` 将相邻 `../TripSlayer` 的实体目录作为集成 fixture，而该项目当前有大量未提交改动，分析得到 TokenAccount、System、Enterprise、TripBooking 的 4 条诊断。未改动相邻用户工作树。
+- `npm run build`、多平台转换/发布/i18n 聚焦合同 36/36、VSIX 打包成功；VSIX 为 `oak-assistant-new-4.1.0.vsix`，7.74 MB。
+- Marketplace 已成功发布 `oak-team.oak-assistant-new v4.1.0`；剩余为本仓库提交、推送和 tag。

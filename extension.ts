@@ -99,6 +99,7 @@ import type { MetadataStore as MetadataStoreType } from './src/metadata/store';
 import type { DebugArtifactPaths } from './src/support/debug-artifacts';
 import { registerCreateOakComponentCommand } from './src/commands/create-oak-component';
 import { registerConvertLegacyPageConfigCommand } from './src/commands/convert-page-config';
+import { registerConvertToMultiPlatformCommand } from './src/commands/convert-multi-platform';
 import {
     createOakComponent,
     createOakComponentPlan,
@@ -261,6 +262,7 @@ function registerCommands(
 ): void {
     registerCreateOakComponentCommand(context);
     registerConvertLegacyPageConfigCommand(context);
+    registerConvertToMultiPlatformCommand(context);
     context.subscriptions.push(
         vscode.commands.registerCommand('oak-assistant.reloadMetadata', () => {
             safeReloadMetadata(metadataStore);

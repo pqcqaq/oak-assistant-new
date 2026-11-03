@@ -7,6 +7,7 @@
     "command.toggleComponentTagHover": "oak-assistant: Toggle Component Tag Hover",
     "command.createOakComponent": "Create OakComponent",
     "command.convertLegacyPageConfig": "Convert to config.ts",
+    "command.convertToMultiPlatform": "Convert to Multi-platform",
     "configuration.metadataPath": "Workspace-relative path or paths to oak-cli generated mini-program component metadata.",
     "configuration.hoverComponentTags": "Show declared props when hovering mini-program component tag names. Disable when it interferes with Ctrl+click navigation.",
     "configuration.rainbowTags.enabled": "Color XML and WXML tag syntax by nesting depth with a muted theme-aware palette.",
