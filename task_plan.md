@@ -1,5 +1,33 @@
 # TypeScript 7.1 编辑器兼容实现
 
+## 2026-12-03 TS7 构建与开发检查
+
+- [in_progress] 为 `oak-cli --ts7` 建立真实命令行回归，覆盖默认路径、注入、声明输出和 watch。
+- [in_progress] 接入 oak-domain 原生编译入口、Oak CLI 注入和各开发检查入口。
+- [pending] 以隔离 VS Code Host 验证 TS7 编辑器，补齐可支持的差异并记录其余边界。
+
+## 2026-12-04 TS7.0.2 放宽边界审计
+
+- [completed] 恢复插件对原生 TypeScript 7.1+ API 的显式门槛，拒绝基于版本号猜测兼容。
+- [completed] 在真实 VS Code Host 中验证本机 TS7.0.2 被拒绝，并确认 Render 注入 API 缺失的既有复现证据。
+- [completed] 对照 oak-domain TS5/TS7 编译检查入口，确认尚有自定义检查与路径别名诊断差异，因此整体检查能力尚未与 TS5 完全对齐。
+- [incomplete] TS7.0.2 完整能力 Host 回归：版本边界测试已按设计拒绝启动能力链；该版本没有 Snapshot/LSP API，不具备完成等价性测试所需入口。
+
+结论：不放宽最低版本。TS7.1 插件能力已有真实 Host 全链通过记录，但 TS7 编译检查链仍存在可确认差异；因此当前不能宣称 TS7 与 TS5 全面等价。
+
+## 本轮实施决策
+
+- `--ts7` 只改变显式 `build/start` 传递的 TypeScript 检查链；未传参仍调用原有 TS5 `tscBuilder`/ForkTsChecker。
+- `oak-domain` 新增 `ts7Builder`，使用 TypeScript 7.1 native async API 的 Snapshot/Program/emit 接口；不把 TS7 AST/Program 类型混入 TS5 插件合同。
+- `oak-cli` 新增 TS7 Oak 适配器，复用现有 native Render、组件复用、LESS/SCSS、WXML 和 i18n 共享实现；CLI 输出通过 TS7 产生，声明类型按 `--emit-injection-types` 决定是否改写。
+- VS Code 原生编辑器仍由 `oak-assistant-new` 连接单一 TS7 进程；实测机器上的扩展是 TS7.0.2，因此按既定策略拒绝冒充 TS7.1，通过提示要求升级。
+
+## 2026-12-03 TypeScript 7.1 编译插件复核
+
+- [completed] 核对官方 release-7.1 最新提交、10 月 Beta 差异及分发版本。
+- [completed] 对照 Oak 编译入口和三个核心注入场景，实测关键扩展点。
+- [completed] 记录迁移边界与结论。
+
 ## 目标与约束
 
 - 使用当前编辑器 TS7.1 语言服务的单进程 API；异步适配共享 Oak 检查规则。

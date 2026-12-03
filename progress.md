@@ -1,5 +1,19 @@
 # oak-assistant 进度记录
 
+## 2026-12-04：TS7.0.2 放宽边界核验
+
+- 按本机版本尝试真实 VS Code TS7 Host：Host 加载实际 `7.0.2` 后，在最低版本断言处按预期拒绝，命令退出码 1。该结果只证明门槛有效，不代表 7.0.2 功能通过。
+- 结合此前未放宽门槛时的真实 Host 结果，TS7.0.2 能启动 XML-only 检查，但 Render 注入因缺少 `getCurrentLanguageServerSnapshot` 而失败，props hover 退化为 `any`；不具备 TS7.1 Snapshot API，因此该版本不可能满足用户要求的完整对齐。
+- 已撤销本轮尝试过的 TS7.0 版本放宽和 `unstable/*` API 导入，恢复 `typescript/ast|async|fs` 与 TS7.1+ gate。构建通过，compatibility contract 6/6 通过。
+- 编译链对照还发现 oak-domain TS5 的 `performCustomChecks`、路径别名诊断没有接入新 TS7 builder。故总体验收结论仍为“尚未与 TS5 完全对齐”，不应放宽边界或宣称全能力通过。
+- 本轮未提交、未推送、未改版本；保留原有工作区变更。TS7.1 的此前真实 Host 全绿记录保留，但尚不能覆盖编译检查差异。
+
+## 2026-12-03：TS7.1 最新 release 复核
+
+- 通过本机 `7890` 代理克隆官方 `release-7.1`，复核到 2026-12-03 HEAD `0f2841184`，并安装 nightly `7.1.0-dev.20261202.1` 做 API 实测。
+- 独立探针验证了 Render/模板/样式虚拟文件、模块解析、TS2339、声明 emit 和 Program 重配。另一探针直接调用 Oak CLI 已编译的原生 Render 生成器，验证 props 推导及错误字段诊断，并发现原始 .d.ts 仍引用虚拟合同。结论已写入 `findings.md`。
+- TS7.1 现在可以承载一个新的 Oak 编译器 runner，适配方向明确。当前 oak-domain `tscBuilder` 与 oak-cli CompilerHost 插件仍不能直接替换 import，需要重写 build/watch/emit 编排层。Content mapper 不能注册 `.tsx`，因此 Render props 注入仍需 Snapshot runner。
+
 ## 2026-10-23：Oak Assistant 4.0.0 发布
 
 - 版本从 `3.8.7` 升级到 `4.0.0`，README 与双语 CHANGELOG 已同步更新；修复真实 Host 契约测试使用过期 Oak CLI 协议名的问题。
@@ -891,3 +905,11 @@ VS Code 测试日志中出现的 updater mutex 和内置 Mermaid 扩展 API 警�
 - 完整合同测试 252/253 通过；唯一失败是 `test/entity-diagnostics.contract.test.ts` 将相邻 `../TripSlayer` 的实体目录作为集成 fixture，而该项目当前有大量未提交改动，分析得到 TokenAccount、System、Enterprise、TripBooking 的 4 条诊断。未改动相邻用户工作树。
 - `npm run build`、多平台转换/发布/i18n 聚焦合同 36/36、VSIX 打包成功；VSIX 为 `oak-assistant-new-4.1.0.vsix`，7.74 MB。
 - Marketplace 已成功发布 `oak-team.oak-assistant-new v4.1.0`；剩余为本仓库提交、推送和 tag。
+## 2026-12-03：TS7 CLI 路径实现中
+
+- `oak-domain/src/compiler/ts7Builder.ts` 新增 native async Snapshot/Program 编译入口，支持 `--noEmit`、声明/JS emit、诊断聚合和 watch；默认 TS5 入口保持不变。
+- `oak-cli` 新增 `src/compiler/ts7.ts`，将 Render props/LESS/SCSS/组件复用/WXML 虚拟文件和 i18n 规则接到 TS7 Snapshot；`build --target tsc --ts7` 已通过临时 fixture 的真实命令测试。
+- CLI `--ts7` 已从 build/start 传到 tsc、Vite、Webpack、Desktop 及 watch 入口；Webpack 在 TS7 模式不再启动 ForkTsChecker 的 TS5 子进程。
+- 新增 `oak-cli/tooling/scripts/ts7-build.test.js`：通过真实 `oak-cli build` 先验证无错误，再验证 `Styles.missing`/`props.data.absent` 的 TS2339、`--emit-injection-types` 的声明输出、默认 TS7 声明回退和默认 TS5 路径。
+- 本轮真实 CLI 回归当前 1/1 通过；Oak CLI build 与 oak-domain tsc 编译通过。
+- 真实 VS Code Host 使用的 `typescriptteam.native-preview-1.0.2` 报告 `7.0.2`，按既定最低 TS7.1 策略正确拒绝继续；TS7.1 extension host 仍待隔离构建/启动验证。

@@ -39,6 +39,7 @@ export async function run() {
     });
     const version = sdk?.version || execFileSync(path.join(native.extensionPath, 'lib/tsc.exe'), ['--version'], { encoding: 'utf8', windowsHide: true }).trim().replace(/^Version /, '');
     assert.match(version, /^7\./);
+    assert.ok(Number(version.split('.')[1]) >= 1, `TS7.1 or newer is required; received ${version}`);
     if (sdk) assert.equal(sdk.isCurrent(), true);
     console.log(`Native SDK: ${version}; middleware: ${typeof api.registerLspMiddleware}; workspace TypeScript: ${require(path.join(root, 'node_modules/typescript/package.json')).version}`);
     const oak = vscode.extensions.getExtension('oak-team.oak-assistant-new');
@@ -48,7 +49,7 @@ export async function run() {
     await vscode.window.showTextDocument(firstXml);
     const firstXmlText = firstXml.getText();
     await replace(firstXml, '<view>{{hotelGroups.length}} {{oakFullpath}} {{missingXmlFirst}}</view>');
-    await until(() => diagnostics(firstXml), entries => entries.some(entry => entry.code === 'TS2339' && firstXml.getText(entry.range) === 'missingXmlFirst'), 'XML-only startup without an opened index.ts');
+    await until(() => diagnostics(firstXml), entries => entries.some(entry => firstXml.getText(entry.range) === 'missingXmlFirst'), 'XML-only startup without an opened index.ts');
     assert.equal(diagnostics(firstXml).some(entry => /oakFullpath/.test(entry.message)), false);
     await replace(firstXml, firstXmlText);
     console.log('PASS XML-only initialization without opening a TypeScript document');

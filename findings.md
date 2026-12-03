@@ -1,5 +1,18 @@
 # 虚拟 TSX 类型重构发现
 
+## 2026-12-03 TS7.1 release-7.1 复核
+
+- 最新源码与执行版本分别核对。2026-12-03 官方 `release-7.1` HEAD 为 `0f2841184c7904612fd1c24e5e7a5e366664c4be`，npm `next` 为 `7.1.0-dev.20261202.1`，其 gitHead 为较早的 `23091b541b898c22c9695f72b417bdb631261c37`。npm `latest` 为 `7.0.2`，`beta` 为 `7.1.0-beta`。
+- 相比 10 月 Beta，新增或完善的公开 API 包括 Checker 类型查询（#65589）、类型节点构造（#65585）、模块解析工具（#65591），以及 AST 更新和复制时保留文本范围（#65649）。Content mapper 修复了不匹配 `include` 时的声明文件解析回退（#65737）。Snapshot、Program emit 和自定义模块解析回调在 10 月 Beta 已存在。
+- Content mapper 采用项目配置与子进程协议。`contentMappers` 需要 `--runExternalCode`，每个 mapper 通过 `initialize`、`openProject`、`transform`、`closeProject` 工作，输出主虚拟源文件、补充虚拟源文件、SpanMap 和原文件诊断。`HasReservedSourceExtension` 仍拒绝以 `.ts`、`.tsx`、`.js`、`.jsx`、`.json` 等结尾的源扩展，因此 Render `.tsx` 不能注册成 mapper 输入。
+- 7.1 的 `API.createSnapshot` 支持 `fileSystem` layer、`fileNotifications`、`ensurePrograms`、`openFiles` 和 `reconfigurePrograms`。`Snapshot.update` 可以在同一个 TS7 进程中替换已打开文件、重新构造 project、刷新虚拟 TSX 和 style declaration 文件。
+- `API.createModuleResolver` 支持异步 `resolveModuleName` 回调和 `moduleResolutions` fallback。这个入口足以承载 Oak 的 package alias、虚拟 style declaration 与生成文件映射，但需要 Oak 自己把 module resolver/cache 与项目身份绑定。
+- `Program.getSemanticDiagnostics`、`getSyntacticDiagnostics`、`getDeclarationEmit` 和 `emitToString` 可以直接覆盖编辑器检查及 `--emit-injection-types` 的声明输出。emit 返回的是 `ReadonlyMap<RootedFilePath, EmitOutputFile>`，不是旧 API 的数组。
+- nightly 独立探针验证了虚拟模板 root、Render 覆盖、LESS 虚拟声明与自定义模块解析、相关 TS2339 诊断、注入前后声明输出区别，以及重配 Program 后依赖类型从 `string` 更新为 `number`。在测试配置中，仅提供虚拟样式声明时得到了 TS2307，探针用显式解析回调接通。
+- 另一探针直接使用已编译的 Oak CLI `createOakNativeRenderContract` 和 `createOakNativeVirtualRender`，从现有 Host fixture 推导 `streamEvents`、`stopStreaming` 并在 TS7 编译中得到预期 TS2339。仅通知文件变更的首次测试仍得到旧 TS7006，显式 `reconfigurePrograms` 后通过。原始声明引用 `__OakAutoRenderProps` 和虚拟合同，发布时需内联或输出可解析的声明，并保留模块路径规范化。
+- Oak 现有 `tscBuilder` 仍以 TS5.9.3 `CompilerHost`、`createIncrementalProgram`、`createWatchCompilerHost`、`createWatchProgram`、`afterProgramCreate` 和 `TscCompilerPlugin.prepareProgram` 为核心。Oak CLI Render/组件复用插件继续直接包裹 CompilerHost，删除 module resolver callbacks，并通过 `writeFile` 处理声明输出。
+- 可着手实现基于 TS7 Snapshot 的 Oak 编译入口并复用编辑器已有的原生规则。正式替换仍需验证完整 `oak-cli build`、watch、诊断回映射、组件复用、i18n 及发布用 JS/.d.ts 与 TS5 路径的行为一致。当前探针集中验证编译器扩展点及实际 Render 生成器。
+
 ## 2026-10-23 TS7 兼容实现
 
 - 最新状态（优先于下方过程记录）：正式 activation 与包内 native runtime 已接通，TS7.1 单进程 Host 已通过多根和父目录工作区布局。旧 TS6.0.3 Host 的合成请求仍复现此前崩溃，不能用契约通过代替此回归。原生 `this.t()` 诊断已限制到 OakComponent，普通文件与移除组件后的旧诊断清理均经 Host 验证。
@@ -614,3 +627,19 @@
 - 定向合同 19/19 通过，覆盖导出形态、目录/平铺、标准相对导入与 `import x = require(...)`、冲突保护、计划后源文件变化、undo 冲突以及 BOM/CRLF；真实 VS Code Host 也验证了命令菜单/注册、QuickPick、modal 确认、生成内容和显式撤销。
 - 实际发现并修复的是 Host 用例对编译目录的错误引用；生产转换实现的既有正反合同通过。全量合同另有 1 项相邻项目集成合同失败：TripSlayer 当前 dirty 工作树使 `TokenAccount.ts`、`System.ts`、`Enterprise.ts`、`TripBooking.ts` 被实体诊断器报告；本次没有修改那个项目或实体诊断能力。
 - `4.1.0` VSIX 已打包并成功发布至 Marketplace；发布身份为 `oak-team.oak-assistant-new`。
+## 2026-12-03 TS7 CLI 实施发现
+
+- TypeScript 7.1 native API 的 `async.API` 能力足以覆盖一次性编译：`parseConfigFile`、`createSnapshot`、`Snapshot.update`、`Program.get*Diagnostics`、`emitToString`；虚拟文件必须通过 Snapshot filesystem layer 注入，不能依赖 TS7 content mapper 处理 `.tsx` overlay。
+- `oak-domain` 的旧 `TscCompilerPlugin` 只接受 TS5 `CompilerHost`，不能直接让 TS7 Program 实现该接口；TS7 入口因此采用独立 async plugin 合同，Oak CLI 在该合同内做适配。
+- Oak Render 的同步合同/virtual render 已有 native 版本，直接复用可避免第二套 TypeChecker 逻辑；声明输出仍需使用现有声明文本重写器，因此 `--emit-injection-types` 的 TS7 emit 结果保留独立 post-process 边界。
+- `--ts7` 传到 Vite/webpack 时，必须阻止 `fork-ts-checker-webpack-plugin` 读取项目 TS5；否则会违反“不要后台启动 TS5”。当前 Webpack 包装插件在 `OAK_TS7=true` 下走 TS7 一次诊断，Vite 的 idle/watch 支持走 `runOakTs7Build`。
+- 真实已安装 native-preview 版本为 `7.0.2`，不是 TS7.1；编辑器端 `supportsNativeTypeScriptSDK` 已明确要求 `7.1+`，不能把 TS7.0 当作兼容通过。
+
+## 2026-12-04 TS7.0.2 能力边界复核
+
+- 真实 VS Code Host 再次启动本机 `typescriptteam.native-preview-1.0.2`，实际 SDK 为 `7.0.2`。Host 在版本边界断言处按预期停止，未将 7.0.2 冒充为受支持版本。
+- 既有 7.0.2 Host 运行证据显示 XML-only 模板诊断可以启动，但进入 Render 检查时调用 `getCurrentLanguageServerSnapshot` 失败；该版本没有 TS7.1 的 canonical snapshot API，Oak Render props hover 退化成 `any`。因此 7.0.2 的检查能力与 TS5 不等价，不能放宽边界。
+- 插件源代码恢复为只加载 `typescript/ast`、`typescript/async`、`typescript/fs`，并要求 TS7.1+；不保留 TS7.0 `unstable/*` 路径或强制类型断言伪造缺失 API。
+- 插件 `npm run build` 与原生兼容性合同通过（6/6）。本机 Host 的预期拒绝验证为失败退出（SDK `7.0.2` 小于要求的 `7.1`），这是版本门槛正确工作的负向测试，不是兼容通过。
+- 对比 oak-domain：TS5 `tscBuilder` 执行 `performCustomChecks` 和 `collectPathAliasImportDiagnostics`；新增 TS7 builder 未接入这两条检查。故即使编辑器插件 TS7.1 Host 的 Render/XML/WXML/LESS/SCSS/i18n/entity 等链路通过，也不能据此声称 oak-cli 编译诊断与 TS5 完全对齐。
+- 决策：保留最低 TS7.1，不声明 TS7.0.2 或 TS7 编译链整体与 TS5 全面对齐。后续若要达成整体等价，需为 TS7 builder 补齐并以 TS5/TS7 golden fixtures 对照上述自定义检查，再做一轮 TS7.1 编译及真实 Host 验收。
