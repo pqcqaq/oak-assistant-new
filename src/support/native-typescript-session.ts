@@ -37,19 +37,26 @@ export class NativeTypeScriptSession {
     invalidate(): void { this.revision++; }
 
     /** Snapshot-owned nodes/types must not escape the callback or survive another request. */
+    withSnapshot<T>(openFiles: readonly string[], entries: RequestFileEntries, analyze: (snapshot: Snapshot, api: API<true>) => Promise<T>): Promise<T>;
+    withSnapshot<T>(openFiles: readonly string[], entries: RequestFileEntries, analyze: (snapshot: Snapshot, api: API<true>) => Promise<T>, cancellation: { readonly isCancellationRequested: boolean } | undefined): Promise<T | undefined>;
     withSnapshot<T>(
         openFiles: readonly string[],
         entries: RequestFileEntries,
         analyze: (snapshot: Snapshot, api: API<true>) => Promise<T>,
-    ): Promise<T> {
+        cancellation?: { readonly isCancellationRequested: boolean },
+    ): Promise<T | undefined> {
         if (this.closing) return Promise.reject(new Error('Oak native analysis session is closed.'));
         const operation = this.queue.then(async () => {
+            if (cancellation?.isCancellationRequested) return undefined;
             if (!this.sdk.isCurrent()) throw new Error('The editor TypeScript SDK has changed or stopped.');
             if (this.overlay && this.preparedRevision === this.revision
                 && openFiles.length === this.openFiles.length && openFiles.every((file, index) => file === this.openFiles[index])
                 && entries.length === this.entries.length && entries.every(([file, content], index) => (
                     content === this.entries[index][1] && JSON.stringify(file) === JSON.stringify(this.entries[index][0])
-                ))) return analyze(this.overlay, this.api);
+                ))) {
+                const result = await analyze(this.overlay, this.api);
+                return cancellation?.isCancellationRequested ? undefined : result;
+            }
             const revision = this.revision;
             const canonical = await this.api.getCurrentLanguageServerSnapshot(undefined, this.canonical);
             let overlay: Snapshot;
@@ -71,7 +78,9 @@ export class NativeTypeScriptSession {
             this.preparedRevision = revision;
             this.openFiles = [...openFiles];
             this.entries = [...entries];
-            return analyze(overlay, this.api);
+            if (cancellation?.isCancellationRequested) return undefined;
+            const result = await analyze(overlay, this.api);
+            return cancellation?.isCancellationRequested ? undefined : result;
         });
         // Preserve queue ordering after a failed request; the caller still receives the error.
         this.queue = operation.then(() => undefined, () => undefined);

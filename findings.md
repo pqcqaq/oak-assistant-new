@@ -1,5 +1,11 @@
 # 虚拟 TSX 类型重构发现
 
+## 2026-12-04：TS7 差异修复结果
+
+- 当前编译链 alias/JSON/config/skip/watch 六项差异已修复，纯声明复用与补全/取消可实现部分已补齐；下方历史审计不代表最新缺口。完整状态见 ../oak-cli/docs/ts7-parity-audit-2026-12-04.md。
+- Native 补全自动导入候选缺少 symbol，import adder 要求 symbol，无法可靠生成编辑；SDK 已发出请求没有取消入口，只能抛弃结果。补全详情不能在 analyze callback 内修改 item，否则会绕过最终版本/代际失效判断；已补真实 Host 回归。
+- TS7 .tsbuildinfo、第三方旧插件合同、完整 watch 排除过滤、复杂类型和配置的穷尽差分仍有文档边界；不以真实 Host 主链路通过声称全面等价。
+
 ## 2026-12-03 TS7.1 release-7.1 复核
 
 - 最新源码与执行版本分别核对。2026-12-03 官方 `release-7.1` HEAD 为 `0f2841184c7904612fd1c24e5e7a5e366664c4be`，npm `next` 为 `7.1.0-dev.20261202.1`，其 gitHead 为较早的 `23091b541b898c22c9695f72b417bdb631261c37`。npm `latest` 为 `7.0.2`，`beta` 为 `7.1.0-beta`。

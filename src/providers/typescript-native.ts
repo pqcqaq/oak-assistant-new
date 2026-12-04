@@ -71,6 +71,7 @@ export class OakNativeTypeScriptService implements vscode.Disposable {
     private connection?: Promise<NativeConnection | undefined>;
     private readonly prepared = new Map<string, PreparedRender>();
     private readonly templates = new Map<string, PreparedTemplate>();
+    private readonly completionRequests = new WeakMap<vscode.CompletionItem, { document: vscode.TextDocument; position: vscode.Position; version: number; name: string }>();
     private readonly entityAnalyses = new WeakMap<Project, Map<string, ReturnType<typeof analyzeNativeEntityProject>>>();
     private generation = 0;
     private disposed = false;
@@ -80,16 +81,17 @@ export class OakNativeTypeScriptService implements vscode.Disposable {
         localeRuntime.configureOakRenderI18nLocale(vscode.env.language);
         this.subscriptions.push(api.onLanguageServerInitialized(sdk => this.initialize(sdk)));
         this.subscriptions.push(
-            vscode.languages.registerHoverProvider({ scheme: 'file', language: 'typescript' }, { provideHover: (document, position) => this.componentTranslation(document, position, 'hover') }),
-            vscode.languages.registerDefinitionProvider({ scheme: 'file', language: 'typescript' }, { provideDefinition: (document, position) => this.componentTranslation(document, position, 'definition') }),
-            vscode.languages.registerCompletionItemProvider({ scheme: 'file', language: 'typescript' }, { provideCompletionItems: (document, position) => this.componentTranslation(document, position, 'completion') }, '"', "'"),
-            vscode.languages.registerHoverProvider(selector, { provideHover: (document, position) => this.hover(document, position) }),
-            vscode.languages.registerDefinitionProvider(selector, { provideDefinition: (document, position) => this.definition(document, position) }),
+            vscode.languages.registerHoverProvider({ scheme: 'file', language: 'typescript' }, { provideHover: (document, position, token) => this.componentTranslation(document, position, 'hover', token) }),
+            vscode.languages.registerDefinitionProvider({ scheme: 'file', language: 'typescript' }, { provideDefinition: (document, position, token) => this.componentTranslation(document, position, 'definition', token) }),
+            vscode.languages.registerCompletionItemProvider({ scheme: 'file', language: 'typescript' }, { provideCompletionItems: (document, position, token) => this.componentTranslation(document, position, 'completion', token) }, '"', "'"),
+            vscode.languages.registerHoverProvider(selector, { provideHover: (document, position, token) => this.hover(document, position, token) }),
+            vscode.languages.registerDefinitionProvider(selector, { provideDefinition: (document, position, token) => this.definition(document, position, token) }),
             vscode.languages.registerCompletionItemProvider(selector, {
-                provideCompletionItems: (document, position) => this.completion(document, position),
+                provideCompletionItems: (document, position, token) => this.completion(document, position, token),
+                resolveCompletionItem: (item, token) => this.resolveCompletion(item, token),
             }, '.', '"', "'"),
             vscode.languages.registerSignatureHelpProvider(selector, {
-                provideSignatureHelp: (document, position) => this.signature(document, position),
+                provideSignatureHelp: (document, position, token) => this.signature(document, position, token),
             }, '(', ','),
             vscode.workspace.onDidChangeTextDocument(event => {
                 if (event.contentChanges.length) this.invalidate();
@@ -181,9 +183,9 @@ export class OakNativeTypeScriptService implements vscode.Disposable {
         };
     }
 
-    private async analyzeSource<T>(document: vscode.TextDocument, action: (source: SourceFile, project: Project, connection: NativeConnection, api: API<true>) => Promise<T>): Promise<T | undefined> {
+    private async analyzeSource<T>(document: vscode.TextDocument, action: (source: SourceFile, project: Project, connection: NativeConnection, api: API<true>) => Promise<T>, token?: vscode.CancellationToken): Promise<T | undefined> {
         const connection = await this.connection;
-        if (!connection || this.disposed || document.uri.scheme !== 'file') return undefined;
+        if (!connection || this.disposed || token?.isCancellationRequested || document.uri.scheme !== 'file') return undefined;
         const entityRoot = getEntityProjectRoot(document.uri.fsPath);
         const entityFiles = entityRoot ? fs.readdirSync(path.join(entityRoot, 'src/entities')).filter(name => /(?<!\.d)\.tsx?$/iu.test(name))
             .map(name => path.join(entityRoot, 'src/entities', name)) : [];
@@ -193,15 +195,16 @@ export class OakNativeTypeScriptService implements vscode.Disposable {
         return connection.session.withSnapshot(openFiles, entries, async (snapshot, api) => {
             const project = await snapshot.getDefaultProjectForFile(document.uri.fsPath);
             const source = await project?.program.getSourceFile(document.uri.fsPath);
-            if (document.isClosed || version !== document.version || generation !== this.generation) return undefined;
-            return project && source ? action(source, project, connection, api) : undefined;
-        });
+            if (token?.isCancellationRequested || document.isClosed || version !== document.version || generation !== this.generation) return undefined;
+            const result = project && source ? await action(source, project, connection, api) : undefined;
+            return document.isClosed || version !== document.version || generation !== this.generation ? undefined : result;
+        }, token);
     }
 
-    private componentTranslation(document: vscode.TextDocument, position: vscode.Position, kind: 'hover'): Promise<vscode.Hover | undefined>;
-    private componentTranslation(document: vscode.TextDocument, position: vscode.Position, kind: 'definition'): Promise<vscode.Location[] | undefined>;
-    private componentTranslation(document: vscode.TextDocument, position: vscode.Position, kind: 'completion'): Promise<vscode.CompletionItem[] | undefined>;
-    private componentTranslation(document: vscode.TextDocument, position: vscode.Position, kind: 'hover' | 'definition' | 'completion') {
+    private componentTranslation(document: vscode.TextDocument, position: vscode.Position, kind: 'hover', token: vscode.CancellationToken): Promise<vscode.Hover | undefined>;
+    private componentTranslation(document: vscode.TextDocument, position: vscode.Position, kind: 'definition', token: vscode.CancellationToken): Promise<vscode.Location[] | undefined>;
+    private componentTranslation(document: vscode.TextDocument, position: vscode.Position, kind: 'completion', token: vscode.CancellationToken): Promise<vscode.CompletionItem[] | undefined>;
+    private componentTranslation(document: vscode.TextDocument, position: vscode.Position, kind: 'hover' | 'definition' | 'completion', token: vscode.CancellationToken) {
         if (!/^index\.tsx?$/iu.test(path.basename(document.uri.fsPath))) return Promise.resolve(undefined);
         return this.analyzeSource(document, async (source, project, connection, api) => {
             const options = { source, checker: project.checker, projectRoot: findNearestProjectRoot(source.fileName), receiver: 'component' as const };
@@ -224,7 +227,7 @@ export class OakNativeTypeScriptService implements vscode.Disposable {
                 markdown.appendMarkdown(`[${`${definition.locale}: ${definition.value}`.replace(/[\\\[\]]/gu, '\\$&')}](${target.uri.with({ fragment: `L${start.line + 1},${start.character + 1}` }).toString()})  \n`);
             }
             return kind === 'definition' ? locations : new vscode.Hover(markdown);
-        });
+        }, token);
     }
 
     async createVirtual(options: CreateOakVirtualTsxOptions): Promise<VirtualTemplate> {
@@ -245,13 +248,13 @@ export class OakNativeTypeScriptService implements vscode.Disposable {
             catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined; throw error; }
         };
         const expansion = await reuseRuntime.expandOakNativeComponent(connection.modules, api, base, project, index, readFile);
-        if (!expansion) return contractRuntime.createOakNativeRenderContract(connection.modules, project, index, render, template);
+        if (!expansion) return contractRuntime.createOakNativeRenderContract(connection.modules, project, index, render, template, api);
         const snapshot = await base.update({ openFiles: [index], ensurePrograms: true,
             fileSystem: connection.filesystem.createFileSystemLayer([[index, expansion.code]]) });
         try {
             const expandedProject = await snapshot.getDefaultProjectForFile(index);
             if (!expandedProject) throw new Error(`TypeScript cannot analyze reused Oak component ${index}`);
-            const contract = await contractRuntime.createOakNativeRenderContract(connection.modules, expandedProject, index, render, template);
+            const contract = await contractRuntime.createOakNativeRenderContract(connection.modules, expandedProject, index, render, template, api);
             if (!contract) return undefined;
             const sourceMap = contract.sourceMap;
             return { ...contract, componentReuse: expansion, sourceIndexFileName: expansion.sourceFileName,
@@ -341,7 +344,7 @@ export class OakNativeTypeScriptService implements vscode.Disposable {
         });
     }
 
-    private async analyze<T>(document: vscode.TextDocument, action: (prepared: PreparedRender, modules: OakNativeTypeScriptModules) => Promise<T>): Promise<T | undefined> {
+    private async analyze<T>(document: vscode.TextDocument, action: (prepared: PreparedRender, modules: OakNativeTypeScriptModules) => Promise<T>, token?: vscode.CancellationToken): Promise<T | undefined> {
         if (this.disposed || !renderName.test(path.basename(document.uri.fsPath))) return undefined;
         const index = ['index.ts', 'index.tsx'].map(name => path.join(path.dirname(document.uri.fsPath), name)).find(file => fs.existsSync(file));
         if (!index) return undefined;
@@ -351,7 +354,7 @@ export class OakNativeTypeScriptService implements vscode.Disposable {
         const version = document.version;
         const generation = this.generation;
         return connection.session.withSnapshot(openFiles, entries, async (base, api) => {
-            if (document.isClosed || document.version !== version || generation !== this.generation) return undefined;
+            if (token?.isCancellationRequested || document.isClosed || document.version !== version || generation !== this.generation) return undefined;
             if ([...this.prepared.values()].some(prepared => prepared.base !== base)) await this.clearPrepared();
             const key = document.uri.toString();
             let prepared = this.prepared.get(key);
@@ -389,9 +392,10 @@ export class OakNativeTypeScriptService implements vscode.Disposable {
                     debugRuntime.writeOakRenderDebugArtifacts({ render, virtualFileName: render.fileName.replace(/\.tsx$/iu, '.__oak_render.tsx') });
                 }
             }
-            if (document.isClosed || document.version !== version || generation !== this.generation) return undefined;
-            return action(prepared, connection.modules);
-        });
+            if (token?.isCancellationRequested || document.isClosed || document.version !== version || generation !== this.generation) return undefined;
+            const result = await action(prepared, connection.modules);
+            return token?.isCancellationRequested || document.isClosed || document.version !== version || generation !== this.generation ? undefined : result;
+        }, token);
     }
 
     private schedule(document: vscode.TextDocument): void {
@@ -464,7 +468,7 @@ export class OakNativeTypeScriptService implements vscode.Disposable {
         return { source, checker: project.checker, projectRoot, receiver: 'render' as const };
     }
 
-    private hover(document: vscode.TextDocument, position: vscode.Position) {
+    private hover(document: vscode.TextDocument, position: vscode.Position, token?: vscode.CancellationToken) {
         return this.analyze(document, async (prepared, { ast, compiler }) => {
             const { project, source, render, i18n, api } = prepared;
             const offset = document.offsetAt(position);
@@ -486,10 +490,10 @@ export class OakNativeTypeScriptService implements vscode.Disposable {
             const range = render.sourceMap.toSourceRange(node.getStart(source), node.getWidth(source));
             return new vscode.Hover(new vscode.MarkdownString().appendCodeblock(text, 'typescript'), range
                 ? new vscode.Range(document.positionAt(range.start), document.positionAt(range.end)) : undefined);
-        });
+        }, token);
     }
 
-    private completion(document: vscode.TextDocument, position: vscode.Position) {
+    private completion(document: vscode.TextDocument, position: vscode.Position, token?: vscode.CancellationToken) {
         return this.analyze(document, async prepared => {
             const { project, render, i18n } = prepared;
             const translated = i18n.getCompletions(this.i18nOptions(prepared), render.sourceMap.toGeneratedOffset(document.offsetAt(position)));
@@ -503,18 +507,39 @@ export class OakNativeTypeScriptService implements vscode.Disposable {
             }
             const result = await project.languageService.getCompletionsAtPosition(render.fileName, render.sourceMap.toGeneratedOffset(document.offsetAt(position)), { includeSymbol: true });
             if (!result) return undefined;
+            const word = document.getWordRangeAtPosition(position);
             return new vscode.CompletionList(result.entries.map(entry => {
-                const item = new vscode.CompletionItem(entry.name, entry.kind === undefined ? vscode.CompletionItemKind.Property : entry.kind - 1);
+                const item = new vscode.CompletionItem(entry.labelDetails
+                    ? { label: entry.name, detail: entry.labelDetails.detail, description: entry.labelDetails.description } : entry.name,
+                    entry.kind === undefined ? vscode.CompletionItemKind.Property : entry.kind - 1);
+                item.range = word || new vscode.Range(position, position);
                 item.insertText = entry.insertText;
                 item.sortText = entry.sortText;
                 item.filterText = entry.filterText;
                 item.detail = entry.detail;
+                this.completionRequests.set(item, { document, position, version: document.version, name: entry.name });
                 return item;
             }), result.isIncomplete);
-        });
+        }, token);
     }
 
-    private definition(document: vscode.TextDocument, position: vscode.Position) {
+    private async resolveCompletion(item: vscode.CompletionItem, token: vscode.CancellationToken) {
+        const request = this.completionRequests.get(item);
+        if (!request || request.document.isClosed || request.document.version !== request.version) return item;
+        const documentation = await this.analyze(request.document, async ({ project, render }) => {
+            const result = await project.languageService.getCompletionsAtPosition(render.fileName,
+                render.sourceMap.toGeneratedOffset(request.document.offsetAt(request.position)), { includeSymbol: true });
+            const entry = result?.entries.find(entry => entry.name === request.name);
+            if (entry?.symbol && !token.isCancellationRequested) {
+                return entry.symbol.getDocumentationComment(project.checker);
+            }
+        }, token);
+        if (documentation !== undefined && !token.isCancellationRequested && !request.document.isClosed
+            && request.document.version === request.version) item.documentation = new vscode.MarkdownString(documentation);
+        return item;
+    }
+
+    private definition(document: vscode.TextDocument, position: vscode.Position, token?: vscode.CancellationToken) {
         return this.analyze(document, async (prepared, { ast, compiler }) => {
             const { project, source, render, i18n, api } = prepared;
             const translation = await i18n.getHover(api, this.i18nOptions(prepared), render.sourceMap.toGeneratedOffset(document.offsetAt(position)));
@@ -576,10 +601,10 @@ export class OakNativeTypeScriptService implements vscode.Disposable {
                 result.push(new vscode.Location(target.uri, new vscode.Range(target.positionAt(range.start), target.positionAt(range.end))));
             }
             return result;
-        });
+        }, token);
     }
 
-    private signature(document: vscode.TextDocument, position: vscode.Position) {
+    private signature(document: vscode.TextDocument, position: vscode.Position, token?: vscode.CancellationToken) {
         return this.analyze(document, async ({ project, source, render }, { ast }) => {
             const offset = render.sourceMap.toGeneratedOffset(document.offsetAt(position));
             let node: Node | undefined = ast.getTokenAtPosition(source, Math.max(0, offset - 1));
@@ -601,7 +626,7 @@ export class OakNativeTypeScriptService implements vscode.Disposable {
             help.activeSignature = 0;
             help.activeParameter = node.arguments.filter(argument => argument.end < offset).length;
             return help;
-        });
+        }, token);
     }
 
     dispose(): void {

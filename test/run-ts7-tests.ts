@@ -18,6 +18,16 @@ async function main() {
     fs.mkdirSync(ordinary, { recursive: true });
     fs.writeFileSync(path.join(ordinary, 'index.ts'), 'export default {};');
     fs.writeFileSync(path.join(ordinary, 'web.tsx'), 'const ordinary: number = "bad"; export default ordinary;');
+    fs.writeFileSync(path.join(workspace, 'src/components/renderProbe/importProbe.ts'), '/** Native import documentation. */ export const OakNativeImportProbe = 1;');
+    const declarationComponent = path.join(workspace, 'node_modules/declaration-general/components/example');
+    fs.mkdirSync(declarationComponent, { recursive: true });
+    fs.writeFileSync(path.join(declarationComponent, '../../package.json'), JSON.stringify({ name: 'declaration-general', version: '1.0.0' }));
+    fs.writeFileSync(path.join(declarationComponent, 'index.d.ts'), 'declare const component: unknown; export default component;');
+    fs.writeFileSync(path.join(declarationComponent, 'web.d.ts'), 'export default function Render(props: { data: { declarationCount: number }; methods: { submit(): void } }): unknown;');
+    const declarationReuse = path.join(workspace, 'src/components/declarationReuse');
+    fs.mkdirSync(declarationReuse, { recursive: true });
+    fs.writeFileSync(path.join(declarationReuse, 'index.ts'), 'import OakComponent from "declaration-general/components/example/index"; export default OakComponent;');
+    fs.writeFileSync(path.join(declarationReuse, 'web.pc.tsx'), 'export default function Render(props) { return props.data.missingDeclaration; }');
     // Actual TS5 workspace dependency; the editor must still use the native TS7 SDK.
     fs.symlinkSync(path.join(root, 'node_modules/typescript'), path.join(workspace, 'node_modules/typescript'), 'junction');
     let workspaceArgument = workspace;

@@ -11,6 +11,30 @@ import {
     showTypeScriptCompatibilityWarning,
 } from '../src/support/typescript-compatibility';
 import { supportsNativeTypeScriptSDK } from '../src/support/native-typescript-session';
+import { NativeTypeScriptSession } from '../src/support/native-typescript-session';
+
+test('Native session skips cancelled queued work and discards an in-flight cancelled result', async () => {
+    const overlay = {};
+    const sdk = { isCurrent: () => true };
+    const Session = NativeTypeScriptSession as unknown as new (...args: unknown[]) => NativeTypeScriptSession;
+    const session = new Session({}, sdk, () => undefined);
+    Object.assign(session, { overlay, preparedRevision: 0 });
+    const token = { isCancellationRequested: false };
+    let release!: () => void;
+    let started!: () => void;
+    const begun = new Promise<void>(resolve => { started = resolve; });
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const running = session.withSnapshot([], [], async () => { started(); await gate; return 'obsolete'; }, token);
+    await begun;
+    const queuedToken = { isCancellationRequested: false };
+    const queued = session.withSnapshot([], [], async () => assert.fail('Cancelled queued request ran'), queuedToken);
+    queuedToken.isCancellationRequested = true;
+    token.isCancellationRequested = true;
+    release();
+    assert.equal(await running, undefined);
+    assert.equal(await queued, undefined);
+    assert.equal(await session.withSnapshot([], [], async () => 'current'), 'current');
+});
 
 function createVscode({
     legacyTsgo = false,

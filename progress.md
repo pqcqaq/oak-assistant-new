@@ -1,5 +1,12 @@
 # oak-assistant 进度记录
 
+## 2026-12-04：TS7 全链路差异修复验收
+
+- Native providers 和 session 贯穿取消，取消排队工作、丢弃在途结果；异步结果通过文档版本/代际校验，补全说明在验证后修改候选。补全支持 labelDetails、普通词范围及 symbol 可用时的说明。
+- 隔离完整多根 VS Code 1.129 Host 通过，SDK 7.1.0-dev.20261202.1，覆盖 XML/WXML、Render、i18n、实体、LESS/SCSS、源码/声明复用、未保存修改及清理。props 首次 hover 227.5ms、warm 中位数 2.2ms/最大 68.4ms。
+- 最后 API Host 固定自动导入 symbol 缺失限制、取消、过期补全详情及共享规则差分；插件 build 与完整契约 254/254（9.91s）通过，最终改动后 build/API Host 也通过。
+- domain 18/18、旧路径 28/28、CLI 19/19 及构建通过。完整状态和限制见 ../oak-cli/docs/ts7-build-status.md 与 ../oak-cli/docs/ts7-parity-audit-2026-12-04.md。未改变最低 7.1 门槛、版本或用户安装扩展，未提交/推送/发布。
+
 ## 2026-12-04：TS7.0.2 放宽边界核验
 
 - 按本机版本尝试真实 VS Code TS7 Host：Host 加载实际 `7.0.2` 后，在最低版本断言处按预期拒绝，命令退出码 1。该结果只证明门槛有效，不代表 7.0.2 功能通过。

@@ -69,6 +69,8 @@ export async function run() {
     const completionPosition = document.positionAt(document.getText().indexOf('data.count') + 'data.'.length);
     const completions = await vscode.commands.executeCommand<vscode.CompletionList>('vscode.executeCompletionItemProvider', document.uri, completionPosition, undefined, 10);
     assert.ok(completions.items.some(item => item.label === 'streamEvents'));
+    const streamCompletion = completions.items.find(item => item.label === 'streamEvents')!;
+    assert.ok(streamCompletion.range, 'Native completions must replace the complete existing identifier');
     const defs = await vscode.commands.executeCommand<Array<vscode.Location | vscode.LocationLink>>('vscode.executeDefinitionProvider', document.uri, document.positionAt(document.getText().indexOf('streaming') + 2));
     assert.ok(defs.some(def => {
         const uri = 'uri' in def ? def.uri : def.targetUri;
@@ -180,6 +182,15 @@ export async function run() {
     const reusedDefinitions = await vscode.commands.executeCommand<Array<vscode.Location | vscode.LocationLink>>('vscode.executeDefinitionProvider', reused.uri, reused.positionAt(reused.getText().indexOf('reusedCount') + 1));
     assert.ok(reusedDefinitions.some(def => /src[\\/]components[\\/]reusable[\\/]index.ts$/u.test(('uri' in def ? def.uri : def.targetUri).fsPath)));
     console.log('PASS reused component props and original-source definitions');
+    const declarationRender = await vscode.workspace.openTextDocument(path.join(root, 'src/components/declarationReuse/web.pc.tsx'));
+    await vscode.window.showTextDocument(declarationRender);
+    const declarationHover = hoverText(await vscode.commands.executeCommand<vscode.Hover[]>('vscode.executeHoverProvider',
+        declarationRender.uri, declarationRender.positionAt(declarationRender.getText().indexOf('props') + 1)));
+    assert.match(declarationHover, /declarationCount: number/);
+    const declarationErrors = await until(() => diagnostics(declarationRender), entries => entries.some(entry => entry.code === 2339), 'Declaration-only reused Render');
+    assert.ok(declarationErrors.some(entry => declarationRender.getText(entry.range) === 'missingDeclaration'));
+    assert.equal(declarationErrors.some(entry => entry.code === 7006), false);
+    console.log('PASS declaration-only reused component injection');
     const nestedIndex = await vscode.workspace.openTextDocument(path.join(root, 'projects/alpha/src/components/renderProbe/index.ts'));
     const nestedSource = nestedIndex.getText();
     const indexDefinitions = await vscode.commands.executeCommand<Array<vscode.Location | vscode.LocationLink>>('vscode.executeDefinitionProvider', nestedIndex.uri, nestedIndex.positionAt(nestedIndex.getText().indexOf("'shared'") + 2));

@@ -118,6 +118,30 @@ export async function run() {
         const completions = await project.languageService.getCompletionsAtPosition(fileName, injected.indexOf('data.count') + 5, { includeSymbol: true });
         assert.ok(completions.entries.some(item => item.name === 'streamEvents'));
         assert.ok(completions.entries.find(item => item.name === 'streamEvents').symbol);
+        const autoImportText = injected + '\nOakNativeImport';
+        const importSnapshot = await derived.update({
+            fileSystem: createFileSystemLayer([
+                [fileName, autoImportText],
+            ]),
+            openFiles: [fileName], ensurePrograms: true, prepareAutoImports: fileName,
+            userPreferences: { includeCompletionsForModuleExports: true },
+        });
+        try {
+            const importProject = await importSnapshot.getDefaultProjectForFile(fileName);
+            const candidates = await importProject.languageService.getCompletionsAtPosition(fileName, autoImportText.length, { includeSymbol: true });
+            const candidate = candidates?.entries.find(entry => entry.name === 'OakNativeImportProbe');
+            assert.ok(candidate, 'Prepared Native snapshot must return the exported candidate');
+            // Characterize SDK capability separately from member completion parity.
+            // The tested SDK returns the candidate but omits its import symbol.
+            if (candidate.symbol) {
+                assert.match(await candidate.symbol.getDocumentationComment(importProject.checker), /Native import documentation/);
+                const edits = await importProject.languageService.getImportAdderEdits(fileName, [{ kind: 'importSymbol', symbol: candidate.symbol }]);
+                assert.ok(edits.some(edit => /import.*OakNativeImportProbe.*importProbe/.test(edit.newText)));
+                console.log('Native auto-import capability: candidate, symbol and import edits available');
+            } else {
+                console.log('LIMITATION Native auto-import: candidate available, symbol/import edits unavailable through completion API');
+            }
+        } finally { await importSnapshot.dispose(); }
         const symbol = await project.checker.getSymbolAtLocation(count);
         const declaration = await symbol.valueDeclaration.resolve();
         assert.equal(declaration.getText(), 'count: number;');
@@ -169,6 +193,20 @@ export async function run() {
         try {
             assert.equal(await session.withSnapshot([fileName], [[fileName, injected]], inspectCount), 'number');
             assert.equal(await session.withSnapshot([fileName], [[fileName, injected]], inspectCount), 'number');
+            const cancelled = new vscode.CancellationTokenSource();
+            cancelled.cancel();
+            assert.equal(await session.withSnapshot([fileName], [], async () => assert.fail('Cancelled analysis ran'), cancelled.token), undefined);
+            let release!: () => void;
+            const gate = new Promise<void>(resolve => { release = resolve; });
+            const queuedCancellation = new vscode.CancellationTokenSource();
+            const blocker = session.withSnapshot([fileName], [[fileName, injected]], async () => { await gate; return 'active'; });
+            const queued = session.withSnapshot([fileName], [], async () => assert.fail('Queued cancelled analysis ran'), queuedCancellation.token);
+            queuedCancellation.cancel();
+            release();
+            assert.equal(await blocker, 'active');
+            assert.equal(await queued, undefined);
+            cancelled.dispose();
+            queuedCancellation.dispose();
             const changed = injected.replace('count: number;', 'count: string;');
             assert.equal(await session.withSnapshot([fileName], [[fileName, changed]], inspectCount), 'string');
             await assert.rejects(session.withSnapshot([fileName], [], async () => { throw new Error('probe failure'); }), /probe failure/);
@@ -197,6 +235,28 @@ export async function run() {
             console.log('PASS native shared entity rules: invalid attribute and positive schema');
         } finally { await entitySnapshot.dispose(); }
         const output = vscode.window.createOutputChannel('Oak native Host');
+        // Simulate analysis invalidation after documentation was fetched: resolve must not mutate the item.
+        for (const current of [false, true]) {
+            const item = new vscode.CompletionItem('streamEvents');
+            const requests = new WeakMap([[item, { document, position: new vscode.Position(0, 0), version: document.version, name: 'streamEvents' }]]);
+            const resolver = Object.assign(Object.create(OakNativeTypeScriptService.prototype), {
+                completionRequests: requests,
+                analyze: async (_document, action) => {
+                    const result = await action({
+                        project: { checker: {}, languageService: { getCompletionsAtPosition: async () => ({ entries: [{
+                            name: 'streamEvents', symbol: { getDocumentationComment: async () => 'Event documentation' },
+                        }] }) } },
+                        render: { fileName, sourceMap: { toGeneratedOffset: value => value } },
+                    });
+                    return current ? result : undefined;
+                },
+            }) as { resolveCompletion(item: vscode.CompletionItem, token: vscode.CancellationToken): Promise<vscode.CompletionItem> };
+            const cancellation = new vscode.CancellationTokenSource();
+            try { await resolver.resolveCompletion(item, cancellation.token); }
+            finally { cancellation.dispose(); }
+            assert.equal((item.documentation as vscode.MarkdownString | undefined)?.value, current ? 'Event documentation' : undefined);
+        }
+        console.log('PASS completion details discard stale analysis results');
         const service = new OakNativeTypeScriptService(extension, output);
         try {
             const hovers = await vscode.commands.executeCommand<vscode.Hover[]>('vscode.executeHoverProvider', document.uri,

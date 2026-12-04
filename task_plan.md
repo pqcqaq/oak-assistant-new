@@ -1,5 +1,12 @@
 # TypeScript 7.1 编辑器兼容实现
 
+## 2026-12-04 TS7 差异修复验收
+
+- [completed] provider 取消贯穿、排队取消与在途过期结果丢弃、文档版本校验。
+- [completed] 补全 labelDetails/范围/说明，过期详情不修改候选；共享 CLI 声明组件复用接通。
+- [completed] 插件 build、契约 254/254、隔离完整多根 Host 与 API Host 通过。
+- [completed] 编译链 domain 18/18、CLI 19/19，边界与证据落在 ../oak-cli/docs/ts7-parity-audit-2026-12-04.md；旧条目为历史状态，未提交或发布。
+
 ## 2026-12-03 TS7 构建与开发检查
 
 - [in_progress] 为 `oak-cli --ts7` 建立真实命令行回归，覆盖默认路径、注入、声明输出和 watch。
