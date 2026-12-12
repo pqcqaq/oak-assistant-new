@@ -3,6 +3,7 @@
         "target": "ES2022",
         "module": "CommonJS",
         "moduleResolution": "Node",
+        "paths": { "vscode-jsonrpc": ["./node_modules/vscode-jsonrpc/lib/node/main.d.ts"] },
         "rootDir": ".",
         "outDir": "dist",
         "sourceMap": true,

@@ -13,3 +13,4 @@ dist/typescript-plugin/**
 dist/extension.test.js
 dist/scripts/**
 dist/test/**
+dist/src/adapters/zed/**

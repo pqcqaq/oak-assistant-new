@@ -6,7 +6,7 @@
 
 Oak Assistant 是面向 Oak 项目的 VS Code 编辑器扩展。它为 `src/entities/*.ts` 提供即时 Schema 语义诊断，并为 `index.xml`、`index.wxml` 以及 Oak 页面/组件目录中的 WXML 模板提供语法高亮、诊断、补全、悬浮、跳转、格式化和 TypeScript 级别的模板智能提示。它也为 Web、Web PC、Native 和 Desktop Render 提供 props、LESS/SCSS 和 i18n 智能能力。
 
-当前项目是独立维护和发布的 Oak Assistant 插件，扩展市场 ID 为 `oak-team.oak-assistant-new`，显示名为 `Oak Assistant (oak-team)`，当前版本为 `4.1.0`。VSIX 内置与发布时一致的 Oak CLI 编译 runtime；安装后的编辑器不会动态依赖用户机器上的 Oak CLI 版本。
+当前项目是独立维护和发布的 Oak Assistant 插件，扩展市场 ID 为 `oak-team.oak-assistant-new`，显示名为 `Oak Assistant (oak-team)`，源码版本为 `4.1.1`。VSIX 内置与发布时一致的 Oak CLI 编译 runtime；安装后的编辑器不会动态依赖用户机器上的 Oak CLI 版本。
 
 ### 当前版本重点
 
@@ -19,7 +19,7 @@ Oak Assistant 是面向 Oak 项目的 VS Code 编辑器扩展。它为 `src/enti
 
 Oak Assistant is the official VS Code extension for Oak projects. It provides immediate Entity Schema diagnostics, WXML/XML language features, TypeScript-backed template checking, Render props inference, CSS Module type injection, i18n navigation, and Oak component scaffolding.
 
-The extension is published as `oak-team.oak-assistant-new` with the display name `Oak Assistant (oak-team)`. The current version is `4.1.0` and bundles the Oak CLI compiler runtime used by the editor, so an installed VSIX does not dynamically load an arbitrary Oak CLI version from the workspace or a sibling checkout.
+The extension is published as `oak-team.oak-assistant-new` with the display name `Oak Assistant (oak-team)`. The source version is `4.1.1` and bundles the Oak CLI compiler runtime used by the editor, so an installed VSIX does not dynamically load an arbitrary Oak CLI version from the workspace or a sibling checkout.
 
 Current capabilities include recursive source reuse from published `src/components/**/index.ts`, precise Web/Web PC/Native/Desktop Render contracts with explicit `data`/`properties` aliases preserved, LESS and Sass selector scopes, locale diagnostics and JSON navigation, SchemaBuilder-style entity diagnostics, WXML `wx:key` and tag/resource checks, the guided `Create Oak Component` command, and an Explorer migration command that converts legacy page `index.json` files into typed `index.config.ts` files without deleting the source JSON, plus an Explorer command that splits a TypeScript module into web/mp/native/backend platform files under either a barrel directory or a flat-suffix layout while preserving type checking. Reused Render contracts are generated beside the consuming wrapper, while definitions and source maps still target the final reused source.
 
@@ -262,6 +262,33 @@ code --install-extension .\oak-assistant-new-4.1.0.vsix --force
 发布到 VS Code Marketplace 前配置 `VSCE_PAT`，然后执行 `npm run publish:marketplace`。该命令复用与本地打包相同的 staging 流程，先生成完整 VSIX，再以 `oak-team.oak-assistant-new` 身份发布。
 
 VSIX 使用临时 staging 目录，包含扩展运行文件、生产依赖、`@xuchangzju/oak-cli` 公共 WXML/Render/componentReuse/LESS/Sass runtime 快照、语法文件和语言包；完整 Oak CLI、测试、`.vscode-test`、`package-lock.json`、构建脚本和项目进度文档不会进入安装包。无论工作区如何组织，运行时都固定使用该 VSIX 内置版本。
+
+## Zed 适配预览
+
+Windows x64 用户可从 [GitHub Releases](https://github.com/pqcqaq/oak-assistant-new/releases/tag/v4.1.1) 下载 `oak-assistant-zed-4.1.1-win32-x64.zip`。关闭 Zed，将 ZIP 中的 `extensions` 文件夹合并到 `%LOCALAPPDATA%\Zed\`，保留其他扩展。重新打开 Zed，按下方示例合并项目配置。ZIP 已包含扩展、XML 语法和语言服务器，运行时需要 Node.js。独立的 `.tar.gz` 供扩展自动下载使用。
+
+Zed 和 VS Code 共用 Oak 的 Render、模板分析及打包时选定的 Oak CLI runtime。Zed 语言服务器使用一个 TypeScript 7.1 子进程提供普通 TypeScript 请求和 Oak 注入。项目可以继续使用原有 TypeScript 编译配置。
+
+`npm run package:editors` 生成 VSIX 和当前系统架构的 Zed 语言服务器归档。Zed 扩展源码在 `adapters/zed`，用 `cargo +stable build --locked --manifest-path adapters/zed/Cargo.toml --target wasm32-wasip2 --release` 构建 WASM。Rust 扩展按版本从发布附件查找语言服务器归档。本地开发时可将归档解包到测试 profile 的 `extensions/work/oak-assistant/oak-language-server-<版本>-<平台>-<架构>`，并在 Zed 中从 `adapters/zed` 加载开发扩展。
+
+在 Oak 项目的 `.zed/settings.json` 中启用 TS/TSX 接入，并为旧命名的模板设置文件关联。
+
+```json
+{
+  "file_types": {
+    "Oak WXML": ["**/src/components/**/index.xml", "**/src/pages/**/index.xml"],
+    "Oak AXML": ["**/src/components/**/index.ali.xml", "**/src/pages/**/index.ali.xml"]
+  },
+  "languages": {
+    "TypeScript": { "language_servers": ["oak-assistant", "!vtsls", "!typescript-language-server", "..."] },
+    "TSX": { "language_servers": ["oak-assistant", "!vtsls", "!typescript-language-server", "..."] },
+    "Oak WXML": { "semantic_tokens": "full" },
+    "Oak AXML": { "semantic_tokens": "full" }
+  }
+}
+```
+
+`.wxml` 和 `.axml` 由扩展注册，使用 Tree-sitter 做语法着色，Oak 语言服务补充语义 token。Windows Zed 1.32.0 的真实 Host 测试覆盖 WASM 启动、包内语言服务、Render/LESS 和 WXML 类型诊断。补全、悬浮、跳转和 TS/WXML 语义 token 另由真实 TS7 协议测试覆盖。创建组件、转换旧页面配置和平台迁移通过 [终端或 Zed 项目任务](docs/zed-authoring.md) 执行。VS Code 的右键菜单、QuickPick 和专有装饰仍由 VS Code adapter 提供。
 
 ## 故障排查
 

@@ -1,5 +1,19 @@
 # TypeScript 7.1 编辑器兼容实现
 
+## 2026-12-12 Zed 扩展开发
+
+- [completed] 用真实子进程固定协议测试，实现单 TS7.1 进程的 LSP 转发。
+- [completed] 抽取 Native Render 和模板分析供两端复用，接入项目操作命令行入口。
+- [completed] 构建 Zed WASM、VSIX 和 Zed 运行时归档，验证归档可独立运行。
+- [completed] 验收 Windows Zed 1.32.0 的 WASM 启动、XML grammar、Render/LESS 和 WXML 类型诊断，以及 TS7 Native VS Code 多根 Host。
+- [documented] Zed 的项目操作用终端或 Tasks。诊断和语法加载已做真实 Zed Host 验收，补全、悬浮与跳转目前以协议测试为证据。macOS/Linux 和远程发行附件交付待对应平台验证。
+
+## 2026-12-12 Zed 扩展可行性审计
+
+- [completed] 从清单、激活入口、provider 及 TypeScript 服务清点能力与调用。
+- [completed] 核对本地 Zed 0.8.0 扩展 ABI、LSP 客户端、TypeScript 配置和 UI 能力。
+- [completed] 完成 TS7.1 同进程 LSP/SDK 探针，记录逐项结论、VS Code API 清单与 Host 验收范围。
+
 ## 2026-12-04 TS7 差异修复验收
 
 - [completed] provider 取消贯穿、排队取消与在途过期结果丢弃、文档版本校验。

@@ -1,0 +1,13 @@
+name = "Oak AXML"
+grammar = "xml"
+path_suffixes = ["axml"]
+block_comment = { start = "<!--", prefix = "", end = "-->", tab_size = 0 }
+word_characters = ["-", ":"]
+completion_query_characters = ["-", ":"]
+brackets = [
+    { start = "{", end = "}", close = true, newline = true },
+    { start = "[", end = "]", close = true, newline = true },
+    { start = "(", end = ")", close = true, newline = true },
+    { start = "\"", end = "\"", close = true, newline = false, not_in = ["comment", "string"] },
+]
+autoclose_before = ">})"

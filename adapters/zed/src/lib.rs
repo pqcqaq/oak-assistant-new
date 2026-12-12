@@ -1,0 +1,85 @@
+use std::fs;
+use std::path::Path;
+use zed_extension_api::{self as zed, LanguageServerId, Result};
+
+const SERVER_VERSION: &str = "4.1.1";
+
+struct OakAssistant {
+    server_path: Option<String>,
+}
+
+impl OakAssistant {
+    fn server_path(&mut self, language_server_id: &LanguageServerId) -> Result<String> {
+        if let Some(path) = &self.server_path {
+            if fs::metadata(path).is_ok_and(|metadata| metadata.is_file()) {
+                return Ok(path.clone());
+            }
+        }
+
+        let (os, arch) = zed::current_platform();
+        let platform = match os {
+            zed::Os::Windows => "win32",
+            zed::Os::Mac => "darwin",
+            zed::Os::Linux => "linux",
+        };
+        let architecture = match arch {
+            zed::Architecture::X8664 => "x64",
+            zed::Architecture::Aarch64 => "arm64",
+            zed::Architecture::X86 => return Err("Oak language server does not support 32-bit x86".to_string()),
+        };
+        let archive = format!("oak-language-server-{SERVER_VERSION}-{platform}-{architecture}.tar.gz");
+        let directory = format!("oak-language-server-{SERVER_VERSION}-{platform}-{architecture}");
+        let path = format!("{directory}/dist/src/adapters/zed/server.js");
+        if !Path::new(&path).is_file() {
+            zed::set_language_server_installation_status(language_server_id, &zed::LanguageServerInstallationStatus::Downloading);
+            let url = format!("https://github.com/pqcqaq/oak-assistant-new/releases/download/v{SERVER_VERSION}/{archive}");
+            zed::download_file(&url, &directory, zed::DownloadedFileType::GzipTar)?;
+            zed::set_language_server_installation_status(language_server_id, &zed::LanguageServerInstallationStatus::None);
+        }
+        if !fs::metadata(&path).is_ok_and(|metadata| metadata.is_file()) {
+            return Err(format!("Oak language server archive did not contain '{path}'"));
+        }
+        let absolute = std::env::current_dir().map_err(|error| error.to_string())?.join(path);
+        let server = absolute.to_string_lossy().into_owned();
+        self.server_path = Some(server.clone());
+        Ok(server)
+    }
+}
+
+impl zed::Extension for OakAssistant {
+    fn new() -> Self {
+        Self { server_path: None }
+    }
+
+    fn language_server_command(
+        &mut self,
+        language_server_id: &LanguageServerId,
+        worktree: &zed::Worktree,
+    ) -> Result<zed::Command> {
+        let server = self.server_path(language_server_id)?;
+        let node = match worktree.which("node") {
+            Some(path) => path,
+            None => zed::node_binary_path()?,
+        };
+        Ok(zed::Command {
+            command: node,
+            args: vec![server, "--stdio".to_string()],
+            env: Default::default(),
+        })
+    }
+
+    fn label_for_completion(
+        &self,
+        _language_server_id: &LanguageServerId,
+        completion: zed::lsp::Completion,
+    ) -> Option<zed::CodeLabel> {
+        let label = completion.label;
+        Some(zed::CodeLabel {
+            filter_range: (0..label.len()).into(),
+            spans: vec![zed::CodeLabelSpan::code_range(0..label.len())],
+            code: label,
+        })
+    }
+}
+
+zed::register_extension!(OakAssistant);

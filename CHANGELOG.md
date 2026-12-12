@@ -6,6 +6,16 @@ Oak Assistant 的重要变更均同时使用英文和中文记录。
 
 ## [Unreleased]
 
+## [4.1.1] - 2026-12-12
+
+### English
+
+- First Windows x64 Zed preview of Oak Assistant (oak-team). The extension shares Oak CLI analysis with VS Code and uses TypeScript 7.1 for Render, template and style checks. Enable TypeScript and TSX in project settings.
+
+### 中文
+
+- 首次发布 Oak Assistant (oak-team) 的 Zed Windows x64 预览版。与 VS Code 共用 Oak CLI 分析逻辑，使用 TypeScript 7.1 检查 Render、模板和样式。TS 与 TSX 需在项目配置中启用。
+
 ## [4.1.0] - 2026-11-03
 
 ### English

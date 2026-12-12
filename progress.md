@@ -1,5 +1,19 @@
 # oak-assistant 进度记录
 
+## 2026-12-12 Zed 适配开发
+
+- 分派共享分析、语言服务器和 Zed 扩展任务。合并后由主控验证单 TS7.1 子进程、Render 与模板共享逻辑，以及两个编辑器的打包入口。
+- Zed 扩展子任务因 PATH 中缺少 CLI 误用了安装器。安装器已停止，核实本机 Zed 1.32.0 CLI 位于 `D:/Software/Zed/bin/zed.exe`。探针要求显式指定现有 CLI 路径。
+- `npm run package:editors` 产出 VSIX 与 Windows x64 Zed 语言服务器归档。解包后的归档通过真实 TS7.1 协议测试，完整契约通过 255 项。`wasm32-wasip2` Rust 扩展构建通过。
+- 隔离 VS Code 常规、TS7 fallback 与 TS7.1 Native 多根 Host 通过。完整契约通过 261 项，包括真实 TS7 协议的 Render、WXML 复用和普通 TS/WXML 语义 token。
+- Zed 1.32.0 已在隔离 profile 通过 WASM 启动测试，实际收到 Render/LESS 与 WXML 的 TS2339。首次扫描会重载已发现扩展，测试先完成该 profile 的扩展索引再打开文件。验收关闭测试 PID 及其子进程，保留用户实例。
+
+## 2026-12-12 Zed 扩展可行性审计
+
+- 对照 Oak Assistant `56359a3` 与本地 Zed `7d0c075aec`。PowerShell 批处理包装转发多行参数失败，改为直接调用 apply_patch 对应可执行文件。
+- 运行 Windows 本机 TS7.1 beta stdio LSP 探针，普通 hover 和 Native API 快照均读到只通过 LSP 打开的未保存内容。初次 JSON-RPC 引用缺实际入口，之后补齐入口和 `--stdio` 后通过。
+- 交付 `docs/zed-extension-feasibility-2026-12-12.md`。主要依据为本地源码、vtsls 官方配置和 TS7.1 真实协议探针。VS Code 扩展源码和 Zed checkout 保持原样，本次只写审计文档。
+
 ## 2026-12-04：TS7 全链路差异修复验收
 
 - Native providers 和 session 贯穿取消，取消排队工作、丢弃在途结果；异步结果通过文档版本/代际校验，补全说明在验证后修改候选。补全支持 labelDetails、普通词范围及 symbol 可用时的说明。

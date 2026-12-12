@@ -39,9 +39,6 @@ const packageJson = JSON.parse(
 ) as PackageManifest;
 const outputFileName = `${packageJson.name}-${packageJson.version}.vsix`;
 const outputPath = path.join(projectRoot, outputFileName);
-const stagingRoot = fs.mkdtempSync(
-    path.join(os.tmpdir(), 'oak-assistant-vsix-')
-);
 
 const projectEntries = [
     '.vscodeignore',
@@ -57,7 +54,7 @@ const projectEntries = [
     'syntaxes',
 ];
 
-function copyEntry(relativePath: string, options: CopyEntryOptions = {}) {
+function copyEntry(stagingRoot: string, relativePath: string, options: CopyEntryOptions = {}) {
     const source = path.join(projectRoot, relativePath);
     const target = path.join(stagingRoot, relativePath);
     fs.cpSync(source, target, {
@@ -67,7 +64,7 @@ function copyEntry(relativePath: string, options: CopyEntryOptions = {}) {
     });
 }
 
-function stageTypeScriptServerPlugin() {
+function stageTypeScriptServerPlugin(stagingRoot: string) {
     const pluginRoot = path.join(
         stagingRoot,
         'node_modules',
@@ -124,7 +121,7 @@ function resolveOakCliRoot(): string {
     return root;
 }
 
-function stageOakCliRuntime(): OakCliPackageManifest {
+function stageOakCliRuntime(stagingRoot: string): OakCliPackageManifest {
     const oakCliRoot = resolveOakCliRoot();
     const oakCliManifest = JSON.parse(
         fs.readFileSync(path.join(oakCliRoot, 'package.json'), 'utf8')
@@ -145,6 +142,7 @@ function stageOakCliRuntime(): OakCliPackageManifest {
         ['lib', 'vscode', 'miniProgramShared'],
         ['lib', 'vscode', 'renderTypeScript'],
         ['lib', 'vscode', 'componentReuse'],
+        ['lib', 'compiler', 'projectOptions.js'],
         ['lib', 'shared', 'mini-program.js'],
         ['lib', 'shared', 'mini-program.d.ts'],
     ];
@@ -222,23 +220,25 @@ function stageOakCliRuntime(): OakCliPackageManifest {
     return oakCliManifest;
 }
 
+function packageVsix() {
+const stagingRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'oak-assistant-vsix-'));
 try {
-    projectEntries.forEach((entry) => copyEntry(entry));
+    projectEntries.forEach((entry) => copyEntry(stagingRoot, entry));
     const developmentOakCliRoot = path.join(
         projectRoot,
         'node_modules',
         '@xuchangzju',
         'oak-cli'
     );
-    copyEntry('node_modules', {
+    copyEntry(stagingRoot, 'node_modules', {
         dereference: true,
         filter: (source) => (
             source !== developmentOakCliRoot
             && !source.startsWith(`${developmentOakCliRoot}${path.sep}`)
         ),
     });
-    stageTypeScriptServerPlugin();
-    const oakCliManifest = stageOakCliRuntime();
+    stageTypeScriptServerPlugin(stagingRoot);
+    const oakCliManifest = stageOakCliRuntime(stagingRoot);
 
     const stagingScripts = {
         ...(packageJson.scripts as Record<string, string> | undefined),
@@ -309,3 +309,8 @@ try {
 } finally {
     fs.rmSync(stagingRoot, { recursive: true, force: true });
 }
+}
+
+if (require.main === module) packageVsix();
+
+export { stageOakCliRuntime, stageTypeScriptServerPlugin };

@@ -2,7 +2,7 @@
     "name": "oak-assistant-new",
     "displayName": "Oak Assistant (oak-team)",
     "description": "%extension.description%",
-    "version": "4.1.0",
+    "version": "4.1.1",
     "publisher": "oak-team",
     "license": "GPL-3.0-or-later",
     "icon": "assets/oak_tree.png",
@@ -35,7 +35,10 @@
         "postcss-selector-parser": "^6.1.2",
         "sass": "1.101.0",
         "tslib": "^2.4.0",
-        "typescript": "5.9.3"
+        "typescript": "5.9.3",
+        "vscode-jsonrpc": "9.0.3",
+        "vscode-languageserver-textdocument": "1.0.12",
+        "vscode-languageserver-types": "3.17.5"
     },
     "activationEvents": [
         "onLanguage:xml",
@@ -52,12 +55,15 @@
         "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
         "build": "npm run clean && node node_modules/typescript/bin/tsc -p tsconfig.json && node node_modules/typescript/bin/tsc -p tsconfig.test.json",
         "test:contracts": "npm run build && node --test dist/extension.test.js dist/test/*.contract.test.js",
+        "test:zed:host": "npm run build && node --test dist/test/zed-host.test.js",
         "test:vscode": "npm run build && node -e \"process.env.OAK_VSCODE_TEST_VERSION='1.129.0'; require('./dist/test/run-vscode-tests.js')\"",
         "test:vscode:ts7": "npm run build && node dist/test/run-ts7-tests.js",
         "test:vscode:zh": "npm run build && node -e \"process.env.OAK_VSCODE_TEST_VERSION='1.129.0'; process.env.OAK_MP_XML_TEST_LOCALE='zh-cn'; require('./dist/test/run-vscode-tests.js')\"",
         "test:performance": "npm run build && node -e \"process.env.OAK_VSCODE_TEST_VERSION='1.129.0'; process.env.OAK_MP_XML_TEST_PERFORMANCE='1'; require('./dist/test/run-vscode-tests.js')\"",
         "test": "npm run test:contracts && npm run test:vscode",
         "package:vsix": "npm run build && node dist/scripts/package-vsix.js",
+        "package:zed": "npm run build && node dist/scripts/package-zed.js",
+        "package:editors": "npm run build && node dist/scripts/package-vsix.js && node dist/scripts/package-zed.js",
         "vscode:prepublish": "npm run build",
         "publish:marketplace": "npm run build && node dist/scripts/package-vsix.js --publish",
         "publish": "npm run publish:marketplace"

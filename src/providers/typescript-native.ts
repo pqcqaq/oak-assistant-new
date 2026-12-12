@@ -16,6 +16,7 @@ import type { TemplateRequestArguments } from './typescript';
 import type { TypeScriptResponse, VirtualTemplate, TypeScriptDefinition } from '../types';
 import type { CreateOakVirtualTsxOptions } from '@xuchangzju/oak-cli/lib/vscode/wechatMpTypeScript/virtualTsxCore';
 import type { OakRenderContract } from '@xuchangzju/oak-cli/lib/vscode/renderTypeScript/renderContract';
+import { createNativeComponentContract, prepareNativeRender } from '../shared/native-render-analysis';
 
 const contractRuntime = requireOakCliExport<typeof import('@xuchangzju/oak-cli/lib/vscode/renderTypeScript/nativeContract')>('render-types/runtime/nativeContract');
 const renderRuntime = requireOakCliExport<typeof import('@xuchangzju/oak-cli/lib/vscode/renderTypeScript/nativeRender')>('render-types/runtime/nativeRender');
@@ -247,23 +248,10 @@ export class OakNativeTypeScriptService implements vscode.Disposable {
             try { return fs.readFileSync(file, 'utf8'); }
             catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined; throw error; }
         };
-        const expansion = await reuseRuntime.expandOakNativeComponent(connection.modules, api, base, project, index, readFile);
-        if (!expansion) return contractRuntime.createOakNativeRenderContract(connection.modules, project, index, render, template, api);
-        const snapshot = await base.update({ openFiles: [index], ensurePrograms: true,
-            fileSystem: connection.filesystem.createFileSystemLayer([[index, expansion.code]]) });
-        try {
-            const expandedProject = await snapshot.getDefaultProjectForFile(index);
-            if (!expandedProject) throw new Error(`TypeScript cannot analyze reused Oak component ${index}`);
-            const contract = await contractRuntime.createOakNativeRenderContract(connection.modules, expandedProject, index, render, template, api);
-            if (!contract) return undefined;
-            const sourceMap = contract.sourceMap;
-            return { ...contract, componentReuse: expansion, sourceIndexFileName: expansion.sourceFileName,
-                sourceMap: new mapRuntime.OakRenderGeneratedSourceMap(sourceMap.getMappings().map(mapping => {
-                    const original = reuseMappingRuntime.mapOakComponentReuseRange(expansion, mapping.sourceStart, mapping.sourceLength);
-                    return { ...mapping, sourceStart: original.start, sourceLength: original.length };
-                }), reuseMappingRuntime.mapOakComponentReuseRange(expansion, sourceMap.defaultSourceStart, 1).start),
-            };
-        } finally { await snapshot.dispose(); }
+        return createNativeComponentContract(connection.modules, {
+            contract: contractRuntime, reuse: reuseRuntime, reuseMapping: reuseMappingRuntime,
+            sourceMap: mapRuntime, filesystem: connection.filesystem,
+        }, base, project, api, { indexFileName: index, renderFileName: render, readFile }, template);
     }
 
     async templateRequest(_command: string, args: TemplateRequestArguments): Promise<TypeScriptResponse> {
@@ -363,33 +351,19 @@ export class OakNativeTypeScriptService implements vscode.Disposable {
                 if (!project) return undefined;
                 const source = await project.program.getSourceFile(document.uri.fsPath);
                 if (!source) return undefined;
-                const contract = await this.createContract(connection, base, api, project, index, document.uri.fsPath);
-                if (!contract) return undefined;
-                const { ast } = connection.modules;
-                const imports = source.statements.flatMap(statement => {
-                    if (!ast.isImportDeclaration(statement) || !statement.importClause?.name || !ast.isStringLiteral(statement.moduleSpecifier)) return [];
-                    return [{ moduleSpecifier: statement.moduleSpecifier.text, importName: statement.importClause.name.text,
-                        importSourceStart: statement.moduleSpecifier.getStart(source) + 1, importSourceEnd: statement.moduleSpecifier.end - 1 }];
+                const runtime = { contract: contractRuntime, render: renderRuntime, style: styleRuntime,
+                    reuse: reuseRuntime, reuseMapping: reuseMappingRuntime, sourceMap: mapRuntime,
+                    filesystem: connection.filesystem };
+                const built = await prepareNativeRender(connection.modules, runtime, base, project, api, {
+                    indexFileName: index, renderFileName: document.uri.fsPath,
+                    readFile: file => { const open = vscode.workspace.textDocuments.find(item => path.resolve(item.uri.fsPath).toLowerCase() === path.resolve(file).toLowerCase()); if (open) return open.getText(); try { return fs.readFileSync(file, 'utf8'); } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined; throw error; } },
                 });
-                const aliases = styleRuntime.createAliasMapFromCompilerOptions(project.parsedCommandLine.options, project.configFileName || path.join(project.currentDirectory, 'tsconfig.json'));
-                const styles = styleRuntime.createOakStyleModulesFromImports(source.fileName, imports, aliases, project.configFileName ? [project.configFileName] : []);
-                const render = renderRuntime.createOakNativeVirtualRender(connection.modules, source, contract, styles);
-                if (!render) return undefined;
-                const snapshot = await base.update({
-                    openFiles: [document.uri.fsPath], ensurePrograms: true,
-                    fileSystem: connection.filesystem.createFileSystemLayer([[render.fileName, render.code], [contract.fileName, contract.code], ...styles.map(style => [style.fileName, style.code] as const)]),
-                });
-                const injectedProject = await snapshot.getDefaultProjectForFile(document.uri.fsPath);
-                const injectedSource = await injectedProject?.program.getSourceFile(document.uri.fsPath);
-                if (!injectedProject || !injectedSource) {
-                    await snapshot.dispose();
-                    throw new Error('TypeScript did not include the opened Oak render in its derived project.');
-                }
-                prepared = { base, snapshot, project: injectedProject, source: injectedSource, render, api,
-                    i18n: connection.i18n, projectRoot: findNearestProjectRoot(document.uri.fsPath) };
+                if (!built) return undefined;
+                prepared = { base, snapshot: built.snapshot, project: built.project, source: built.source, render: built.render, api,
+                    i18n: connection.i18n, projectRoot: built.projectRoot };
                 this.prepared.set(key, prepared);
                 if (vscode.workspace.getConfiguration('oak-assistant', document.uri).get<boolean>('debug.enabled', false)) {
-                    debugRuntime.writeOakRenderDebugArtifacts({ render, virtualFileName: render.fileName.replace(/\.tsx$/iu, '.__oak_render.tsx') });
+                    debugRuntime.writeOakRenderDebugArtifacts({ render: built.render, virtualFileName: built.render.fileName.replace(/\.tsx$/iu, '.__oak_render.tsx') });
                 }
             }
             if (token?.isCancellationRequested || document.isClosed || document.version !== version || generation !== this.generation) return undefined;

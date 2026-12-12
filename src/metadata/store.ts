@@ -62,6 +62,7 @@ interface MetadataStoreOptions {
     onDidReload?: () => void;
     useOakComponentMetadata?: boolean;
     fileSystem?: FileSystemLike;
+    watchFiles?: boolean;
 }
 
 type NormalizedMetadataDocument = MetadataDocument & {
@@ -405,6 +406,7 @@ class MetadataStore {
     readonly analysisDependencies: Array<{ clear?(): void }>;
     onDidReload?: () => void;
     readonly useOakComponentMetadata: boolean;
+    private readonly watchFiles: boolean;
     readonly byWorkspace = new Map<string, Map<string, ComponentMetadata>>();
     readonly byFile = new Map<string, Map<string, ComponentMetadata>>();
     readonly fileMetadataPaths = new Map<string, string>();
@@ -430,6 +432,7 @@ class MetadataStore {
         onDidReload = undefined,
         useOakComponentMetadata = false,
         fileSystem = fs,
+        watchFiles = true,
     }: MetadataStoreOptions) {
         this.vscode = vscode;
         this.context = context;
@@ -438,6 +441,7 @@ class MetadataStore {
         this.analysisDependencies = analysisDependencies;
         this.onDidReload = onDidReload;
         this.useOakComponentMetadata = useOakComponentMetadata;
+        this.watchFiles = watchFiles;
         this.output = vscode.window.createOutputChannel(OUTPUT_CHANNEL_NAME);
         this.context.subscriptions.push(this.output);
     }
@@ -474,7 +478,7 @@ class MetadataStore {
                         workspace: folder.uri.fsPath,
                     })}`
                 );
-                this.watchMetadataFiles(folder);
+                if (this.watchFiles) this.watchMetadataFiles(folder);
             });
             this.onDidReload?.();
         } finally {

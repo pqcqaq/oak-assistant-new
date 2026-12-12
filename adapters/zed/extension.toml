@@ -1,0 +1,23 @@
+id = "oak-assistant"
+name = "Oak Assistant (oak-team)"
+description = "Oak framework language support for Zed."
+version = "4.1.1"
+schema_version = 1
+authors = ["Oak Team"]
+repository = "https://github.com/pqcqaq/oak-assistant-new"
+
+[language_servers.oak-assistant]
+name = "Oak Assistant"
+languages = ["TypeScript", "TSX", "Oak WXML", "Oak AXML"]
+opt_in_languages = ["TypeScript", "TSX"]
+
+[language_servers.oak-assistant.language_ids]
+"TypeScript" = "typescript"
+"TSX" = "typescriptreact"
+"Oak WXML" = "oak-wxml"
+"Oak AXML" = "oak-axml"
+
+[grammars.xml]
+repository = "https://github.com/tree-sitter-grammars/tree-sitter-xml"
+rev = "5000ae8f22d11fbe93939b05c1e37cf21117162d"
+path = "xml"

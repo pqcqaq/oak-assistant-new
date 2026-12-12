@@ -1,5 +1,14 @@
 # 虚拟 TSX 类型重构发现
 
+## 2026-12-12：Zed 扩展 API 初查
+
+- Windows Zed 1.32.0 临时 profile 首次索引扩展时会触发一次 WASM 重载，可能在启动阶段取消 LSP。Host 先用同一临时 profile 初始化索引，再打开 fixture。该运行成功通过 Rust adapter 解析包内 `server.js` 并启动，未使用 `lsp.binary` 覆盖。
+- Oak LSP 在编辑器 `initialized` 后初始化 TS7 SDK，避免编辑器注册服务器之前处理 TS 的配置请求。TS 与 WXML 共用一个 semantic-token legend，保留 TS 原始索引并重映射模板索引。真实协议测试同时验证两种语言的 token 类型。
+- Zed 扩展可启动语言服务器、返回配置并补充其他服务器配置。工作区编辑、文档链接、补全解析和语义着色由 Zed LSP 客户端实现。
+- Oak 旧版 TypeScript 入口通过 tsserver 插件与自定义模板请求接入。原生路径使用 VS Code Native Preview SDK 的快照连接和 LSP 中间件，需单独审计迁移入口。
+- TS7.1 `custom/initializeAPISession` 是 tsgo 语言服务器的协议请求，本地探针不加载 VS Code 即可连接同一进程，并在 LSP hover 和 SDK 快照中读取相同的未保存文本。Zed WASM 扩展没有现成中间件，Oak 可自己提供 LSP 前端接入。
+- vtsls 的 `vtsls.tsserver.globalPlugins` 可指定插件位置，Zed 可补充 vtsls 的工作区配置。模板的 `_oak:miniProgramTemplate` 需另接协议桥。右键、任意 QuickPick、常驻装饰没有公开 WASM 对应入口。
+
 ## 2026-12-04：TS7 差异修复结果
 
 - 当前编译链 alias/JSON/config/skip/watch 六项差异已修复，纯声明复用与补全/取消可实现部分已补齐；下方历史审计不代表最新缺口。完整状态见 ../oak-cli/docs/ts7-parity-audit-2026-12-04.md。

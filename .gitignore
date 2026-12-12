@@ -2,4 +2,8 @@ node_modules/
 .vscode-test/
 dist/
 *.vsix
+/adapters/zed/target/
+/src/adapters/zed/target/
+/src/adapters/zed/Cargo.lock
+/artifacts/
 npm-debug.log*
