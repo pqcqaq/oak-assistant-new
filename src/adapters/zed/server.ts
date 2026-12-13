@@ -7,7 +7,7 @@ import type { API, Snapshot } from 'typescript-native-api/dist/api/async/api';
 import type { OakNativeTypeScriptModules } from '@xuchangzju/oak-cli/lib/vscode/renderTypeScript/nativeContract';
 import type { Diagnostic, Position, FormattingOptions, TextDocumentItem } from 'vscode-languageserver-types';
 import { requireOakCliExport } from '../../../oak-cli-resolver';
-import { analyzeNativeTemplateRequest, type NativeTemplateRuntime } from '../../shared/native-render-analysis';
+import { analyzeNativeTemplateRequest, type NativeTemplateRuntime, type PreparedTemplate } from '../../shared/native-render-analysis';
 import type { VirtualTemplate } from '../../types';
 import { initializeI18n } from '../../i18n';
 import { normalizePathKey } from '../../support/paths';
@@ -22,8 +22,10 @@ type DocumentRequest = { textDocument?: { uri: string }; position?: Position; op
 type InitializeParams = { rootUri?: string; workspaceFolders?: { uri: string; name: string }[]; locale?: string;
     capabilities?: { general?: Record<string, unknown>; textDocument?: { diagnostic?: object }; workspace?: Record<string, unknown> & { diagnostics?: { refreshSupport?: boolean } } }; initializationOptions?: Settings };
 
-export function startOakZedServer() {
-    const editor = jsonrpc.createMessageConnection(process.stdin, process.stdout);
+export function startOakZedServer(
+    editor = jsonrpc.createMessageConnection(process.stdin, process.stdout),
+    onBackendExit?: () => void,
+) {
     const folders: string[] = [];
     const documents = createZedDocumentStore(folders);
     const load = createRequire(__filename);
@@ -49,18 +51,25 @@ export function startOakZedServer() {
     let canonical: Snapshot | undefined;
     let queue: Promise<unknown> = Promise.resolve();
     const snapshots = new Map<string, Snapshot>();
+    const templates = new Map<string, PreparedTemplate>();
     const diagnostics = new Map<string, ReturnType<typeof setTimeout>>();
     const backendDiagnostics = new Map<string, Diagnostic[]>();
     const log = (error: unknown) => process.stderr.write(`[oak] ${error instanceof Error ? error.stack || error.message : String(error)}\n`);
+
+    async function clearSnapshots() {
+        await render.dispose();
+        for (const template of templates.values()) await template.snapshot.dispose();
+        templates.clear();
+        for (const snapshot of snapshots.values()) await snapshot.dispose();
+        snapshots.clear();
+    }
 
     function withSnapshot<T>(files: readonly string[], entries: readonly (readonly [string, string])[], action: (snapshot: Snapshot, session: API<true>) => Promise<T>) {
         const request = queue.then(async () => {
             const session = await api;
             if (!session) throw new Error('Oak TypeScript session is unavailable.');
             if (!canonical || snapshotRevision !== revision) {
-                await render.dispose();
-                for (const snapshot of snapshots.values()) await snapshot.dispose();
-                snapshots.clear();
+                await clearSnapshots();
                 const previous = canonical;
                 canonical = await session.getCurrentLanguageServerSnapshot(undefined, previous);
                 if (previous && previous !== canonical) await previous.dispose();
@@ -94,7 +103,7 @@ export function startOakZedServer() {
                 return await runtime.template.createOakNativeVirtualTsx(modules, session, options) as unknown as VirtualTemplate;
             },
             request: args => withSnapshot([args.scriptFileName], [], (snapshot, session) => (
-                analyzeNativeTemplateRequest(modules, runtime, snapshot, session, args, args.projectRootPath, readFile)
+                analyzeNativeTemplateRequest(modules, runtime, snapshot, session, args, templates, readFile)
             )),
         },
     });
@@ -140,6 +149,7 @@ export function startOakZedServer() {
         // umbrella workspace root instead makes its resolver watch every sibling.
         backendRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'oak-zed-session-'));
         backend = startTs7Backend(backendRoot);
+        if (onBackendExit) backend.connection.onDispose(() => { if (!shutdown) onBackendExit(); });
         const upstream = backend.connection;
         upstream.onRequest((method, args, token) => {
             if (method === 'workspace/diagnostic/refresh') {
@@ -184,7 +194,7 @@ export function startOakZedServer() {
         return { capabilities, serverInfo: { name: 'Oak Assistant', version } };
     });
 
-    editor.onNotification('initialized', () => {
+    function initialized() {
         if (!backend) return;
         const upstream = backend.connection;
         api = (async () => {
@@ -192,8 +202,9 @@ export function startOakZedServer() {
             const { pipe } = await upstream.sendRequest<{ pipe: string }>('custom/initializeAPISession', {});
             return modules.compiler.API.fromLSPConnection({ pipe });
         })();
-        void api.catch(log);
-    });
+        return api;
+    }
+    editor.onNotification('initialized', () => { void initialized()?.catch(log); });
     editor.onNotification('textDocument/didOpen', (params: { textDocument: TextDocumentItem }) => {
         const { uri, text } = params.textDocument;
         const contentChanged = uri.startsWith('file:') && readFile(fileURLToPath(uri)) !== text;
@@ -220,9 +231,7 @@ export function startOakZedServer() {
         // Release prepared snapshots as soon as a buffer closes. Otherwise a
         // retained snapshot keeps the closed project's program and caches alive.
         const release = queue.then(async () => {
-            await render.dispose();
-            for (const snapshot of snapshots.values()) await snapshot.dispose();
-            snapshots.clear();
+            await clearSnapshots();
             await canonical?.dispose();
             canonical = undefined;
             const session = await api;
@@ -271,8 +280,7 @@ export function startOakZedServer() {
             for (const timer of diagnostics.values()) clearTimeout(timer);
             diagnostics.clear();
             await queue;
-            await render.dispose();
-            for (const snapshot of snapshots.values()) await snapshot.dispose();
+            await clearSnapshots();
             await canonical?.dispose();
             await (await api?.catch(() => undefined))?.close();
             if (backend) {
@@ -289,6 +297,7 @@ export function startOakZedServer() {
     editor.onNotification('exit', () => { void close().catch(log).finally(() => { editor.dispose(); process.stdin.pause(); }); });
     editor.onClose(() => { void close().catch(log); });
     editor.listen();
+    return { initialized, close };
 }
 
 if (require.main === module) startOakZedServer();

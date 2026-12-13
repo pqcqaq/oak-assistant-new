@@ -132,7 +132,14 @@ export async function run() {
         await until(() => diagnostics(xml), entries => entries.some(entry => String(entry.code) === 'TS9200'), `${extension} i18n diagnostics`);
         const translated = hoverText(await vscode.commands.executeCommand<vscode.Hover[]>('vscode.executeHoverProvider', xml.uri, xml.positionAt(xml.getText().indexOf("'title'") + 2)));
         assert.match(translated, /zh_CN:.*\n.*en_US:|en_US:.*\n.*zh_CN:/u);
-        await replace(xml, '<oak-card currentStep="n" />');
+        await replace(xml, '<oak-card currentStep="n" oak-value="{{emptyTitle}}" />');
+        for (const [marker, file, name] of [['oak-value', 'components/oakCard/index.ts', 'oakValue'], ['emptyTitle', 'pages/diagnostics/index.ts', 'emptyTitle']]) {
+            const definitions = await vscode.commands.executeCommand<vscode.Location[]>('vscode.executeDefinitionProvider', xml.uri, xml.positionAt(xml.getText().indexOf(marker) + 2));
+            assert.equal(definitions.length, 1, marker);
+            const target = await vscode.workspace.openTextDocument(definitions[0].uri);
+            assert.equal(target.uri.fsPath, vscode.Uri.file(path.join(root, 'src', file)).fsPath);
+            assert.equal(target.getText(definitions[0].range), name);
+        }
         const values = await vscode.commands.executeCommand<vscode.CompletionList>('vscode.executeCompletionItemProvider', xml.uri, xml.positionAt(xml.getText().indexOf('="n') + 3));
         assert.ok(values.items.some(item => item.label === 'negotiate'), 'Static component attribute union completion');
         await replace(xml, source);

@@ -1,5 +1,12 @@
 [
-  { "token_type": "oakTag", "style": ["tag"] },
+  { "token_type": "oakTag0", "style": ["tag"] },
+  { "token_type": "oakTag1", "style": ["keyword"] },
+  { "token_type": "oakTag2", "style": ["string"] },
+  { "token_type": "oakTag3", "style": ["constant"] },
+  { "token_type": "oakTag4", "style": ["type"] },
+  { "token_type": "oakTag5", "style": ["property"] },
+  { "token_type": "oakTag6", "style": ["number"] },
+  { "token_type": "oakTag7", "style": ["punctuation"] },
   { "token_type": "oakAttribute", "style": ["attribute"] },
   { "token_type": "oakPunctuation", "style": ["punctuation"] },
   { "token_type": "oakClass", "style": ["string"], "underline": true }

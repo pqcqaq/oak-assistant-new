@@ -536,6 +536,7 @@ export interface ComponentPropertiesModule {
     analyzeWechatMpComponentProperties(
         filePath: string,
         options?: {
+            includeDefinitions?: boolean;
             fileSystem?: FileSystemLike;
             maxDepth?: number;
             sourceProvider?: (filePath: string) => string | undefined;
@@ -548,6 +549,7 @@ export interface ComponentPropertiesModule {
         externalClasses: string[];
         parseError?: string;
         props: Record<string, ComponentProp & {
+            definition?: import('@xuchangzju/oak-cli/lib/vscode/wechatMpShared/sharedTypes').ComponentPropertyDefinition['definition'];
             kebabName: string;
             type: string;
         }>;

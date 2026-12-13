@@ -4,7 +4,20 @@ import {
     offsetAt,
     positionAt,
 } from '../support/document';
-import type { VscodeApi, VscodeTextDocumentLike } from '../types';
+import type { OffsetRange, VscodeApi, VscodeTextDocumentLike } from '../types';
+
+/** TS2322 is often attached to the JSX name, but the XML value needs fixing. */
+export function refineAssignmentRange(document: { getText(): string }, range: OffsetRange): OffsetRange {
+    const source = document.getText();
+    const tail = source.slice(range.start);
+    const attribute = /^[A-Za-z0-9_:@.-]+\s*=\s*(["'])([\s\S]*?)\1/u.exec(tail);
+    if (!attribute) return range;
+    const value = attribute[2];
+    const valueStart = range.start + attribute[0].indexOf(attribute[1]) + 1;
+    const mustache = /^(\s*\{\{\s*)([\s\S]*?)\s*\}\}\s*$/u.exec(value);
+    const start = valueStart + (mustache?.[1].length ?? 0);
+    return { start, end: start + Math.max((mustache?.[2] ?? value).length, 1) };
+}
 
 interface ParsedTag {
     closing: boolean;
@@ -194,21 +207,17 @@ function getOpenTagRangeAt(
 ): OpenTagContext | undefined {
     const text = getDocumentText(document);
     const offset = offsetAt(document, position);
-    const tagStart = text.lastIndexOf('<', offset);
-    const previousTagEnd = text.lastIndexOf('>', Math.max(0, offset - 1));
-    const isClosingTag = text[tagStart + 1] === '/';
     const markupContext = getMarkupContextAt(text, offset);
+    // Comparisons in quoted bindings are not markup delimiters.
+    const tagStart = markupContext?.tagStart ?? text.lastIndexOf('<', offset);
+    const isClosingTag = text[tagStart + 1] === '/';
 
     if (
         tagStart < 0 ||
-        tagStart < previousTagEnd ||
+        (!markupContext && tagStart < text.lastIndexOf('>', Math.max(0, offset - 1))) ||
         markupContext?.kind === 'comment' ||
         markupContext?.kind === 'declaration' ||
         markupContext?.kind === 'module' ||
-        (
-            markupContext?.kind === 'attributeValue' &&
-            markupContext.tagStart !== tagStart
-        ) ||
         (isClosingTag && !options.allowClosingTag) ||
         text[tagStart + 1] === '!' ||
         text[tagStart + 1] === '?'

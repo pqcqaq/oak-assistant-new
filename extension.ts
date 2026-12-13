@@ -30,6 +30,7 @@ import {
 } from './src/providers/completion';
 import {
     analyzeDocument,
+    provideComponentDefinition,
     provideDefinition,
 } from './src/providers/definition';
 import { updateDiagnostics } from './src/providers/diagnostics';
@@ -423,7 +424,8 @@ function registerLanguageProviders(
             {
                 async provideDefinition(document, position) {
                     return await measurePerformanceAsync('provider.definition', async () => (
-                        await typeScriptService.provideDefinition(document, position) ||
+                        provideComponentDefinition(metadataStore, document, position) ||
+                            await typeScriptService.provideDefinition(document, position) ||
                             provideDefinition(metadataStore, document, position)
                     ));
                 },

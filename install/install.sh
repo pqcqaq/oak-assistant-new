@@ -1,3 +1,3 @@
 #!/bin/sh
 set -eu
-exec node "$(dirname "$0")/install.cjs"
+exec node "$(dirname "$0")/install.cjs" "$@"

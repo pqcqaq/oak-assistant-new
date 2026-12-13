@@ -1,4 +1,5 @@
 Copyright (C) 2026 Oak Team
 
-This VS Code extension is distributed as part of the Oak CLI package.
-See the repository root LICENSE file for the full license terms.
+Oak Assistant is licensed under the GNU General Public License, version 3
+or (at your option) any later version. The full license is included in
+adapters/zed/LICENSE and is available at https://www.gnu.org/licenses/gpl-3.0.txt.

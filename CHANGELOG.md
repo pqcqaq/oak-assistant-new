@@ -6,6 +6,20 @@ Oak Assistant 的重要变更均同时使用英文和中文记录。
 
 ## [Unreleased]
 
+### English
+
+- Prepare Oak Assistant for the Zed registry. The setup guide explains how Oak Framework components share data and methods across TSX and Mini Program templates.
+- Keep XML bindings in the component's TypeScript project and prevent unresolved React props from turning the entire template into `any`. Add `--styles` for optional Zed LESS, SCSS and Sass highlighting.
+- In VS Code and Zed, go to the child component's `properties` from an attribute name and to the caller from its binding. Share TS7 template analysis, show the declared prop type on hover and highlight the incorrect value on assignment errors.
+- Build paired language server archives and preview ZIPs for Windows, macOS and Linux on x64 and arm64. Verify locked native dependencies and produce SHA-256 checksums. Restore compiler execute permissions on Unix after download.
+
+### 中文
+
+- 为 Zed 官方扩展目录准备 Oak Assistant，补充 Oak 框架文档、组件示例和工作区配置说明。
+- XML 虚拟文件沿用组件的 TypeScript 项目配置，避免 React 声明缺失导致整个模板变成 `any`。支持通过 `--styles` 单独补装 Zed 的 LESS、SCSS 和 Sass 语法高亮。
+- VS Code 与 Zed 的模板属性名跳转到子组件 `properties`，绑定表达式跳转到调用方。统一 TS7 模板分析，属性悬浮显示声明类型，赋值错误定位到传入值。
+- 支持生成 Windows、macOS、Linux 的 x64 与 arm64 语言服务包和预览安装包。校验锁定的原生依赖，生成 SHA-256 清单，并在 Unix 下载后恢复编译器执行权限。
+
 ## [4.1.2] - 2026-12-13
 
 ### English

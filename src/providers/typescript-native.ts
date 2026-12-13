@@ -13,10 +13,9 @@ import { requireOakCliExport } from '../../oak-cli-resolver';
 import { NativeTypeScriptSession, supportsNativeTypeScriptSDK } from '../support/native-typescript-session';
 import { t } from '../i18n';
 import type { TemplateRequestArguments } from './typescript';
-import type { TypeScriptResponse, VirtualTemplate, TypeScriptDefinition } from '../types';
+import type { TypeScriptResponse, VirtualTemplate } from '../types';
 import type { CreateOakVirtualTsxOptions } from '@xuchangzju/oak-cli/lib/vscode/wechatMpTypeScript/virtualTsxCore';
-import type { OakRenderContract } from '@xuchangzju/oak-cli/lib/vscode/renderTypeScript/renderContract';
-import { createNativeComponentContract, prepareNativeRender } from '../shared/native-render-analysis';
+import { analyzeNativeTemplateRequest, prepareNativeRender, type PreparedTemplate } from '../shared/native-render-analysis';
 
 const contractRuntime = requireOakCliExport<typeof import('@xuchangzju/oak-cli/lib/vscode/renderTypeScript/nativeContract')>('render-types/runtime/nativeContract');
 const renderRuntime = requireOakCliExport<typeof import('@xuchangzju/oak-cli/lib/vscode/renderTypeScript/nativeRender')>('render-types/runtime/nativeRender');
@@ -54,14 +53,11 @@ interface NativeConnection {
     i18n: OakNativeI18n;
 }
 
-interface PreparedTemplate {
-    base: Snapshot;
-    snapshot: Snapshot;
-    project: Project;
-    source: SourceFile;
-    contract?: OakRenderContract;
-    input: string;
-    contextName?: string;
+function readFile(file: string) {
+    const document = vscode.workspace.textDocuments.find(document => path.resolve(document.uri.fsPath).toLowerCase() === path.resolve(file).toLowerCase());
+    if (document) return document.getText();
+    try { return fs.readFileSync(file, 'utf8'); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
 }
 
 /** Providers use the editor's API connection; no compiler process is spawned here. */
@@ -241,94 +237,22 @@ export class OakNativeTypeScriptService implements vscode.Disposable {
         });
     }
 
-    private async createContract(connection: NativeConnection, base: Snapshot, api: API<true>, project: Project, index: string, render: string, template = false): Promise<OakRenderContract | undefined> {
-        const readFile = (file: string) => {
-            const document = vscode.workspace.textDocuments.find(document => path.resolve(document.uri.fsPath).toLowerCase() === path.resolve(file).toLowerCase());
-            if (document) return document.getText();
-            try { return fs.readFileSync(file, 'utf8'); }
-            catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined; throw error; }
-        };
-        return createNativeComponentContract(connection.modules, {
-            contract: contractRuntime, reuse: reuseRuntime, reuseMapping: reuseMappingRuntime,
-            sourceMap: mapRuntime, filesystem: connection.filesystem,
-        }, base, project, api, { indexFileName: index, renderFileName: render, readFile }, template);
-    }
-
     async templateRequest(_command: string, args: TemplateRequestArguments): Promise<TypeScriptResponse> {
         const connection = await this.connection;
         if (!connection) return {};
         const { openFiles, entries } = this.snapshotInput([args.scriptFileName]);
         return connection.session.withSnapshot(openFiles, entries, async (base, api) => {
             for (const [key, template] of this.templates) {
-                if (template.base !== base || key === args.virtualFileName && (template.input !== args.virtualCode || template.contextName !== args.sourceContextTypeName)) {
+                if (template.base !== base) {
                     await template.snapshot.dispose();
                     this.templates.delete(key);
                 }
             }
-            let prepared = this.templates.get(args.virtualFileName);
-            if (!prepared) {
-                const original = await base.getDefaultProjectForFile(args.scriptFileName);
-                if (!original) return {};
-                const contract = await this.createContract(connection, base, api, original, args.scriptFileName, path.join(path.dirname(args.scriptFileName), 'web.tsx'), true);
-                const moduleName = contract && './' + path.basename(contract.fileName, '.ts');
-                const code = args.virtualCode + `\ntype ${args.sourceContextTypeName} = ${contract ? `import(${JSON.stringify(moduleName)}).OakTemplateContext` : args.fallbackContextTypeName};\n`;
-                const snapshot = await base.update({ openFiles: [args.scriptFileName, args.virtualFileName], ensurePrograms: true,
-                    fileSystem: connection.filesystem.createFileSystemLayer([[args.virtualFileName, code], ...(contract ? [[contract.fileName, contract.code] as const] : [])]) });
-                const project = await snapshot.getDefaultProjectForFile(args.virtualFileName);
-                const source = await project?.program.getSourceFile(args.virtualFileName);
-                if (!project || !source) {
-                    await snapshot.dispose();
-                    throw new Error('TypeScript did not include the Oak virtual template in its project.');
-                }
-                this.templates.set(args.virtualFileName, prepared = { base, snapshot, project, source, contract, input: args.virtualCode, contextName: args.sourceContextTypeName });
-            }
-            const { project, source, contract } = prepared;
-            const options = { source, checker: project.checker, projectRoot: args.projectRootPath,
-                localDirectory: path.join(path.dirname(args.scriptFileName), 'locales'), receiver: 'template' as const };
-            const { ast, compiler } = connection.modules;
-            if (args.kind === 'diagnostics') {
-                const diagnostics = [...await project.program.getSyntacticDiagnostics(source.fileName), ...await project.program.getSemanticDiagnostics(source.fileName)]
-                    .map(entry => ({ start: entry.pos, length: entry.end - entry.pos, code: entry.code, category: entry.category, message: entry.text }));
-                diagnostics.push(...(await connection.i18n.getDiagnostics(options)).map(entry => ({ ...entry, category: 0 })));
-                return { body: { diagnostics, virtualCode: args.includeVirtualCode ? source.text : undefined } };
-            }
-            const offset = args.position ?? 0;
-            if (args.kind === 'completion') {
-                const translation = connection.i18n.getCompletions(options, offset);
-                if (translation) return { body: { entries: translation.keys.map(name => ({ name, kind: 'const', replacementSpan: { start: translation.start, length: translation.end - translation.start } })) } };
-                const completion = await project.languageService.getCompletionsAtPosition(source.fileName, offset, { includeSymbol: true });
-                return { body: { entries: completion?.entries.map(entry => ({ name: entry.name, kind: 'property', sortText: entry.sortText, insertText: entry.insertText })) } };
-            }
-            const translation = await connection.i18n.getHover(api, options, offset);
-            if (translation?.definitions.length) return { body: args.kind === 'definition' ? { definitions: [...translation.definitions] }
-                : { textSpan: { start: translation.start, length: translation.end - translation.start }, i18nDefinitions: [...translation.definitions] } };
-            const node = ast.getTokenAtPosition(source, offset);
-            if (args.kind === 'completionDetails') {
-                const completion = await project.languageService.getCompletionsAtPosition(source.fileName, offset, { includeSymbol: true });
-                const entry = completion?.entries.find(entry => entry.name === args.entryName);
-                if (!entry) return {};
-                const text = entry.symbol ? await project.checker.typeToString(await project.checker.getTypeOfSymbol(entry.symbol), node, compiler.TypeFormatFlags.NoTruncation) : entry.detail || entry.name;
-                return { body: { displayParts: [{ text }], documentation: entry.symbol ? [{ text: await entry.symbol.getDocumentationComment(project.checker) }] : [] } };
-            }
-            if (args.kind === 'hover') {
-                const text = await project.checker.typeToString(await project.checker.getTypeAtLocation(node), node, compiler.TypeFormatFlags.NoTruncation);
-                return { body: { displayParts: [{ text }], textSpan: { start: node.getStart(source), length: node.getWidth(source) } } };
-            }
-            let symbol = await project.checker.getSymbolAtLocation(node);
-            if (symbol && symbol.flags & compiler.SymbolFlags.Alias) symbol = await project.checker.getAliasedSymbol(symbol);
-            const definitions: TypeScriptDefinition[] = [];
-            for (const handle of symbol?.declarations || []) {
-                const declaration = await handle.resolve();
-                if (!declaration) continue;
-                let fileName: string = declaration.getSourceFile().fileName;
-                let range = { start: declaration.getStart(), end: declaration.end };
-                if (contract && path.resolve(fileName).toLowerCase() === path.resolve(contract.fileName).toLowerCase()) {
-                    range = contract.sourceMap.toSourceRange(range.start, range.end - range.start);
-                    fileName = contract.sourceIndexFileName;
-                }
-                definitions.push({ fileName, textSpan: { start: range.start, length: range.end - range.start } });
-            }
-            return { body: { definitions } };
+            return analyzeNativeTemplateRequest(connection.modules, {
+                contract: contractRuntime, render: renderRuntime, style: styleRuntime, reuse: reuseRuntime,
+                reuseMapping: reuseMappingRuntime, sourceMap: mapRuntime, filesystem: connection.filesystem,
+                template: templateRuntime, i18n: connection.i18n,
+            }, base, api, args, this.templates, readFile);
         });
     }
 
@@ -356,7 +280,7 @@ export class OakNativeTypeScriptService implements vscode.Disposable {
                     filesystem: connection.filesystem };
                 const built = await prepareNativeRender(connection.modules, runtime, base, project, api, {
                     indexFileName: index, renderFileName: document.uri.fsPath,
-                    readFile: file => { const open = vscode.workspace.textDocuments.find(item => path.resolve(item.uri.fsPath).toLowerCase() === path.resolve(file).toLowerCase()); if (open) return open.getText(); try { return fs.readFileSync(file, 'utf8'); } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined; throw error; } },
+                    readFile,
                 });
                 if (!built) return undefined;
                 prepared = { base, snapshot: built.snapshot, project: built.project, source: built.source, render: built.render, api,

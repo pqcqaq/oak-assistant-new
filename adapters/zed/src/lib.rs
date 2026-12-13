@@ -2,7 +2,7 @@ use std::fs;
 use std::path::Path;
 use zed_extension_api::{self as zed, LanguageServerId, Result};
 
-const SERVER_VERSION: &str = "4.1.2";
+const SERVER_VERSION: &str = "4.1.3";
 
 struct OakAssistant {
     server_path: Option<String>,
@@ -27,17 +27,24 @@ impl OakAssistant {
             zed::Architecture::Aarch64 => "arm64",
             zed::Architecture::X86 => return Err("Oak language server does not support 32-bit x86".to_string()),
         };
-        let archive = format!("oak-language-server-{SERVER_VERSION}-{platform}-{architecture}.tar.gz");
         let directory = format!("oak-language-server-{SERVER_VERSION}-{platform}-{architecture}");
         let path = format!("{directory}/dist/src/adapters/zed/server.js");
-        if !Path::new(&path).is_file() {
+        let suffix = if platform == "win32" { ".exe" } else { "" };
+        let compiler = format!("{directory}/node_modules/@typescript/typescript-{platform}-{architecture}/lib/tsc{suffix}");
+        if !Path::new(&path).is_file() || !Path::new(&compiler).is_file() {
             zed::set_language_server_installation_status(language_server_id, &zed::LanguageServerInstallationStatus::Downloading);
-            let url = format!("https://github.com/pqcqaq/oak-assistant-new/releases/download/v{SERVER_VERSION}/{archive}");
-            zed::download_file(&url, &directory, zed::DownloadedFileType::GzipTar)?;
+            let url = format!("https://github.com/pqcqaq/oak-assistant-new/releases/download/v{SERVER_VERSION}/{directory}.tar.gz");
+            let result = zed::download_file(&url, &directory, zed::DownloadedFileType::GzipTar);
             zed::set_language_server_installation_status(language_server_id, &zed::LanguageServerInstallationStatus::None);
+            result.map_err(|error| format!("Could not download {url}: {error}"))?;
         }
-        if !fs::metadata(&path).is_ok_and(|metadata| metadata.is_file()) {
-            return Err(format!("Oak language server archive did not contain '{path}'"));
+        for file in [&path, &compiler] {
+            if !Path::new(file).is_file() {
+                return Err(format!("Oak language server archive did not contain '{file}'"));
+            }
+        }
+        if platform != "win32" {
+            zed::make_file_executable(&compiler)?;
         }
         let absolute = std::env::current_dir().map_err(|error| error.to_string())?.join(path);
         let server = absolute.to_string_lossy().into_owned();
@@ -61,9 +68,15 @@ impl zed::Extension for OakAssistant {
             Some(path) => path,
             None => zed::node_binary_path()?,
         };
+        let args = if language_server_id.as_ref() == "oak-workspace-setup" {
+            let setup = Path::new(&server).with_file_name("workspace-setup.js");
+            vec![setup.to_string_lossy().into_owned(), worktree.root_path()]
+        } else {
+            vec![server, "--stdio".to_string()]
+        };
         Ok(zed::Command {
             command: node,
-            args: vec![server, "--stdio".to_string()],
+            args,
             env: Default::default(),
         })
     }

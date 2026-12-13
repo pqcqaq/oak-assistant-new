@@ -1,12 +1,14 @@
-# oak-assistant
+# Oak Assistant (oak-team)
 
-[中文说明](#中文说明) | [English Overview](#english-overview)
+Editor support for the [Oak Framework](https://oak.51mars.com/) in VS Code and Zed.
+
+[中文说明](#中文说明) | [English Overview](#english-overview) | [Zed setup](adapters/zed/README.md) | [Oak 框架文档](https://oak.51mars.com/)
 
 ## 中文说明
 
-Oak Assistant 是面向 Oak 项目的 VS Code 编辑器扩展。它为 `src/entities/*.ts` 提供即时 Schema 语义诊断，并为 `index.xml`、`index.wxml` 以及 Oak 页面/组件目录中的 WXML 模板提供语法高亮、诊断、补全、悬浮、跳转、格式化和 TypeScript 级别的模板智能提示。它也为 Web、Web PC、Native 和 Desktop Render 提供 props、LESS/SCSS 和 i18n 智能能力。
+Oak Assistant 是专为 [Oak 框架](https://oak.51mars.com/) 应用和业务组件库开发的 VS Code 与 Zed 插件。它从 `index.ts` 的 `OakComponent` 推导各平台 Render 的 `props`，并用同一份组件定义检查小程序模板中的数据及方法。它还提供 `src/entities/*.ts` 实体诊断、LESS/SCSS 及 i18n 检查与跳转。普通 XML 或 React 项目无需启用 Oak 服务。
 
-当前项目是独立维护和发布的 Oak Assistant 插件，扩展市场 ID 为 `oak-team.oak-assistant-new`，显示名为 `Oak Assistant (oak-team)`，源码版本为 `4.1.2`。VSIX 内置与发布时一致的 Oak CLI 编译 runtime；安装后的编辑器不会动态依赖用户机器上的 Oak CLI 版本。
+VS Code 扩展市场 ID 为 `oak-team.oak-assistant-new`，显示名为 `Oak Assistant (oak-team)`，源码版本为 `4.1.3`。VSIX 内置与发布时一致的 Oak CLI 编译 runtime；安装后的编辑器不会动态依赖用户机器上的 Oak CLI 版本。
 
 ### 当前版本重点
 
@@ -17,9 +19,9 @@ Oak Assistant 是面向 Oak 项目的 VS Code 编辑器扩展。它为 `src/enti
 
 ## English Overview
 
-Oak Assistant is the official VS Code extension for Oak projects. It provides immediate Entity Schema diagnostics, WXML/XML language features, TypeScript-backed template checking, Render props inference, CSS Module type injection, i18n navigation, and Oak component scaffolding.
+Oak Assistant brings [Oak Framework](https://oak.51mars.com/) support to VS Code and Zed. It reads `OakComponent` in `index.ts` to infer Render props and check Mini Program bindings against the same data and methods. See the [Zed setup guide](adapters/zed/README.md) for project settings and a working example. The Explorer commands below are specific to VS Code.
 
-The extension is published as `oak-team.oak-assistant-new` with the display name `Oak Assistant (oak-team)`. The source version is `4.1.2` and bundles the Oak CLI compiler runtime used by the editor, so an installed VSIX does not dynamically load an arbitrary Oak CLI version from the workspace or a sibling checkout.
+The VS Code extension ID is `oak-team.oak-assistant-new` and its display name is `Oak Assistant (oak-team)`. The current version in this repository is `4.1.3`. The VSIX bundles the Oak CLI compiler runtime instead of loading it from the workspace.
 
 Current capabilities include recursive source reuse from published `src/components/**/index.ts`, precise Web/Web PC/Native/Desktop Render contracts with explicit `data`/`properties` aliases preserved, LESS and Sass selector scopes, locale diagnostics and JSON navigation, SchemaBuilder-style entity diagnostics, WXML `wx:key` and tag/resource checks, the guided `Create Oak Component` command, and an Explorer migration command that converts legacy page `index.json` files into typed `index.config.ts` files without deleting the source JSON, plus an Explorer command that splits a TypeScript module into web/mp/native/backend platform files under either a barrel directory or a flat-suffix layout while preserving type checking. Reused Render contracts are generated beside the consuming wrapper, while definitions and source maps still target the final reused source.
 
@@ -38,6 +40,37 @@ code --install-extension oak-team.oak-assistant-new
 安装或升级后执行 `Developer: Reload Window`。原生适配最低为 TS7.1，并要求扩展提供匹配 SDK 和 middleware API；TS5/TS6 编辑器继续使用原来的注入入口。项目的构建版本不会被自动修改。
 
 After installing or upgrading, run `Developer: Reload Window`. The native integration requires TS7.1 or newer with a matching SDK and middleware API. TS7.0 shows an upgrade notice; project compiler versions are not changed automatically.
+
+## oa 常驻检查服务
+
+在助手仓库中安装依赖并构建相邻的 `../oak-cli` 后，用 Node.js 22.20 或更高版本执行 `npm run build:cli` 和 `npm link`。前者用原生 TS7 编译 CLI，后者将 `oa` 链接到当前源码仓库。也可以直接运行 `node dist/src/cli/oa.js --help`。更新助手后请重新构建并重启已运行的服务。
+
+在 Oak 业务项目根目录执行以下命令。
+
+```sh
+oa start .
+oa alive .
+oa diagnose src/components/login/web.pc.tsx --json
+oa diagnose src/components/login/index.xml
+oa logs . --tail 20
+oa logs . --err --f
+oa stop .
+```
+
+- 启动时依次检查 `oak.config.ts` 和 `node_modules`。先在业务项目执行 `npm i`。除帮助外，所有操作都要求先启动服务。重复启动会复用同一进程。进程异常退出后再次运行 `oa start .` 即可恢复。
+- 每个项目使用一个后台服务和一个原生 TS7 语言服务。Windows 使用命名管道，其他系统使用 Unix 域套接字。`node_modules/.cache/oak-assistant-cli/` 下的 `pid` 和 `service.log` 分别记录进程号和日志。服务通过本地连接确认存活，停止时不会直接杀死 PID 文件指向的进程。多个客户端可以同时连接，文件操作依次执行。日志默认显示最近 100 行，`--err` 筛选错误，`--f` 或 `-f` 持续跟随，按 Ctrl+C 退出跟随。
+- 文件命令从目标文件向上查找最近的 `oak.config.ts`。`diagnose` 读取已保存的文件，使用助手的 TS7 和 Oak 语言服务检查 TS/JS、TSX/JSX、实体、Render、XML/WXML/AXML，包含关联的样式和翻译引用。JSON/JSONC、LESS/WXSS/ACSS 提供语法检查，SCSS/Sass/CSS 使用 Sass 编译检查。无法识别的文件会明确报错。不会启动 VS Code、其他编辑器扩展或项目构建。共享的模板解析和多平台转换代码仍使用仓库中的 TypeScript 语法解析库。
+- AI 可先执行一次 `oa start .`，每次保存后运行 `oa diagnose <文件> --json`。标准输出包含 `file` 和 `diagnostics`，范围使用 LSP 的从零开始的 UTF-16 行列，普通文本输出从 1 开始。退出码 `0` 表示没有错误（可能有警告），`1` 表示存在错误诊断，`2` 表示命令未成功执行，原因写入标准错误。单文件检查不覆盖未请求的文件。
+
+服务运行期间还可以生成组件和转换多平台文件。`--dry-run` 只列出计划，去掉后写入磁盘。
+
+```sh
+oa create src/components/login --platforms webPc,miniProgram --dry-run
+oa create src/pages/user/list --entity user --list --platforms webPc,native,desktop
+oa transfer src/utils/session.ts --platforms web,mp,native,backend --layout directory --dry-run
+```
+
+`create` 默认为虚拟组件和 `webPc,miniProgram` 两端。指定 `--entity` 后默认为 Single，附加 `--list` 切换到 List。`transfer` 默认选择 `web,mp,backend` 和 `directory`，也支持 `--layout flat`。目录模式会将原文件移入同名目录并改写相对导入。两条命令复用编辑器的生成与冲突检查逻辑。
 
 ## 能力边界
 
@@ -263,7 +296,9 @@ code --install-extension .\oak-assistant-new-4.1.0.vsix --force
 
 VSIX 使用临时 staging 目录，包含扩展运行文件、生产依赖、`@xuchangzju/oak-cli` 公共 WXML/Render/componentReuse/LESS/Sass runtime 快照、语法文件和语言包；完整 Oak CLI、测试、`.vscode-test`、`package-lock.json`、构建脚本和项目进度文档不会进入安装包。无论工作区如何组织，运行时都固定使用该 VSIX 内置版本。
 
-## Zed 适配预览
+## Zed 支持
+
+[Zed 使用说明与示例](adapters/zed/README.md) · [发布前检查](docs/zed-release.md)。以下脚本用于 GitHub 手动安装，不是官方扩展目录的安装步骤。两种渠道共用 `oak-assistant` ID，请勿混用。
 
 关闭 Zed 后，在本仓库根目录运行 [安装脚本](install/)。首次安装与升级使用相同的命令，无需运行 `npm install`。
 
@@ -275,11 +310,15 @@ VSIX 使用临时 staging 目录，包含扩展运行文件、生产依赖、`@x
 
 默认安装到当前用户的 Zed 数据目录。使用自定义 `--user-data-dir` 时，将环境变量 `OAK_ZED_DATA_DIR` 设为同一路径。安装或重装成功后，脚本会移除扩展索引缓存 `extensions/index.json`，Zed 下次启动时会重新扫描已安装的扩展。脚本不修改 Zed 设置。重新打开 Zed，按下方示例合并项目配置。
 
+**样式文件高亮**：Oak 负责定位样式定义，跳转后的着色由 Zed 语言扩展提供。在 Zed 的 Extensions 中安装 `LESS`（`less`）和 `SCSS & SASS`（`scss`），或关闭 Zed 后在本仓库运行 `node install/install.cjs --styles`。该命令只补装缺少的样式扩展，从 Zed 扩展目录下载并校验 SHA-256，需要 `tar`。它不会更新 Oak、覆盖已安装的扩展或修改设置。重启后，`.less`（含 `.module.less`）、`.scss` 和缩进式 `.sass` 应分别显示为 LESS、SCSS 和 SASS。若之前把这些后缀强制关联到了 CSS 或纯文本，请移除对应的 `file_types` 覆盖。
+
 Zed 和 VS Code 共用 Oak 的 Render、模板分析及打包时选定的 Oak CLI runtime。Zed 语言服务器使用一个 TypeScript 7.1 子进程提供普通 TypeScript 请求和 Oak 注入。项目可以继续使用原有 TypeScript 编译配置。
 
 `npm run package:editors` 生成 VSIX 和当前系统架构的 Zed 语言服务器归档。Zed 扩展源码在 `adapters/zed`，用 `cargo +stable build --locked --manifest-path adapters/zed/Cargo.toml --target wasm32-wasip2 --release` 构建 WASM。Rust 扩展按版本从发布附件查找语言服务器归档。本地开发时可将归档解包到测试 profile 的 `extensions/work/oak-assistant/oak-language-server-<版本>-<平台>-<架构>`，并在 Zed 中从 `adapters/zed` 加载开发扩展。
 
 在 Oak 项目的 `.zed/settings.json` 中启用 TS/TSX 接入，并为旧命名的模板设置文件关联。
+
+安装后首次打开项目内的 TS/TSX 文件时，轻量配置检查会确认 `.zed/settings.json` 是否启用了 Oak。如果配置不完整，会提供“立即启用”“取消”“此工作区不再提示”三个选项。只有选择“立即启用”才会通过 Zed 的工作区编辑操作修改 `.zed/settings.json`，保留注释和其他配置供用户确认、保存；不会改动 Oak 项目文件或依赖。语言服务配置会排除配置检查服务和竞争的 TS 服务，以免重复分析。
 
 ```json
 {

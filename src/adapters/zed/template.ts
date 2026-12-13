@@ -13,6 +13,7 @@ import { formatXmlDocument, isXmlFormattingDocument } from '../../providers/form
 import type { TemplateRequestArguments } from '../../providers/typescript';
 import { createTemplateCompletion } from '../../shared/template-completion';
 import { createTemplateDefinition } from '../../shared/template-definition';
+import { refineAssignmentRange } from '../../shared/template-context';
 import { createTemplateHover } from '../../shared/template-hover';
 import { templateSemanticTokens, ZED_TEMPLATE_TOKEN_TYPES } from './template-highlighting';
 import { findNearestProjectRoot, writeDebugArtifacts } from '../../support/debug-artifacts';
@@ -108,7 +109,7 @@ export function createTemplateService({ getDocuments, settings, semantic, log = 
     });
     const { provideCompletionItems, isMetadataOnlyCompletionContext } = createTemplateCompletion(values);
     const { provideHover } = createTemplateHover(values);
-    const { provideDefinition } = createTemplateDefinition(values);
+    const { provideComponentDefinition, provideDefinition } = createTemplateDefinition(values);
     const virtualFiles = new Map<string, Promise<VirtualTemplate>>();
     let stale = true;
 
@@ -167,8 +168,9 @@ export function createTemplateService({ getDocuments, settings, semantic, log = 
         if (includeVirtualCode && response.body && 'virtualCode' in response.body && typeof response.body.virtualCode === 'string') {
             writeDebugArtifacts({ source: doc.text, templateFileName: document.fileName, virtual: { ...virtual, code: response.body.virtualCode }, projectRootPath });
         }
-        const mapRange = (start: number, length: number) => {
-            const range = virtual.sourceMap.toSourceRange(start, length);
+        const mapRange = (start: number, length: number, code?: number) => {
+            let range = virtual.sourceMap.toSourceRange(start, length, code === 2322 ? 'expression' : undefined);
+            if (range && code === 2322) range = refineAssignmentRange(document, range);
             return range && { start: document.positionAt(range.start), end: document.positionAt(range.end) };
         };
         return { body: response.body, virtual, mapRange };
@@ -194,7 +196,7 @@ export function createTemplateService({ getDocuments, settings, semantic, log = 
                 structural = structural.filter(issue => issue.code !== 'oak-wxml-undeclared-data' && issue.code !== 'oak-wxml-undeclared-method');
             }
             for (const issue of body?.diagnostics || []) {
-                const range = result?.mapRange(issue.start, issue.length);
+                const range = result?.mapRange(issue.start, issue.length, issue.code);
                 if (range) structural.push({ range, message: issue.message, code: issue.code, severity: issue.category === 1 ? 1 : issue.category === 0 ? 2 : 3, source: 'oak-assistant' });
             }
         } catch (error) {
@@ -229,6 +231,7 @@ export function createTemplateService({ getDocuments, settings, semantic, log = 
             const items = new Map<string, lsp.CompletionItem>();
             for (const item of builtin?.items || []) items.set(typeof item.label === 'string' ? item.label : item.label.label, toCompletion(item));
             for (const item of (native?.body as { entries?: TypeScriptCompletionEntry[] } | undefined)?.entries || []) {
+                if (items.has(item.name)) continue;
                 const range = item.replacementSpan && native?.mapRange(item.replacementSpan.start, item.replacementSpan.length);
                 items.set(item.name, { label: item.name, kind: CompletionItemKind.Property, sortText: item.sortText,
                     ...(range ? { textEdit: { range, newText: item.insertText || item.name } } : { insertText: item.insertText }) });
@@ -236,6 +239,8 @@ export function createTemplateService({ getDocuments, settings, semantic, log = 
             return { items: [...items.values()], isIncomplete: builtin?.isIncomplete || false };
         }
         if (method === 'textDocument/definition') {
+            const component = provideComponentDefinition(metadata, document, position);
+            if (component) return [{ uri: component.uri.toString(), range: component.range }];
             const native = await query(doc, 'definition', at);
             const definitions = (native?.body as { definitions?: TypeScriptDefinition[] } | undefined)?.definitions || [];
             const locations = definitions.flatMap(entry => {

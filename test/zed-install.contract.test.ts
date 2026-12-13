@@ -8,9 +8,28 @@ import * as path from 'node:path';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 
-const { selectAsset, install } = require('../../install/install.cjs');
+const { selectAsset, install, installStyles } = require('../../install/install.cjs');
 const version = '5.2.3';
 const prefix = `oak-assistant-zed-${version}-`;
+
+test('style setup preserves installed extensions and rejects a corrupt grammar package', t => {
+    const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'oak style setup '));
+    t.after(() => fs.rmSync(profile, { recursive: true, force: true }));
+    const extensions = path.join(profile, 'extensions');
+    const less = path.join(extensions, 'installed/less');
+    fs.mkdirSync(less, { recursive: true });
+    fs.writeFileSync(path.join(less, 'extension.toml'), 'keep');
+    fs.writeFileSync(path.join(extensions, 'index.json'), 'cached');
+    const requests: string[] = [];
+    assert.throws(() => installStyles(profile, (url: string, file: string) => {
+        requests.push(new URL(url).pathname);
+        fs.writeFileSync(file, 'bad download');
+    }), /SHA-256 mismatch/);
+    assert.deepEqual(requests, ['/extensions/scss/0.2.1/download']);
+    assert.equal(fs.readFileSync(path.join(less, 'extension.toml'), 'utf8'), 'keep');
+    assert.deepEqual(fs.readdirSync(path.join(extensions, 'installed')), ['less']);
+    assert.equal(fs.readFileSync(path.join(extensions, 'index.json'), 'utf8'), 'cached');
+});
 
 test('installer selects only the release ZIP for the Node platform and architecture', () => {
     const assets = ['win32-x64', 'win32-arm64', 'darwin-x64', 'darwin-arm64', 'linux-x64', 'linux-arm64']

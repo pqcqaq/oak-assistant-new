@@ -70,6 +70,11 @@ test('rainbow tags assigns one muted color index per XML nesting depth', () => {
     });
 });
 
+test('rainbow tags counts an unfinished tag once at its original depth', () => {
+    assert.deepEqual(collectRainbowTagEntries('<view><view class="').map(tag => tag.depth), [0, 1]);
+    assert.deepEqual(collectRainbowTagEntries('<view><view></view').map(tag => tag.depth), [0, 1, 1]);
+});
+
 test('rainbow tags decorates tag syntax while leaving attributes untouched', () => {
     const vscode = createVscodeStub();
     const source = '<view class="card"><image src="x" /></view>';

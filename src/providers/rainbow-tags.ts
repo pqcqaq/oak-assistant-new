@@ -86,8 +86,7 @@ function createRainbowTagEntry(
     };
 }
 
-function collectRainbowTagEntries(source: string): RainbowTagEntry[] {
-    const { incompleteTags, tags } = scanWxmlTags(source);
+function collectRainbowTagEntries(source: string, tags = scanWxmlTags(source).tags): RainbowTagEntry[] {
     const entries: RainbowTagEntry[] = [];
     const stack: RainbowStackEntry[] = [];
 
@@ -112,16 +111,6 @@ function collectRainbowTagEntries(source: string): RainbowTagEntry[] {
         if (matchingIndex >= 0) {
             stack.length = matchingIndex;
         }
-    });
-
-    incompleteTags.forEach((tag) => {
-        const matchingIndex = tag.closing
-            ? findOpeningTagIndex(stack, tag.name)
-            : -1;
-        const depth = matchingIndex >= 0
-            ? stack[matchingIndex].depth
-            : Math.max(stack.length - (tag.closing ? 1 : 0), 0);
-        entries.push(createRainbowTagEntry(source, tag, depth));
     });
 
     return entries;

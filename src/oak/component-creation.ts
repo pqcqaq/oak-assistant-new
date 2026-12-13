@@ -159,10 +159,11 @@ function isOakPackage(packageJson: PackageJson | undefined): boolean {
     return oak.package === true || oak.isLib === true || business?.module === true;
 }
 
-function isOakProject(projectRoot: string, packageJson: PackageJson | undefined): boolean {
-    if (fs.existsSync(path.join(projectRoot, 'oak.config.json'))) {
+function isOakProject(projectRoot: string): boolean {
+    if (fs.existsSync(path.join(projectRoot, 'oak.config.ts')) || fs.existsSync(path.join(projectRoot, 'oak.config.json'))) {
         return true;
     }
+    const packageJson = readPackageJson(projectRoot);
     if (isOakPackage(packageJson)) {
         return true;
     }
@@ -181,21 +182,16 @@ function resolveOakComponentCreationTarget(
     selectedDirectory: string
 ): OakComponentCreationContext | undefined {
     const resolvedSelected = path.resolve(selectedDirectory);
-    try {
-        if (!fs.statSync(resolvedSelected).isDirectory()) {
-            return undefined;
-        }
-    } catch (_error) {
-        return undefined;
-    }
+    const selected = fs.statSync(resolvedSelected, { throwIfNoEntry: false });
+    if (selected && !selected.isDirectory()) return undefined;
 
     let current = resolvedSelected;
     while (true) {
-        const packageJson = readPackageJson(current);
-        if (isOakProject(current, packageJson)) {
+        if (isOakProject(current)) {
             for (const sourceKind of ['components', 'pages'] as const) {
                 const sourceRoot = path.join(current, 'src', sourceKind);
-                if (isPathInside(resolvedSelected, sourceRoot)) {
+                // The CLI can create the first component before the source root exists.
+                if (selected ? isPathInside(resolvedSelected, sourceRoot) : resolvedSelected === sourceRoot) {
                     return {
                         projectRoot: current,
                         selectedDirectory: resolvedSelected,
@@ -671,6 +667,7 @@ export {
     createOakComponent,
     createOakComponentPlan,
     discoverOakEntityCandidates,
+    isOakProject,
     normalizeOakComponentName,
     resolveOakComponentCreationTarget,
 };

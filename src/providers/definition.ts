@@ -1,4 +1,4 @@
 import * as vscode from 'vscode';
 import { createTemplateDefinition } from '../shared/template-definition';
 
-export const { analyzeDocument, provideDefinition } = createTemplateDefinition(vscode);
+export const { analyzeDocument, provideComponentDefinition, provideDefinition } = createTemplateDefinition(vscode);

@@ -1,0 +1,12 @@
+{
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "module": "NodeNext",
+        "moduleResolution": "NodeNext",
+        "paths": {
+            "typescript-native-api/dist/*": ["./node_modules/typescript-native-api/dist/*"],
+            "vscode-jsonrpc": ["./node_modules/vscode-jsonrpc/lib/node/main.d.ts"]
+        }
+    },
+    "include": ["src/cli/**/*.ts", "src/adapters/zed/server.ts"]
+}

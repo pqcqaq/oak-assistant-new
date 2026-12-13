@@ -10,6 +10,16 @@
         "wechatDocumentation": "微信官方文档",
         "alipayDocumentation": "支付宝小程序官方文档"
     },
+    "zedSetup": {
+        "prompt": "工作区 `{root}` 尚未完整配置 Oak Assistant。是否更新 `.zed/settings.json`，让 Oak 接管 TS/TSX（停用 vtsls 和 typescript-language-server），并启用小程序模板识别和语义高亮？",
+        "enable": "立即启用",
+        "cancel": "取消",
+        "never": "此工作区不再提示",
+        "invalid": "无法安全合并 {file}，请检查 JSONC 语法、重复配置或配置项类型。",
+        "linked": "{file} 使用了符号链接，未修改。请手动配置 Oak Assistant。",
+        "failed": "无法配置 Oak Assistant：{reason}",
+        "save": "请确认并保存 .zed/settings.json 以启用 Oak Assistant。如果语言服务未自动切换，请重新打开工作区。"
+    },
     "componentCreation": {
         "nameTitle": "创建 Oak 组件：组件名称",
         "namePrompt": "请输入相对于当前目录的组件路径，例如 mobile/upsert。",

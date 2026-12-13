@@ -22,10 +22,10 @@ import {
 } from '../support/performance';
 import type { DebugArtifactPaths } from '../support/debug-artifacts';
 import { getOpenTagRangeAt } from './template-context';
+import { refineAssignmentRange } from '../shared/template-context';
 import type { MetadataStore } from '../metadata/store';
 import type {
     ComponentMetadata,
-    OffsetRange,
     TypeScriptCompletionEntry,
     TypeScriptCompletionDetailsResponse,
     TypeScriptDefinition,
@@ -240,34 +240,6 @@ function responseBody(
     return response && Object.prototype.hasOwnProperty.call(response, 'body')
         ? response.body
         : undefined;
-}
-
-function refineAssignmentRange(
-    document: vscode.TextDocument,
-    range: OffsetRange
-): OffsetRange {
-    const source = document.getText();
-    const tail = source.slice(range.start, Math.min(source.length, range.start + 512));
-    const attribute = /^[A-Za-z0-9_:@.-]+\s*=\s*(["'])([\s\S]*?)\1/u.exec(tail);
-    if (!attribute) {
-        return range;
-    }
-    const value = attribute[2];
-    const valueRelativeStart = attribute[0].indexOf(value);
-    const mustache = /^(\s*)\{\{([\s\S]*?)\}\}(\s*)$/u.exec(value);
-    if (mustache) {
-        const expression = mustache[2].trim();
-        const innerLeading = mustache[2].length - mustache[2].trimStart().length;
-        const start = range.start + valueRelativeStart + mustache[1].length + 2 + innerLeading;
-        return {
-            start,
-            end: start + Math.max(expression.length, 1),
-        };
-    }
-    return {
-        start: range.start + valueRelativeStart,
-        end: range.start + valueRelativeStart + Math.max(value.length, 1),
-    };
 }
 
 function isInsideMustache(source: string, offset: number): boolean {
@@ -774,6 +746,7 @@ class OakTypeScriptTemplateService {
             return undefined;
         }
         const locations: vscode.Location[] = [];
+        const offset = document.offsetAt(position);
         for (const definition of body.definitions) {
             if (
                 normalizeFileName(definition.fileName) ===
@@ -783,7 +756,7 @@ class OakTypeScriptTemplateService {
                     definition.textSpan.start,
                     definition.textSpan.length
                 );
-                if (sourceRange) {
+                if (sourceRange && (offset < sourceRange.start || offset >= sourceRange.end)) {
                     locations.push(new vscode.Location(
                         document.uri,
                         new vscode.Range(

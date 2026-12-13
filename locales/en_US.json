@@ -10,6 +10,16 @@
         "wechatDocumentation": "WeChat documentation",
         "alipayDocumentation": "Alipay Mini Program documentation"
     },
+    "zedSetup": {
+        "prompt": "Oak Assistant is not fully configured in `{root}`. Update `.zed/settings.json` to use Oak for TS/TSX instead of vtsls and typescript-language-server, recognize Mini Program templates and enable semantic highlighting?",
+        "enable": "Enable now",
+        "cancel": "Cancel",
+        "never": "Never ask in this workspace",
+        "invalid": "Cannot safely merge {file}. Check the JSONC syntax, duplicate settings and value types.",
+        "linked": "{file} uses a symbolic link. Configure Oak Assistant manually instead.",
+        "failed": "Cannot configure Oak Assistant: {reason}",
+        "save": "Review and save .zed/settings.json to enable Oak Assistant. Reopen the workspace if the language servers do not switch automatically."
+    },
     "componentCreation": {
         "nameTitle": "Create Oak component: name",
         "namePrompt": "Enter a path relative to the selected folder, for example mobile/upsert.",

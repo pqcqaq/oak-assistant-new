@@ -3279,6 +3279,21 @@ async function run() {
             `bindings=${analysis.wxmlAnalysis.bindings.length}`,
             `semanticTokens=${analysis.semanticTokens.length}`,
         ].join(' '));
+        if (existingDocument.replace(/\\/gu, '/').endsWith('/TripSlayer/src/components/tripOptionSubRoom/list/index.xml')) {
+            for (const [marker, folder] of [['guestText=', 'item'], ['guestText}}', 'list'], ['handleSelectRoomCount=', 'item']]) {
+                const offset = document.getText().indexOf(marker);
+                assert.ok(offset >= 0);
+                const results = await vscode.commands.executeCommand('vscode.executeDefinitionProvider', document.uri, document.positionAt(offset + 2));
+                const targets = await Promise.all(results.map(async entry => {
+                    const target = getDefinitionTarget(entry);
+                    const source = await vscode.workspace.openTextDocument(target.uri);
+                    return `${path.basename(path.dirname(target.uri.fsPath))}/${path.basename(target.uri.fsPath)}:${source.getText(target.range)}`;
+                }));
+                console.log(`TripSlayer ${marker} -> ${targets.join(', ')}`);
+                assert.ok(targets.includes(`${folder}/index.ts:${marker.replace(/[=}]+$/u, '')}`));
+            }
+            return;
+        }
         if (
             existingDocument.replace(/\\/gu, '/').endsWith(
                 '/TripSlayer/src/pages/frontend/user/info/index.xml'

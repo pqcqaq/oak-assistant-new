@@ -1,11 +1,13 @@
 import { createRequire } from 'node:module';
 import { TextDocument } from 'vscode-languageserver-textdocument';
+import { collectRainbowTagEntries, RAINBOW_TAG_PALETTE } from '../../providers/rainbow-tags';
 import { requireMiniProgramShared } from '../../support/shared';
 import type { TemplateDocumentAnalysis, WxmlParserNode } from '../../types';
 
 const ast = createRequire(__filename)('typescript-native-api/ast') as typeof import('typescript-native-api/dist/ast');
 const { parseWxml } = requireMiniProgramShared('xml-parser');
-export const ZED_TEMPLATE_TOKEN_TYPES = ['keyword', 'function', 'type', 'variable', 'property', 'string', 'number', 'operator', 'comment', 'oakTag', 'oakAttribute', 'oakPunctuation', 'oakClass'];
+const tagTypes = RAINBOW_TAG_PALETTE.map((_, depth) => `oakTag${depth}`);
+export const ZED_TEMPLATE_TOKEN_TYPES = ['keyword', 'function', 'type', 'variable', 'property', 'string', 'number', 'operator', 'comment', ...tagTypes, 'oakAttribute', 'oakPunctuation', 'oakClass'];
 
 interface Highlight { start: number; end: number; type: string; priority: number }
 
@@ -17,11 +19,14 @@ export function templateSemanticTokens(text: string, analysis: TemplateDocumentA
         if (end > start) spans.push({ start, end, type, priority });
     };
     const parsed = parseWxml(text);
-    for (const tag of [...parsed.tags, ...parsed.incompleteTags]) {
-        const nameStart = tag.startOffset + (tag.closing ? 2 : 1);
-        add(tag.startOffset, nameStart, 'oakPunctuation');
-        add(nameStart, tag.nameEndOffset, 'oakTag');
-        if (text[tag.tagEndOffset] === '>') add(tag.tagEndOffset - (tag.selfClosing ? 1 : 0), tag.tagEndOffset + 1, 'oakPunctuation');
+    // Match VS Code's decorations, including the brackets. These take precedence
+    // over the generic `type` token emitted only for built-in opening tags.
+    for (const { depth, segments } of collectRainbowTagEntries(text, parsed.tags)) {
+        for (const { startOffset, endOffset } of segments) {
+            add(startOffset, endOffset, tagTypes[depth % tagTypes.length], 2);
+        }
+    }
+    for (const tag of parsed.tags) {
         for (const attribute of tag.attributes) {
             if (attribute.nameStartOffset === undefined || attribute.nameEndOffset === undefined) continue;
             add(attribute.nameStartOffset, attribute.nameEndOffset, 'oakAttribute');

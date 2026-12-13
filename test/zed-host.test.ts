@@ -26,6 +26,7 @@ test('Zed loads the Oak WASM extension and requests Render and WXML diagnostics'
     const extension = path.join(profile, 'extensions/installed/oak-assistant');
     const server = path.join(profile, 'extensions/work/oak-assistant', asset);
     const real = process.env.OAK_ZED_PERF_PROJECT;
+    const styles = process.env.OAK_ZED_STYLE_ARCHIVES;
     const workspace = real || createTestWorkspace({ typeScriptFallback: true });
     const umbrella = fs.mkdtempSync(path.join(os.tmpdir(), 'oak-zed-umbrella-'));
     const active = path.join(umbrella, 'active');
@@ -49,6 +50,13 @@ test('Zed loads the Oak WASM extension and requests Render and WXML diagnostics'
         fs.cpSync(path.join(source, entry), path.join(extension, entry), { recursive: true });
     }
     fs.copyFileSync(grammar, path.join(extension, 'grammars/xml.wasm'));
+    if (styles) {
+        const { installStyles } = require('../../install/install.cjs');
+        installStyles(profile, (url: string, dest: string) => {
+            const [, id, version] = new URL(url).pathname.split('/').slice(1);
+            fs.copyFileSync(path.join(styles, `oak-zed-${id}-${version}.tar.gz`), dest);
+        });
+    }
     fs.copyFileSync(path.join(source, 'target/wasm32-wasip2/release/oak_assistant_zed.wasm'), path.join(extension, 'extension.wasm'));
     execFileSync('tar', ['-xzf', path.join(repo, 'artifacts', `${asset}.tar.gz`), '-C', server]);
     const language_servers = ['oak-assistant'];
@@ -58,13 +66,22 @@ test('Zed loads the Oak WASM extension and requests Render and WXML diagnostics'
         node: { path: process.execPath, npm_path: path.join(path.dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js') },
         prettier: { allowed: false }, file_scan_exclusions: ['**/node_modules'],
         file_types: { 'Oak WXML': ['**/src/components/**/index.xml'] },
-        languages: { 'Oak WXML': { language_servers, semantic_tokens: 'combined' }, TSX: { language_servers } },
+        languages: { 'Oak WXML': { language_servers, semantic_tokens: 'combined' }, TSX: { language_servers },
+            TypeScript: { language_servers: ['!vtsls', '!typescript-language-server', '!eslint', '!tailwindcss-language-server', '...'] },
+            LESS: { language_servers: [] }, SCSS: { language_servers: [] }, SASS: { language_servers: [] } },
     }));
 
     const fixture = path.join(real ? workspace : active, real ? 'src/components/login' : 'src/components/renderProbe');
     const wxml = path.join(fixture, real ? 'index.xml' : 'index.wxml');
-    if (!real) fs.writeFileSync(wxml, '<view class="container" wx:if="{{streaming}}">{{missingInZedTemplate}}</view>');
+    const markup = '<view class="container"><view wx:if="{{streaming}}"><image />{{missingInZedTemplate}}</view></view>';
+    if (!real) fs.writeFileSync(wxml, markup);
     const logFile = path.join(profile, 'logs/Zed.log');
+    const styleFiles: string[] = [];
+    if (styles && !real) {
+        fs.writeFileSync(path.join(fixture, 'index.less'), '@color: red;\n.container { color: @color; }');
+        fs.writeFileSync(path.join(fixture, 'render.native.sass'), '$gap: 4px\n.form\n  margin: $gap\n');
+        styleFiles.push('index.less', 'web.module.less', 'render.native.scss', 'render.native.sass');
+    }
     const paths = [real ? workspace : umbrella, path.join(fixture, 'web.tsx'), wxml, ...(real ? [path.join(fixture, 'render.native.tsx'), path.join(fixture, 'web.pc.tsx')] : [])].map(file => pathToFileURL(file).href);
     const launch = (urls: string[]) => spawn(zed, ['--user-data-dir', profile, '--foreground', ...urls], {
         env: { ...process.env, ZED_STATELESS: '1', ZED_LOG: 'info,lsp=trace,language=trace,project::lsp_store=trace' }, windowsHide: true,
@@ -86,7 +103,35 @@ test('Zed loads the Oak WASM extension and requests Render and WXML diagnostics'
         setup.kill();
         await setupExit;
     }
-    const app = launch(paths);
+    if (!real) {
+        const child = path.join(umbrella, 'app');
+        fs.mkdirSync(child);
+        fs.writeFileSync(path.join(child, 'oak.config.json'), '{}');
+        const file = path.join(child, 'index.ts');
+        fs.writeFileSync(file, 'export const value = 1;');
+        const probe = launch([pathToFileURL(umbrella).href, pathToFileURL(file).href]);
+        const closed = once(probe, 'exit');
+        probe.stdout.resume();
+        probe.stderr.resume();
+        try {
+            const until = Date.now() + 11000;
+            let prompt: string | undefined;
+            while (!prompt && Date.now() < until && probe.exitCode === null) {
+                await delay(150);
+                prompt = fs.readFileSync(logFile, 'utf8').split('\n').find(line => line.includes('"window/showMessageRequest"') && line.includes('Oak Assistant'));
+            }
+            assert.ok(prompt, `Missing Oak setup prompt on first TypeScript open: ${logFile}`);
+            const { params } = JSON.parse(prompt.slice(prompt.indexOf('{')));
+            assert.equal(params.actions.length, 3);
+            assert.ok(params.message.includes(path.basename(umbrella)), params.message);
+            assert.equal(fs.existsSync(path.join(umbrella, '.zed/settings.json')), false);
+            assert.ok(!fs.readFileSync(logFile, 'utf8').includes('adapters/zed/server.js'), 'No Oak compiler before opting in');
+        } finally {
+            probe.kill();
+            await closed;
+        }
+    }
+    const app = launch([...styleFiles.map(file => pathToFileURL(path.join(fixture, file)).href), ...paths]);
     const exit = once(app, 'exit');
     let output = '';
     app.stdout.setEncoding('utf8').on('data', chunk => { output += chunk; });
@@ -98,6 +143,8 @@ test('Zed loads the Oak WASM extension and requests Render and WXML diagnostics'
             const responses = log.split('\n').filter(line => line.includes('incoming message:') && line.includes('"kind":"full","items":'));
             const requests = new Map<number, { uri: string; start: number }>();
             const timings = new Map<string, number>();
+            let templateTokenRequest: number | undefined;
+            let templateTokens: number[] | undefined;
             let lastResponseUri: string | undefined;
             for (const line of log.split('\n')) {
                 const elapsed = /Took ([\d.]+)(ms|s) to receive response to "textDocument\/diagnostic"/u.exec(line);
@@ -105,6 +152,12 @@ test('Zed loads the Oak WASM extension and requests Render and WXML diagnostics'
                 const start = line.indexOf('{');
                 if (start < 0 || !line.includes('message:')) continue;
                 const message = JSON.parse(line.slice(start));
+                if (message.method === 'textDocument/semanticTokens/full' && message.params.textDocument.uri.endsWith('/index.wxml')) {
+                    templateTokenRequest = message.id;
+                }
+                if (templateTokenRequest !== undefined && message.id === templateTokenRequest && message.result?.data) {
+                    templateTokens = message.result.data;
+                }
                 const time = Date.parse(line.split(' ')[0]);
                 if (message.method === 'textDocument/diagnostic') requests.set(message.id, { uri: message.params.textDocument.uri, start: time });
                 const pending = requests.get(message.id);
@@ -118,7 +171,19 @@ test('Zed loads the Oak WASM extension and requests Render and WXML diagnostics'
                 : responses.some(line => line.includes('"code":2339') && line.includes('OakLessType') && line.includes('missing'));
             const template = real ? timed('index.xml')
                 : responses.some(line => line.includes('"code":2339') && line.includes('missingInZedTemplate') && !line.includes('`streaming` is not declared'));
-            if (log.includes('finish loading grammar "xml"') && log.includes('"languageId":"oak-wxml"') && log.includes('"languageId":"typescriptreact"') && render && template) {
+            const grammars = styleFiles.length ? ['xml', 'less', 'scss', 'sass'] : ['xml'];
+            if (grammars.every(name => log.includes(`finish loading grammar "${name}"`)) && log.includes('"languageId":"oak-wxml"') && log.includes('"languageId":"typescriptreact"') && render && template && (real || templateTokens)) {
+                if (!real) {
+                    const colors = new Array<number>(markup.length);
+                    let offset = 0;
+                    for (let i = 0; i < templateTokens.length; i += 5) {
+                        offset += templateTokens[i + 1];
+                        colors.fill(templateTokens[i + 3], offset, offset + templateTokens[i + 2]);
+                    }
+                    const tags = [...markup.matchAll(/<\/?(view|image)/gu)].map(match => colors[match.index + match[0].length - 1]);
+                    assert.deepEqual(tags, [tags[0], tags[1], tags[2], tags[1], tags[0]], 'Zed must receive matching opening and closing tag colors');
+                    assert.equal(new Set(tags).size, 3, 'Zed must receive a distinct color for each nesting level');
+                }
                 const incoming = log.split('\n').filter(line => line.includes('incoming message:')).join('\n');
                 assert.ok(!incoming.includes('unopenedProjectSentinel'), 'unopened project must not produce diagnostics');
                 assert.ok(!incoming.includes('"watchers"'), 'Oak must not register recursive Zed watchers on Windows');
@@ -126,6 +191,7 @@ test('Zed loads the Oak WASM extension and requests Render and WXML diagnostics'
                 assert.ok(!/failed to (?:load|parse).*semantic_token_rules|error.*highlights\.scm/iu.test(log), 'Zed must load the highlighting rules');
                 if (real) assert.equal(log.split('\n').filter(line => line.includes('starting language server process.') && line.includes('adapters/zed/server.js')).length, 1, 'project buffers must share one Oak language server');
                 t.diagnostic(`Zed Host log: ${logFile}`);
+                t.diagnostic(`Loaded grammars: ${grammars.join(', ')}`);
                 for (const [uri, ms] of timings) t.diagnostic(`${uri} diagnostics ${ms}ms`);
                 return;
             }
