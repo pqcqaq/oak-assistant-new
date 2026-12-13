@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { API, Snapshot } from 'typescript-native-api/dist/api/async/api';
@@ -19,7 +20,7 @@ type Settings = TemplateSettings & { locale?: string };
 type SemanticTokensOptions = { legend: { tokenTypes: string[]; tokenModifiers: string[] }; full?: boolean | { delta?: boolean }; range?: boolean };
 type DocumentRequest = { textDocument?: { uri: string }; position?: Position; options?: FormattingOptions };
 type InitializeParams = { rootUri?: string; workspaceFolders?: { uri: string; name: string }[]; locale?: string;
-    capabilities?: { general?: Record<string, unknown>; textDocument?: { diagnostic?: object } }; initializationOptions?: Settings };
+    capabilities?: { general?: Record<string, unknown>; textDocument?: { diagnostic?: object }; workspace?: Record<string, unknown> & { diagnostics?: { refreshSupport?: boolean } } }; initializationOptions?: Settings };
 
 export function startOakZedServer() {
     const editor = jsonrpc.createMessageConnection(process.stdin, process.stdout);
@@ -36,6 +37,7 @@ export function startOakZedServer() {
         template: requireOakCliExport('mini-program/runtime/nativeVirtualTsx'), filesystem, i18n: new OakNativeI18n(modules),
     };
     let backend: ReturnType<typeof startTs7Backend> | undefined;
+    let backendRoot: string | undefined;
     let api: Promise<API<true>> | undefined;
     let settings: Settings = {};
     let templateTokenIndices: number[] = [];
@@ -97,23 +99,27 @@ export function startOakZedServer() {
         },
     });
 
-    async function diagnostic(doc: ZedDocument, params: DocumentRequest) {
+    async function diagnostic(doc: ZedDocument, params: DocumentRequest, cancelled = () => false) {
         if (isTemplateFile(doc.uri)) return { kind: 'full', items: await template.diagnostics(doc) };
-        const oak = await render.request('textDocument/diagnostic', doc, {}) as { kind: 'full'; items: Diagnostic[]; supplement?: true } | undefined;
+        const oak = await render.request('textDocument/diagnostic', doc, {}, cancelled) as { kind: 'full'; items: Diagnostic[]; supplement?: true } | undefined;
+        if (cancelled()) return { kind: 'full', items: [] };
         if (oak && !oak.supplement) return oak;
         const upstream = backendPull ? await backend?.connection.sendRequest<{ items?: Diagnostic[] }>('textDocument/diagnostic', params) : undefined;
         return { kind: 'full', items: [...(upstream?.items ?? backendDiagnostics.get(doc.uri) ?? []), ...(oak?.items ?? [])] };
     }
 
-    function invalidate() {
-        revision++;
-        render.invalidate();
-        template.invalidate();
+    function invalidate(contentChanged = true) {
+        if (contentChanged) {
+            revision++;
+            render.invalidate();
+            template.invalidate();
+        }
         if (pullDiagnostics) return;
         for (const doc of documents.getAll()) {
             clearTimeout(diagnostics.get(doc.uri));
             diagnostics.set(doc.uri, setTimeout(() => {
                 diagnostics.delete(doc.uri);
+                if (documents.get(doc.uri)?.version !== doc.version) return;
                 const version = revision;
                 void diagnostic(doc, { textDocument: { uri: doc.uri } }).then(result => {
                     if (version === revision && documents.get(doc.uri)?.version === doc.version) {
@@ -130,17 +136,32 @@ export function startOakZedServer() {
         settings = params.initializationOptions || {};
         initializeI18n(settings.locale || params.locale);
         pullDiagnostics = Boolean(params.capabilities?.textDocument?.diagnostic);
-        backend = startTs7Backend(folders[0] || process.cwd());
+        // TS7 discovers configured projects from didOpen and API openFiles. An
+        // umbrella workspace root instead makes its resolver watch every sibling.
+        backendRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'oak-zed-session-'));
+        backend = startTs7Backend(backendRoot);
         const upstream = backend.connection;
-        upstream.onRequest((method, args, token) => editor.sendRequest(method, args, token));
+        upstream.onRequest((method, args, token) => {
+            if (method === 'workspace/diagnostic/refresh') {
+                invalidate();
+                return params.capabilities?.workspace?.diagnostics?.refreshSupport
+                    ? editor.sendRequest(method, args, token) : null;
+            }
+            return editor.sendRequest(method, args, token);
+        });
         upstream.onNotification('textDocument/publishDiagnostics', ({ uri, diagnostics: items }: { uri: string; diagnostics: Diagnostic[] }) => {
             backendDiagnostics.set(uri, items);
             if (!pullDiagnostics) invalidate();
         });
         upstream.onNotification((method, args) => { void editor.sendNotification(method, args).catch(log); });
         const result = await upstream.sendRequest<{ serverInfo?: { version?: string }; capabilities: Record<string, unknown> }>('initialize', {
-            ...params, processId: process.pid, initializationOptions: { ...params.initializationOptions, runExternalCode: false },
+            ...params, rootUri: pathToFileURL(backendRoot).href, rootPath: backendRoot, workspaceFolders: [],
+            processId: process.pid, initializationOptions: { ...params.initializationOptions, runExternalCode: false },
             capabilities: { ...params.capabilities, general: { ...params.capabilities?.general, positionEncodings: ['utf-16'] },
+                workspace: { ...params.capabilities?.workspace, diagnostics: { refreshSupport: true },
+                    // The native recursive watcher uses OS notifications without
+                    // forcing Zed to index ignored node_modules directories.
+                    ...(['win32', 'darwin'].includes(process.platform) ? { didChangeWatchedFiles: { dynamicRegistration: false } } : {}) },
                 textDocument: { ...params.capabilities?.textDocument, diagnostic: {} } },
         });
         const version = result.serverInfo?.version;
@@ -174,9 +195,13 @@ export function startOakZedServer() {
         void api.catch(log);
     });
     editor.onNotification('textDocument/didOpen', (params: { textDocument: TextDocumentItem }) => {
+        const { uri, text } = params.textDocument;
+        const contentChanged = uri.startsWith('file:') && readFile(fileURLToPath(uri)) !== text;
         if (params.textDocument.uri.startsWith('file:')) documents.open(params.textDocument);
         if (!isTemplateFile(params.textDocument.uri)) void backend?.connection.sendNotification('textDocument/didOpen', params).catch(log);
-        invalidate();
+        // Opening an unchanged disk file does not alter existing contracts.
+        // Preserve their snapshots when another editor buffer becomes visible.
+        invalidate(contentChanged);
     });
     editor.onNotification('textDocument/didChange', (params: DidChangeTextDocumentParams) => {
         documents.change(params);
@@ -192,6 +217,21 @@ export function startOakZedServer() {
         if (!isTemplateFile(uri)) void backend?.connection.sendNotification('textDocument/didClose', params).catch(log);
         if (!pullDiagnostics) void editor.sendNotification('textDocument/publishDiagnostics', { uri, diagnostics: [] }).catch(log);
         invalidate();
+        // Release prepared snapshots as soon as a buffer closes. Otherwise a
+        // retained snapshot keeps the closed project's program and caches alive.
+        const release = queue.then(async () => {
+            await render.dispose();
+            for (const snapshot of snapshots.values()) await snapshot.dispose();
+            snapshots.clear();
+            await canonical?.dispose();
+            canonical = undefined;
+            const session = await api;
+            if (session && uri.startsWith('file:')) {
+                const snapshot = await session.getCurrentLanguageServerSnapshot({ closeFiles: [fileURLToPath(uri)] });
+                await snapshot.dispose();
+            }
+        });
+        queue = release.catch(log);
     });
     editor.onNotification('workspace/didChangeConfiguration', (params: { settings?: { oak?: Settings } }) => {
         settings = { ...settings, ...params.settings?.oak };
@@ -209,9 +249,11 @@ export function startOakZedServer() {
         const uri = request?.textDocument?.uri;
         const document = uri && documents.get(uri);
         if (document && request) {
-            if (method === 'textDocument/diagnostic') return diagnostic(document, request);
+            if (token.isCancellationRequested) return null;
+            if (method === 'textDocument/diagnostic') return diagnostic(document, request, () => token.isCancellationRequested);
             if (method === 'textDocument/documentLink' && !isTemplateFile(document.uri) && !backendDocumentLinks) return [];
-            const result = isTemplateFile(document.uri) ? await template.request(method, document, request) : await render.request(method, document, request);
+            const result = isTemplateFile(document.uri) ? await template.request(method, document, request)
+                : await render.request(method, document, request, () => token.isCancellationRequested);
             if (token.isCancellationRequested || documents.get(document.uri)?.version !== document.version) return null;
             if (method === 'textDocument/semanticTokens/full' && result && 'data' in result && Array.isArray(result.data)) {
                 for (let offset = 3; offset < result.data.length; offset += 5) {
@@ -240,6 +282,7 @@ export function startOakZedServer() {
                 clearTimeout(timer);
                 await backend.stop();
             }
+            if (backendRoot) fs.rmSync(backendRoot, { recursive: true, force: true });
         })();
     }
     editor.onRequest('shutdown', async () => { await close(); return null; });

@@ -89,6 +89,13 @@ test('Zed server uses real TS7 for ordinary files and Oak Render alongside WXML'
         const reusedDiagnostics = await rpc.sendRequest<{ items: Array<{ code: string | number; message: string }> }>('textDocument/diagnostic', { textDocument: reused.textDocument });
         assert.ok(reusedDiagnostics.items.some(entry => Number(entry.code) === 2339 && /missingReusedXml/u.test(entry.message)));
         assert.ok(!reusedDiagnostics.items.some(entry => Number(entry.code) === 2339 && /reusedCount|reusedSummary/u.test(entry.message)));
+        // Closing all source buffers must release the snapshots created for
+        // render and XML analysis too. Reopening XML alone must still work.
+        for (const doc of [plain, render, xml, reused]) await rpc.sendNotification('textDocument/didClose', { textDocument: doc.textDocument });
+        const reopenedXml = await open(path.join(fixture, 'index.wxml'), 'oak-wxml', '<view>{{streaming}}{{missingAfterReopen}}</view>');
+        const reopenedDiagnostics = await rpc.sendRequest<{ items: Array<{ code: number; message: string }> }>('textDocument/diagnostic', { textDocument: reopenedXml.textDocument });
+        assert.ok(reopenedDiagnostics.items.some(entry => Number(entry.code) === 2339 && /missingAfterReopen/u.test(entry.message)));
+        assert.ok(!reopenedDiagnostics.items.some(entry => /streaming/u.test(entry.message)));
         await rpc.sendRequest('shutdown');
         await rpc.sendNotification('exit');
         const [code] = await finished;

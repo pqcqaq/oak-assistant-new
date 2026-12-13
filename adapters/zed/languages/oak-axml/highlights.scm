@@ -5,6 +5,5 @@
 (Attribute (Name) @attribute)
 (Attribute (AttValue) @string)
 (Comment) @comment
-(CharData) @string
 (EntityRef) @constant
 (CharRef) @constant

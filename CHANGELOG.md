@@ -6,6 +6,24 @@ Oak Assistant 的重要变更均同时使用英文和中文记录。
 
 ## [Unreleased]
 
+## [4.1.2] - 2026-12-13
+
+### English
+
+- Load TypeScript projects when files are opened and release unused snapshots when buffers close. Windows and macOS use native TypeScript file watching to avoid recursive client scans of ignored dependencies.
+- Keep Render injection caches when switching between files and skip stale or cancelled diagnostic work. Cold project initialization still requires TypeScript analysis.
+- Restore complete WXML/AXML coloring for tags, attributes and template expressions, underline class values, and keep plain text in the editor foreground color. Colors follow the active Zed theme.
+- Add platform installation scripts that download the latest matching GitHub ZIP, verify SHA-256 and invalidate Zed's extension index after installation.
+- Add real Zed Host, project lifecycle, performance and highlighting regression tests. Release archives are available for Windows x64.
+
+### 中文
+
+- 按打开文件加载 TypeScript 项目，关闭缓冲区时释放不再使用的快照。Windows 和 macOS 使用 TypeScript 原生文件监听，避免客户端递归扫描忽略的依赖目录。
+- 切换文件时保留 Render 类型注入缓存，跳过过期或已取消的诊断任务。项目冷启动仍需执行 TypeScript 分析。
+- 补全 WXML/AXML 标签、属性和模板表达式着色，为 class 值添加下划线，普通文本保留编辑器前景色。具体颜色遵循当前 Zed 主题。
+- 新增各平台安装脚本，下载 GitHub 最新匹配 ZIP，校验 SHA-256，并在安装后使 Zed 扩展索引失效。
+- 补充真实 Zed Host、项目生命周期、性能和着色回归测试。本次发布 Windows x64 归档。
+
 ## [4.1.1] - 2026-12-12
 
 ### English

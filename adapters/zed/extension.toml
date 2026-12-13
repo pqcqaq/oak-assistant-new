@@ -1,7 +1,7 @@
 id = "oak-assistant"
 name = "Oak Assistant (oak-team)"
 description = "Oak framework language support for Zed."
-version = "4.1.1"
+version = "4.1.2"
 schema_version = 1
 authors = ["Oak Team"]
 repository = "https://github.com/pqcqaq/oak-assistant-new"

@@ -14,7 +14,7 @@ import type { TemplateRequestArguments } from '../../providers/typescript';
 import { createTemplateCompletion } from '../../shared/template-completion';
 import { createTemplateDefinition } from '../../shared/template-definition';
 import { createTemplateHover } from '../../shared/template-hover';
-import { WXML_SEMANTIC_TOKEN_TYPES } from '../../support/constants';
+import { templateSemanticTokens, ZED_TEMPLATE_TOKEN_TYPES } from './template-highlighting';
 import { findNearestProjectRoot, writeDebugArtifacts } from '../../support/debug-artifacts';
 import { getMiniProgramTemplateProvider } from '../../support/mini-program-provider';
 import { isMpTemplateDocument, normalizePathKey, resolveSiblingOakComponentPathForProvider } from '../../support/paths';
@@ -213,16 +213,7 @@ export function createTemplateService({ getDocuments, settings, semantic, log = 
         }
         if (!isMpTemplateDocument(document)) return undefined;
         if (method === 'textDocument/semanticTokens/full') {
-            const tokens = metadata.getAnalysis(document).semanticTokens.filter(({ range }) => range.start.line === range.end.line);
-            const data: number[] = [];
-            let previous = new Position(0, 0);
-            for (const { range, tokenType } of [...tokens].sort((a, b) => a.range.start.line - b.range.start.line || a.range.start.character - b.range.start.character)) {
-                const typeIndex = WXML_SEMANTIC_TOKEN_TYPES.indexOf(tokenType);
-                if (typeIndex < 0 || range.start.character >= range.end.character) continue;
-                data.push(range.start.line - previous.line, range.start.character - (range.start.line === previous.line ? previous.character : 0), range.end.character - range.start.character, typeIndex, 0);
-                previous = range.start;
-            }
-            return { data };
+            return templateSemanticTokens(doc.text, metadata.getAnalysis(document));
         }
         if (method === 'textDocument/documentLink') {
             const analysis = metadata.getAnalysis(document);
@@ -287,7 +278,7 @@ export function createTemplateService({ getDocuments, settings, semantic, log = 
         capabilities: {
             documentFormattingProvider: true,
             documentLinkProvider: { resolveProvider: false },
-            semanticTokensProvider: { legend: { tokenTypes: WXML_SEMANTIC_TOKEN_TYPES, tokenModifiers: [] }, full: true },
+            semanticTokensProvider: { legend: { tokenTypes: ZED_TEMPLATE_TOKEN_TYPES, tokenModifiers: [] }, full: true },
             completionProvider: { triggerCharacters: ['<', ' ', '-', ':', '.', '=', '"', "'"] },
         },
     };

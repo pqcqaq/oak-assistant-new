@@ -1,0 +1,6 @@
+[
+  { "token_type": "oakTag", "style": ["tag"] },
+  { "token_type": "oakAttribute", "style": ["attribute"] },
+  { "token_type": "oakPunctuation", "style": ["punctuation"] },
+  { "token_type": "oakClass", "style": ["string"], "underline": true }
+]

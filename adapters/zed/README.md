@@ -15,7 +15,7 @@ cd xml
 
 During Zed dev-extension build, the extension host checks out that exact grammar revision and compiles its checked-in `xml/src/parser.c` and `xml/src/scanner.c` with the WASI clang from `WASI_SDK_PATH`. The generated parser is installed as `grammars/xml.wasm` and kept outside version control.
 
-The language `highlights.scm` queries use node names verified in the pinned grammar's `xml/src/node-types.json` and upstream `queries/xml/highlights.scm`. WXML/AXML syntax highlighting remains XML syntax; Oak semantic diagnostics, completion, hover, and definitions are provided by the Oak LSP.
+The language `highlights.scm` queries provide base XML syntax coloring. Oak LSP semantic tokens add complete tag and attribute coloring, class value underlines, and JavaScript lexical coloring within template expressions. Expression coloring uses the bundled TS7 scanner locally and does not wait for a TypeScript project to load. Plain XML text retains the editor foreground color. Per-language `semantic_token_rules.json` maps the Oak token types to the active theme. Use `semantic_tokens: "combined"` to combine these with Tree-sitter highlights. Full mode also receives complete template lexical tokens. Exact colors follow the user's Zed theme.
 
 ## Windows Host test
 

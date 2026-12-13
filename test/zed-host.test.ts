@@ -25,10 +25,23 @@ test('Zed loads the Oak WASM extension and requests Render and WXML diagnostics'
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'oak-zed-host-'));
     const extension = path.join(profile, 'extensions/installed/oak-assistant');
     const server = path.join(profile, 'extensions/work/oak-assistant', asset);
-    const workspace = createTestWorkspace({ typeScriptFallback: true });
+    const real = process.env.OAK_ZED_PERF_PROJECT;
+    const workspace = real || createTestWorkspace({ typeScriptFallback: true });
+    const umbrella = fs.mkdtempSync(path.join(os.tmpdir(), 'oak-zed-umbrella-'));
+    const active = path.join(umbrella, 'active');
+    const unopened = path.join(umbrella, 'unopened');
+    // Use a junction so fixture dependencies retain their original resolution.
+    fs.symlinkSync(workspace, active, 'junction');
+    fs.mkdirSync(unopened);
+    fs.writeFileSync(path.join(unopened, 'package.json'), '{"private":true}');
+    fs.writeFileSync(path.join(unopened, 'tsconfig.json'), '{}');
+    fs.writeFileSync(path.join(unopened, 'index.ts'), 'const unopenedProjectSentinel: string = 123;');
     t.after(() => {
-        fs.rmSync(workspace, { recursive: true, force: true, maxRetries: 10, retryDelay: 150 });
-        fs.rmSync(`${workspace}-general-source`, { recursive: true, force: true, maxRetries: 10, retryDelay: 150 });
+        fs.rmSync(umbrella, { recursive: true, force: true, maxRetries: 10, retryDelay: 150 });
+        if (!real) {
+            fs.rmSync(workspace, { recursive: true, force: true, maxRetries: 10, retryDelay: 150 });
+            fs.rmSync(`${workspace}-general-source`, { recursive: true, force: true, maxRetries: 10, retryDelay: 150 });
+        }
     });
     for (const directory of [path.join(profile, 'config'), path.join(extension, 'grammars'), server]) fs.mkdirSync(directory, { recursive: true });
     const source = path.join(repo, 'adapters/zed');
@@ -44,14 +57,15 @@ test('Zed loads the Oak WASM extension and requests Render and WXML diagnostics'
         telemetry: { diagnostics: false, metrics: false }, session: { trust_all_worktrees: true },
         node: { path: process.execPath, npm_path: path.join(path.dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js') },
         prettier: { allowed: false }, file_scan_exclusions: ['**/node_modules'],
-        languages: { 'Oak WXML': { language_servers, semantic_tokens: 'full' }, TSX: { language_servers } },
+        file_types: { 'Oak WXML': ['**/src/components/**/index.xml'] },
+        languages: { 'Oak WXML': { language_servers, semantic_tokens: 'combined' }, TSX: { language_servers } },
     }));
 
-    const fixture = path.join(workspace, 'src/components/renderProbe');
-    const wxml = path.join(fixture, 'index.wxml');
-    fs.writeFileSync(wxml, '<view wx:if="{{streaming}}">{{missingInZedTemplate}}</view>');
+    const fixture = path.join(real ? workspace : active, real ? 'src/components/login' : 'src/components/renderProbe');
+    const wxml = path.join(fixture, real ? 'index.xml' : 'index.wxml');
+    if (!real) fs.writeFileSync(wxml, '<view class="container" wx:if="{{streaming}}">{{missingInZedTemplate}}</view>');
     const logFile = path.join(profile, 'logs/Zed.log');
-    const paths = [workspace, path.join(fixture, 'web.tsx'), wxml].map(file => pathToFileURL(file).href);
+    const paths = [real ? workspace : umbrella, path.join(fixture, 'web.tsx'), wxml, ...(real ? [path.join(fixture, 'render.native.tsx'), path.join(fixture, 'web.pc.tsx')] : [])].map(file => pathToFileURL(file).href);
     const launch = (urls: string[]) => spawn(zed, ['--user-data-dir', profile, '--foreground', ...urls], {
         env: { ...process.env, ZED_STATELESS: '1', ZED_LOG: 'info,lsp=trace,language=trace,project::lsp_store=trace' }, windowsHide: true,
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -82,10 +96,37 @@ test('Zed loads the Oak WASM extension and requests Render and WXML diagnostics'
         while (Date.now() < deadline && app.exitCode === null) {
             const log = fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : '';
             const responses = log.split('\n').filter(line => line.includes('incoming message:') && line.includes('"kind":"full","items":'));
-            const render = responses.some(line => line.includes('"code":2339') && line.includes('OakLessType') && line.includes('missing'));
-            const template = responses.some(line => line.includes('"code":2339') && line.includes('missingInZedTemplate') && !line.includes('`streaming` is not declared'));
+            const requests = new Map<number, { uri: string; start: number }>();
+            const timings = new Map<string, number>();
+            let lastResponseUri: string | undefined;
+            for (const line of log.split('\n')) {
+                const elapsed = /Took ([\d.]+)(ms|s) to receive response to "textDocument\/diagnostic"/u.exec(line);
+                if (elapsed && lastResponseUri) timings.set(lastResponseUri, Number(elapsed[1]) * (elapsed[2] === 's' ? 1000 : 1));
+                const start = line.indexOf('{');
+                if (start < 0 || !line.includes('message:')) continue;
+                const message = JSON.parse(line.slice(start));
+                const time = Date.parse(line.split(' ')[0]);
+                if (message.method === 'textDocument/diagnostic') requests.set(message.id, { uri: message.params.textDocument.uri, start: time });
+                const pending = requests.get(message.id);
+                if (pending && message.result?.kind === 'full') {
+                    lastResponseUri = pending.uri;
+                    timings.set(pending.uri, time - pending.start);
+                }
+            }
+            const timed = (name: string) => [...timings.keys()].some(uri => uri.endsWith(`/src/components/login/${name}`));
+            const render = real ? timed('render.native.tsx') && timed('web.pc.tsx')
+                : responses.some(line => line.includes('"code":2339') && line.includes('OakLessType') && line.includes('missing'));
+            const template = real ? timed('index.xml')
+                : responses.some(line => line.includes('"code":2339') && line.includes('missingInZedTemplate') && !line.includes('`streaming` is not declared'));
             if (log.includes('finish loading grammar "xml"') && log.includes('"languageId":"oak-wxml"') && log.includes('"languageId":"typescriptreact"') && render && template) {
+                const incoming = log.split('\n').filter(line => line.includes('incoming message:')).join('\n');
+                assert.ok(!incoming.includes('unopenedProjectSentinel'), 'unopened project must not produce diagnostics');
+                assert.ok(!incoming.includes('"watchers"'), 'Oak must not register recursive Zed watchers on Windows');
+                assert.ok(incoming.includes('"oakClass"') && incoming.includes('"oakAttribute"'), 'template lexical token types must reach the actual Zed client');
+                assert.ok(!/failed to (?:load|parse).*semantic_token_rules|error.*highlights\.scm/iu.test(log), 'Zed must load the highlighting rules');
+                if (real) assert.equal(log.split('\n').filter(line => line.includes('starting language server process.') && line.includes('adapters/zed/server.js')).length, 1, 'project buffers must share one Oak language server');
                 t.diagnostic(`Zed Host log: ${logFile}`);
+                for (const [uri, ms] of timings) t.diagnostic(`${uri} diagnostics ${ms}ms`);
                 return;
             }
             await delay(200);

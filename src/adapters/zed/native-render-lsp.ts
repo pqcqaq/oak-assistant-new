@@ -50,7 +50,7 @@ export function createNativeRenderLsp({ modules, runtime, documents, withSnapsho
         prepared.clear();
     }
 
-    async function request(method: string, doc: ZedDocument, params: { position?: Position }) {
+    async function request(method: string, doc: ZedDocument, params: { position?: Position }, cancelled = () => false) {
         if (!renderRequests.has(method) || !doc.uri.startsWith('file:')) return undefined;
         const file = fileURLToPath(doc.uri);
         const original = TextDocument.create(doc.uri, doc.languageId, doc.version, doc.text);
@@ -58,7 +58,7 @@ export function createNativeRenderLsp({ modules, runtime, documents, withSnapsho
         const positions = (start: number, end: number): Range => ({ start: original.positionAt(start), end: original.positionAt(end) });
         const version = doc.version;
         const revision = generation;
-        const active = () => generation === revision && documents.get(doc.uri)?.version === version;
+        const active = () => !cancelled() && generation === revision && documents.get(doc.uri)?.version === version;
         const entityRoot = getEntityProjectRoot(file);
         const component = /^index\.tsx?$/iu.test(path.basename(file));
         const index = renderName.test(path.basename(file)) && ['index.ts', 'index.tsx'].map(name => path.join(path.dirname(file), name))
@@ -67,10 +67,14 @@ export function createNativeRenderLsp({ modules, runtime, documents, withSnapsho
 
         return withSnapshot([file], [], async (base, api) => {
             if (!active()) return undefined;
-            if ([...prepared.values()].some(item => item.base !== base)) await clear();
             const project = await base.getDefaultProjectForFile(file);
             if (!project) return undefined;
             let value = index ? prepared.get(file) : undefined;
+            if (value && value.base !== base) {
+                await value.snapshot.dispose();
+                prepared.delete(file);
+                value = undefined;
+            }
             if (index && !value) {
                 value = await prepareNativeRender(modules, runtime, base, project, api, { indexFileName: index, renderFileName: file, readFile });
                 if (value) {
@@ -78,6 +82,7 @@ export function createNativeRenderLsp({ modules, runtime, documents, withSnapsho
                     if (debugEnabled?.()) debug.writeOakRenderDebugArtifacts({ render: value.render, virtualFileName: value.render.fileName.replace(/\.tsx$/iu, '.__oak_render.tsx') });
                 }
             }
+            if (!active()) return undefined;
             const result = value ? await renderRequest(value) : await sourceRequest(project, api);
             return active() ? result : undefined;
         });
