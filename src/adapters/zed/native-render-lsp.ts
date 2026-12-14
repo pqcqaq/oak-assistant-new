@@ -7,6 +7,7 @@ import type { API, Snapshot } from 'typescript-native-api/dist/api/async/api';
 import type { OakNativeTypeScriptModules } from '@xuchangzju/oak-cli/lib/vscode/renderTypeScript/nativeContract';
 import { requireOakCliExport } from '../../../oak-cli-resolver';
 import { prepareNativeRender, type NativePreparedRender, type NativeTemplateRuntime } from '../../shared/native-render-analysis';
+import { isOakProject } from '../../oak/component-creation';
 import { findNearestProjectRoot } from '../../support/debug-artifacts';
 import { normalizePathKey } from '../../support/paths';
 import { analyzeNativeEntityProject } from '../../../typescript-plugin/nativeEntityDiagnostics';
@@ -53,17 +54,19 @@ export function createNativeRenderLsp({ modules, runtime, documents, withSnapsho
     async function request(method: string, doc: ZedDocument, params: { position?: Position }, cancelled = () => false) {
         if (!renderRequests.has(method) || !doc.uri.startsWith('file:')) return undefined;
         const file = fileURLToPath(doc.uri);
-        const original = TextDocument.create(doc.uri, doc.languageId, doc.version, doc.text);
-        const projectRoot = findNearestProjectRoot(file, doc.projectRoot);
-        const positions = (start: number, end: number): Range => ({ start: original.positionAt(start), end: original.positionAt(end) });
-        const version = doc.version;
-        const revision = generation;
-        const active = () => !cancelled() && generation === revision && documents.get(doc.uri)?.version === version;
         const entityRoot = getEntityProjectRoot(file);
         const component = /^index\.tsx?$/iu.test(path.basename(file));
         const index = renderName.test(path.basename(file)) && ['index.ts', 'index.tsx'].map(name => path.join(path.dirname(file), name))
             .find(candidate => documents.get(pathToFileURL(candidate).href) || fs.existsSync(candidate));
         if (!index && !component && !entityRoot) return undefined;
+
+        const projectRoot = findNearestProjectRoot(file);
+        if (!isOakProject(projectRoot)) return undefined;
+        const original = TextDocument.create(doc.uri, doc.languageId, doc.version, doc.text);
+        const positions = (start: number, end: number): Range => ({ start: original.positionAt(start), end: original.positionAt(end) });
+        const version = doc.version;
+        const revision = generation;
+        const active = () => !cancelled() && generation === revision && documents.get(doc.uri)?.version === version;
 
         return withSnapshot([file], [], async (base, api) => {
             if (!active()) return undefined;

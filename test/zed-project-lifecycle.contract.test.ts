@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import type { API } from 'typescript-native-api/dist/api/async/api';
 import { setTimeout as delay } from 'node:timers/promises';
+import { createZedOfflineFixture } from './zed-offline-fixture';
 
 const load = createRequire(__filename);
 const { createMessageConnection } = load('vscode-jsonrpc/node') as typeof import('vscode-jsonrpc');
@@ -16,6 +17,7 @@ const compiler = load('typescript-native-api/async') as typeof import('typescrip
 
 test('Zed loads only open projects and releases them after their last buffer closes', { timeout: 25000 }, async t => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oak-zed-projects-'));
+    const offline = createZedOfflineFixture();
     for (const name of ['first', 'second', 'unopened']) {
         const directory = path.join(root, name);
         fs.mkdirSync(directory);
@@ -24,7 +26,7 @@ test('Zed loads only open projects and releases them after their last buffer clo
         fs.writeFileSync(path.join(directory, 'index.ts'), `export const value: string = ${JSON.stringify(name)};`);
     }
     const child = spawn(process.execPath, [path.resolve(__dirname, '../src/adapters/zed/server.js')], {
-        cwd: root, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
+        cwd: root, env: offline.env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
     });
     const finished = once(child, 'close');
     let stderr = '';
@@ -38,6 +40,7 @@ test('Zed loads only open projects and releases them after their last buffer clo
         child.kill();
         await finished;
         fs.rmSync(root, { recursive: true, force: true });
+        offline.dispose();
     });
     rpc.onRequest('workspace/configuration', ({ items }) => items.map(() => ({})));
     rpc.onRequest('client/registerCapability', params => { registrations.push(params); return null; });
@@ -46,6 +49,7 @@ test('Zed loads only open projects and releases them after their last buffer clo
     rpc.listen();
     await rpc.sendRequest('initialize', {
         rootUri: pathToFileURL(root).href, workspaceFolders: [{ uri: pathToFileURL(root).href, name: 'umbrella' }],
+        initializationOptions: { ts7: { path: offline.npmRoot, autoUpdate: false } },
         capabilities: { textDocument: { diagnostic: {} }, workspace: { configuration: true, didChangeWatchedFiles: { dynamicRegistration: true } } },
     });
     await rpc.sendNotification('initialized', {});

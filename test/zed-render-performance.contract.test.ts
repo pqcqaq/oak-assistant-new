@@ -7,12 +7,14 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { createTestWorkspace } from './run-vscode-tests';
+import { createZedOfflineFixture } from './zed-offline-fixture';
 
 const { createMessageConnection } = createRequire(__filename)('vscode-jsonrpc/node') as typeof import('vscode-jsonrpc');
 
 test('Zed Render cold and warm requests retain injection across open files', { timeout: 180000 }, async t => {
     const real = process.env.OAK_ZED_PERF_PROJECT;
     const root = real || createTestWorkspace({ typeScriptFallback: true });
+    const offline = createZedOfflineFixture();
     const relative = real ? 'src/components/login/render.native.tsx' : 'src/components/renderProbe/web.tsx';
     const file = path.join(root, relative);
     const runtime = process.env.OAK_ZED_PERF_RUNTIME || path.resolve(__dirname, '..');
@@ -47,7 +49,7 @@ test('Zed Render cold and warm requests retain injection across open files', { t
         wrap(compiler.Program.prototype, 'getSemanticDiagnostics');
         require(${JSON.stringify(server)}).startOakZedServer();
     `;
-    const child = spawn(process.execPath, ['-e', bootstrap], { cwd: root, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, ['-e', bootstrap], { cwd: root, env: offline.env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     const finished = once(child, 'close');
     let stderr = '';
     child.stderr.on('data', chunk => { stderr += chunk; });
@@ -58,6 +60,7 @@ test('Zed Render cold and warm requests retain injection across open files', { t
             fs.rmSync(root, { recursive: true, force: true });
             fs.rmSync(`${root}-general-source`, { recursive: true, force: true });
         }
+        offline.dispose();
         t.diagnostic(stderr.replaceAll('\\n', '\n'));
     });
     rpc.onRequest('workspace/configuration', ({ items }) => items.map(() => ({})));
@@ -66,7 +69,7 @@ test('Zed Render cold and warm requests retain injection across open files', { t
     rpc.onRequest('workspace/diagnostic/refresh', () => null);
     rpc.listen();
     const rootUri = pathToFileURL(root).href;
-    await rpc.sendRequest('initialize', { rootUri, workspaceFolders: [{ uri: rootUri, name: 'perf' }], capabilities: { textDocument: { diagnostic: {} }, workspace: { configuration: true } } });
+    await rpc.sendRequest('initialize', { rootUri, initializationOptions: { ts7: { path: offline.npmRoot, autoUpdate: false } }, workspaceFolders: [{ uri: rootUri, name: 'perf' }], capabilities: { textDocument: { diagnostic: {} }, workspace: { configuration: true } } });
     await rpc.sendNotification('initialized', {});
     const text = fs.readFileSync(file, 'utf8');
     const uri = pathToFileURL(file).href;

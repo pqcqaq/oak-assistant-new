@@ -1,7 +1,6 @@
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
-import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { API, Snapshot } from 'typescript-native-api/dist/api/async/api';
 import type { OakNativeTypeScriptModules } from '@xuchangzju/oak-cli/lib/vscode/renderTypeScript/nativeContract';
@@ -10,13 +9,14 @@ import { requireOakCliExport } from '../../../oak-cli-resolver';
 import { analyzeNativeTemplateRequest, type NativeTemplateRuntime, type PreparedTemplate } from '../../shared/native-render-analysis';
 import type { VirtualTemplate } from '../../types';
 import { initializeI18n } from '../../i18n';
+import { resolveRuntime } from '../../runtime/typescript';
 import { normalizePathKey } from '../../support/paths';
 import { createZedDocumentStore, type DidChangeTextDocumentParams, type ZedDocument } from './document-store';
 import { createNativeRenderLsp } from './native-render-lsp';
 import { createTemplateService, isTemplateFile, type TemplateSettings } from './template';
 import { jsonrpc, startTs7Backend } from './ts7-backend';
 
-type Settings = TemplateSettings & { locale?: string };
+type Settings = TemplateSettings & { locale?: string; ts7?: unknown };
 type SemanticTokensOptions = { legend: { tokenTypes: string[]; tokenModifiers: string[] }; full?: boolean | { delta?: boolean }; range?: boolean };
 type DocumentRequest = { textDocument?: { uri: string }; position?: Position; options?: FormattingOptions };
 type InitializeParams = { rootUri?: string; workspaceFolders?: { uri: string; name: string }[]; locale?: string;
@@ -28,15 +28,22 @@ export function startOakZedServer(
 ) {
     const folders: string[] = [];
     const documents = createZedDocumentStore(folders);
-    const load = createRequire(__filename);
-    const modules: OakNativeTypeScriptModules = { ast: load('typescript-native-api/ast'), compiler: load('typescript-native-api/async') };
-    const filesystem: NativeTemplateRuntime['filesystem'] = load('typescript-native-api/fs');
-    const { OakNativeI18n } = requireOakCliExport<typeof import('@xuchangzju/oak-cli/lib/vscode/renderTypeScript/nativeI18n')>('render-types/runtime/nativeI18n');
-    const runtime: NativeTemplateRuntime = {
-        contract: requireOakCliExport('render-types/runtime/nativeContract'), render: requireOakCliExport('render-types/runtime/nativeRender'),
-        style: requireOakCliExport('render-types/runtime/lessModule'), reuse: requireOakCliExport('component-reuse/runtime/native'),
-        reuseMapping: requireOakCliExport('component-reuse/runtime/compilerPlugin'), sourceMap: requireOakCliExport('render-types/runtime/sourceMap'),
-        template: requireOakCliExport('mini-program/runtime/nativeVirtualTsx'), filesystem, i18n: new OakNativeI18n(modules),
+    let modules: OakNativeTypeScriptModules;
+    let filesystem: NativeTemplateRuntime['filesystem'];
+    let runtime: NativeTemplateRuntime;
+    const initializeRuntime = async (overrides?: unknown) => {
+        const resolved = await resolveRuntime(overrides);
+        const { load } = resolved;
+        modules = { ast: load('typescript/ast'), compiler: load('typescript/async') };
+        filesystem = load('typescript/fs');
+        const { OakNativeI18n } = requireOakCliExport<typeof import('@xuchangzju/oak-cli/lib/vscode/renderTypeScript/nativeI18n')>('render-types/runtime/nativeI18n');
+        runtime = {
+            contract: requireOakCliExport('render-types/runtime/nativeContract'), render: requireOakCliExport('render-types/runtime/nativeRender'),
+            style: requireOakCliExport('render-types/runtime/lessModule'), reuse: requireOakCliExport('component-reuse/runtime/native'),
+            reuseMapping: requireOakCliExport('component-reuse/runtime/compilerPlugin'), sourceMap: requireOakCliExport('render-types/runtime/sourceMap'),
+            template: requireOakCliExport('mini-program/runtime/nativeVirtualTsx'), filesystem, i18n: new OakNativeI18n(modules),
+        };
+        return resolved;
     };
     let backend: ReturnType<typeof startTs7Backend> | undefined;
     let backendRoot: string | undefined;
@@ -57,7 +64,7 @@ export function startOakZedServer(
     const log = (error: unknown) => process.stderr.write(`[oak] ${error instanceof Error ? error.stack || error.message : String(error)}\n`);
 
     async function clearSnapshots() {
-        await render.dispose();
+        await render?.dispose();
         for (const template of templates.values()) await template.snapshot.dispose();
         templates.clear();
         for (const snapshot of snapshots.values()) await snapshot.dispose();
@@ -94,19 +101,23 @@ export function startOakZedServer(
         catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
     }
 
-    const render = createNativeRenderLsp({ modules, runtime, documents, withSnapshot, debugEnabled: () => Boolean(settings.debug?.enabled) });
-    const template = createTemplateService({ getDocuments: documents.getAll, settings: () => settings, log,
-        semantic: {
-            createVirtual: async options => {
-                const session = await api;
-                if (!session) throw new Error('Oak TypeScript session is unavailable.');
-                return await runtime.template.createOakNativeVirtualTsx(modules, session, options) as unknown as VirtualTemplate;
+    let render: ReturnType<typeof createNativeRenderLsp>;
+    let template: ReturnType<typeof createTemplateService>;
+    const initializeServices = () => {
+        render = createNativeRenderLsp({ modules, runtime, documents, withSnapshot, debugEnabled: () => Boolean(settings.debug?.enabled) });
+        template = createTemplateService({ getDocuments: documents.getAll, settings: () => settings, log, ast: modules.ast,
+            semantic: {
+                createVirtual: async options => {
+                    const session = await api;
+                    if (!session) throw new Error('Oak TypeScript session is unavailable.');
+                    return await runtime.template.createOakNativeVirtualTsx(modules, session, options) as unknown as VirtualTemplate;
+                },
+                request: args => withSnapshot([args.scriptFileName], [], (snapshot, session) => (
+                    analyzeNativeTemplateRequest(modules, runtime, snapshot, session, args, templates, readFile)
+                )),
             },
-            request: args => withSnapshot([args.scriptFileName], [], (snapshot, session) => (
-                analyzeNativeTemplateRequest(modules, runtime, snapshot, session, args, templates, readFile)
-            )),
-        },
-    });
+        });
+    };
 
     async function diagnostic(doc: ZedDocument, params: DocumentRequest, cancelled = () => false) {
         if (isTemplateFile(doc.uri)) return { kind: 'full', items: await template.diagnostics(doc) };
@@ -143,12 +154,14 @@ export function startOakZedServer(
         folders.push(...(params.workspaceFolders ?? []).filter(folder => folder.uri.startsWith('file:')).map(folder => fileURLToPath(folder.uri)));
         if (!folders.length && params.rootUri?.startsWith('file:')) folders.push(fileURLToPath(params.rootUri));
         settings = params.initializationOptions || {};
+        const resolved = await initializeRuntime(settings.ts7);
+        initializeServices();
         initializeI18n(settings.locale || params.locale);
         pullDiagnostics = Boolean(params.capabilities?.textDocument?.diagnostic);
         // TS7 discovers configured projects from didOpen and API openFiles. An
         // umbrella workspace root instead makes its resolver watch every sibling.
         backendRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'oak-zed-session-'));
-        backend = startTs7Backend(backendRoot);
+        backend = startTs7Backend(backendRoot, resolved.executable);
         if (onBackendExit) backend.connection.onDispose(() => { if (!shutdown) onBackendExit(); });
         const upstream = backend.connection;
         upstream.onRequest((method, args, token) => {
@@ -175,7 +188,7 @@ export function startOakZedServer(
                 textDocument: { ...params.capabilities?.textDocument, diagnostic: {} } },
         });
         const version = result.serverInfo?.version;
-        if (!version || !/^7\.(?:[1-9]|\d{2,})\./u.test(version)) throw new Error(`Oak requires TypeScript 7.1 or newer. Received ${version || 'unknown'}.`);
+        if (version !== resolved.version) throw new Error(`Expected TypeScript ${resolved.version}, received ${version || 'unknown'}.`);
         backendPull = Boolean(result.capabilities.diagnosticProvider);
         backendDocumentLinks = Boolean(result.capabilities.documentLinkProvider);
         const upstreamTokens = result.capabilities.semanticTokensProvider as SemanticTokensOptions | undefined;
@@ -225,13 +238,14 @@ export function startOakZedServer(
         diagnostics.delete(uri);
         backendDiagnostics.delete(uri);
         documents.close(params.textDocument);
+        if (!render) return;
         if (!isTemplateFile(uri)) void backend?.connection.sendNotification('textDocument/didClose', params).catch(log);
         if (!pullDiagnostics) void editor.sendNotification('textDocument/publishDiagnostics', { uri, diagnostics: [] }).catch(log);
         invalidate();
         // Release prepared snapshots as soon as a buffer closes. Otherwise a
         // retained snapshot keeps the closed project's program and caches alive.
         const release = queue.then(async () => {
-            await clearSnapshots();
+            if (render) await clearSnapshots();
             await canonical?.dispose();
             canonical = undefined;
             const session = await api;
@@ -261,6 +275,8 @@ export function startOakZedServer(
             if (token.isCancellationRequested) return null;
             if (method === 'textDocument/diagnostic') return diagnostic(document, request, () => token.isCancellationRequested);
             if (method === 'textDocument/documentLink' && !isTemplateFile(document.uri) && !backendDocumentLinks) return [];
+            if (!template || !render) return null;
+            if (!template || !render) return null;
             const result = isTemplateFile(document.uri) ? await template.request(method, document, request)
                 : await render.request(method, document, request, () => token.isCancellationRequested);
             if (token.isCancellationRequested || documents.get(document.uri)?.version !== document.version) return null;
@@ -280,7 +296,7 @@ export function startOakZedServer(
             for (const timer of diagnostics.values()) clearTimeout(timer);
             diagnostics.clear();
             await queue;
-            await clearSnapshots();
+            if (render) await clearSnapshots();
             await canonical?.dispose();
             await (await api?.catch(() => undefined))?.close();
             if (backend) {

@@ -16,7 +16,7 @@ npm run test:zed:release
 
 The release build stages the same Oak CLI snapshot for all targets, downloads native dependencies from the npm registry, verifies their lockfile SHA-512 values before extraction, and writes six server tarballs, six preview ZIPs and `artifacts/SHA256SUMS-<version>.txt`. Linux includes glibc and musl watcher bindings. Do not mix old files from `artifacts/` into a release. Use only the names in the newly generated checksum file. The single-host `npm run package:zed` command is for development and will overwrite one tarball, invalidating the checksum set.
 
-`test:zed:release` checks versions, manifests, archive hashes, WASM signatures, native executable and watcher architectures, and launches the **host** tarball against the TS7 protocol suite. On Unix the adapter and installer restore the executable bit on `tsc`; Windows-created tarballs do not preserve it. Cross-architecture checks do not imply execution. To run on another OS with the same candidate, transfer the artifacts and checksum file, compile the tests with `npm run build`, then run `npm run test:zed:release` there without repackaging.
+`test:zed:release` checks versions, manifests, archive hashes, WASM signatures, watcher architectures, and the absence of a bundled TS7 SDK or compiler. It launches the **host** tarball against the TS7 protocol suite using a separate runtime fixture. Cross-architecture checks do not imply execution. To run on another OS with the same candidate, transfer the artifacts and checksum file, compile the tests with `npm run build`, then run `npm run test:zed:release` there without repackaging.
 
 ## Test and release the server
 

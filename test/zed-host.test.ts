@@ -8,6 +8,7 @@ import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { createTestWorkspace } from './run-vscode-tests';
+import { createZedOfflineFixture } from './zed-offline-fixture';
 
 test('Zed loads the Oak WASM extension and requests Render and WXML diagnostics', { timeout: 55000 }, async t => {
     const zed = process.env.OAK_ZED_EXECUTABLE;
@@ -23,6 +24,7 @@ test('Zed loads the Oak WASM extension and requests Render and WXML diagnostics'
     const { version } = JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8')) as { version: string };
     const asset = `oak-language-server-${version}-${process.platform}-${process.arch}`;
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'oak-zed-host-'));
+    const offline = createZedOfflineFixture();
     const extension = path.join(profile, 'extensions/installed/oak-assistant');
     const server = path.join(profile, 'extensions/work/oak-assistant', asset);
     const real = process.env.OAK_ZED_PERF_PROJECT;
@@ -43,6 +45,7 @@ test('Zed loads the Oak WASM extension and requests Render and WXML diagnostics'
             fs.rmSync(workspace, { recursive: true, force: true, maxRetries: 10, retryDelay: 150 });
             fs.rmSync(`${workspace}-general-source`, { recursive: true, force: true, maxRetries: 10, retryDelay: 150 });
         }
+        offline.dispose();
     });
     for (const directory of [path.join(profile, 'config'), path.join(extension, 'grammars'), server]) fs.mkdirSync(directory, { recursive: true });
     const source = path.join(repo, 'adapters/zed');
@@ -84,7 +87,7 @@ test('Zed loads the Oak WASM extension and requests Render and WXML diagnostics'
     }
     const paths = [real ? workspace : umbrella, path.join(fixture, 'web.tsx'), wxml, ...(real ? [path.join(fixture, 'render.native.tsx'), path.join(fixture, 'web.pc.tsx')] : [])].map(file => pathToFileURL(file).href);
     const launch = (urls: string[]) => spawn(zed, ['--user-data-dir', profile, '--foreground', ...urls], {
-        env: { ...process.env, ZED_STATELESS: '1', ZED_LOG: 'info,lsp=trace,language=trace,project::lsp_store=trace' }, windowsHide: true,
+        env: { ...offline.env, ZED_STATELESS: '1', ZED_LOG: 'info,lsp=trace,language=trace,project::lsp_store=trace' }, windowsHide: true,
         stdio: ['ignore', 'pipe', 'pipe'],
     });
     // Let Zed discover the staged extension before opening buffers. On a new

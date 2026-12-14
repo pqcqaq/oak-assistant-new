@@ -72,6 +72,8 @@ oa transfer src/utils/session.ts --platforms web,mp,native,backend --layout dire
 
 `create` 默认为虚拟组件和 `webPc,miniProgram` 两端。指定 `--entity` 后默认为 Single，附加 `--list` 切换到 List。`transfer` 默认选择 `web,mp,backend` 和 `directory`，也支持 `--layout flat`。目录模式会将原文件移入同名目录并改写相对导入。两条命令复用编辑器的生成与冲突检查逻辑。
 
+Zed 和 `oa` 首次启动时按需下载 TS7，并共用用户级缓存。可用 `oa ts version` 查看当前默认版本和配置文件路径，或用 `oa ts open` 打开缓存。详见 [TS7 运行时配置与管理命令](docs/ts7-runtime-management.md)。
+
 ## 能力边界
 
 插件和 Oak CLI 的职责分成两层：

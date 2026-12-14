@@ -1,10 +1,8 @@
-import { createRequire } from 'node:module';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import { collectRainbowTagEntries, RAINBOW_TAG_PALETTE } from '../../providers/rainbow-tags';
 import { requireMiniProgramShared } from '../../support/shared';
 import type { TemplateDocumentAnalysis, WxmlParserNode } from '../../types';
 
-const ast = createRequire(__filename)('typescript-native-api/ast') as typeof import('typescript-native-api/dist/ast');
 const { parseWxml } = requireMiniProgramShared('xml-parser');
 const tagTypes = RAINBOW_TAG_PALETTE.map((_, depth) => `oakTag${depth}`);
 export const ZED_TEMPLATE_TOKEN_TYPES = ['keyword', 'function', 'type', 'variable', 'property', 'string', 'number', 'operator', 'comment', ...tagTypes, 'oakAttribute', 'oakPunctuation', 'oakClass'];
@@ -12,7 +10,7 @@ export const ZED_TEMPLATE_TOKEN_TYPES = ['keyword', 'function', 'type', 'variabl
 interface Highlight { start: number; end: number; type: string; priority: number }
 
 /** Full lexical coloring, independent of the TypeScript project's readiness. */
-export function templateSemanticTokens(text: string, analysis: TemplateDocumentAnalysis): { data: number[] } {
+export function templateSemanticTokens(text: string, analysis: TemplateDocumentAnalysis, ast: typeof import('typescript-native-api/dist/ast')): { data: number[] } {
     const document = TextDocument.create('untitled:oak-highlight', 'oak-wxml', 0, text);
     const spans: Highlight[] = [];
     const add = (start: number, end: number, type: string, priority = 0) => {

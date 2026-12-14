@@ -13,9 +13,21 @@ For example, renaming a field in `OakComponent` can break both a React render an
 
 When a TypeScript/TSX file is first opened, a lightweight Oak workspace check looks for the Oak setup in `.zed/settings.json`. It does not start the compiler. If any setting is missing, it offers **Enable now**, **Cancel**, or **Never ask in this workspace**. Only **Enable now** edits settings, using Zed's Workspace Edit so the change appears for you to review and save. The merge preserves comments, formatting and other language servers. The dismissal choice is scoped to the worktree and persists through extension updates. Your `oak.config.json`, `package.json` and dependencies are not changed.
 
-The server uses Node.js from your worktree's PATH or Zed's managed Node when none is found. Its TypeScript 7.1 beta executable and native dependencies are selected for the editor's operating system and architecture. It does not replace your project's build tools. Install the application's dependencies and generate its domain as usual.
+The server uses Node.js from your worktree's PATH or Zed's managed Node when none is found. On first start, Oak Assistant installs a matching TS7 SDK and compiler into the user cache it shares with `oa`. The existing cached version starts immediately. Updates download in the background and take effect when the language server restarts. It does not replace your project's build tools. Install the application's dependencies and generate its domain as usual.
 
 Release assets use `win32`, `darwin` or `linux` and `x64` or `arm64`. A target is available only if its `oak-language-server-<version>-<platform>-<arch>.tar.gz` exists for the extension version. The preview installer also requires the corresponding `oak-assistant-zed-...zip`. The original 4.1.2 release shipped only Windows x64.
+
+## TypeScript runtime settings
+
+Use the shared user config file to set an absolute local installation path or configure the registry mirror. Run the following commands from any terminal, including Zed’s terminal.
+
+```sh
+oa ts version
+oa ts open
+oa ts update
+```
+
+Set `autoUpdate` to `false` to turn off background updates. Zed can also set `lsp.oak-assistant.initialization_options.ts7.autoUpdate` for a session. The user config controls the executable path and mirror URL. See [runtime configuration and commands](../../docs/ts7-runtime-management.md) for the paths and JSON settings.
 
 ## Style highlighting
 
@@ -105,7 +117,7 @@ cd xml
 
 During Zed dev-extension build, the extension host checks out that exact grammar revision and compiles its checked-in `xml/src/parser.c` and `xml/src/scanner.c` with the WASI clang from `WASI_SDK_PATH`. The generated parser is installed as `grammars/xml.wasm` and kept outside version control.
 
-The language `highlights.scm` queries provide base XML syntax coloring. Oak LSP semantic tokens add Rainbow Tags, attribute coloring, class value underlines, and JavaScript lexical coloring within template expressions. Matching tags and their brackets share a color. Nesting cycles through eight theme styles using the same tag pairing as VS Code. Expression coloring uses the bundled TS7 scanner locally and does not wait for a TypeScript project to load. Plain XML text retains the editor foreground color. Per-language `semantic_token_rules.json` maps the Oak token types to the active theme. Use `semantic_tokens: "combined"` to combine these with Tree-sitter highlights. Full mode also receives complete template lexical tokens. Exact colors follow the user's Zed theme.
+The language `highlights.scm` queries provide base XML syntax coloring. Oak LSP semantic tokens add Rainbow Tags, attribute coloring, class value underlines, and JavaScript lexical coloring within template expressions. Matching tags and their brackets share a color. Nesting cycles through eight theme styles using the same tag pairing as VS Code. Expression coloring uses the installed TS7 scanner locally and does not wait for a TypeScript project to load. Plain XML text retains the editor foreground color. Per-language `semantic_token_rules.json` maps the Oak token types to the active theme. Use `semantic_tokens: "combined"` to combine these with Tree-sitter highlights. Full mode also receives complete template lexical tokens. Exact colors follow the user's Zed theme.
 
 ### Windows Host test
 

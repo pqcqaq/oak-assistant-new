@@ -53,12 +53,11 @@ test('installer verifies a ZIP, upgrades only Oak and restores the runtime if re
     const target = `${process.platform}-${process.arch}`;
     const runtime = `work/oak-assistant/oak-language-server-${version}-${target}`;
     const entry = `${runtime}/dist/src/adapters/zed/server.js`;
-    const compiler = `${runtime}/node_modules/@typescript/typescript-${target}/lib/tsc${process.platform === 'win32' ? '.exe' : ''}`;
     const write = (file: string, text: string) => {
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, text);
     };
-    for (const file of [`${extension}/extension.wasm`, `${extension}/grammars/xml.wasm`, entry, compiler]) {
+    for (const file of [`${extension}/extension.wasm`, `${extension}/grammars/xml.wasm`, entry]) {
         write(path.join(root, 'extensions', file), 'new');
     }
     write(path.join(root, 'extensions', extension, 'extension.toml'), `id = "oak-assistant"\nversion = "${version}"`);
@@ -96,7 +95,7 @@ test('installer verifies a ZIP, upgrades only Oak and restores the runtime if re
     assert.equal(fs.readFileSync(path.join(dest, 'extension.wasm'), 'utf8'), 'new');
     assert.equal(fs.readFileSync(other, 'utf8'), 'keep');
     assert.ok(!fs.readdirSync(extensions).some(name => name.startsWith('.oak-install-')));
-    if (process.platform !== 'win32') fs.accessSync(path.join(extensions, compiler), fs.constants.X_OK);
+    assert.equal(fs.existsSync(path.join(extensions, `${runtime}/node_modules/@typescript`)), false);
 });
 
 test('Zed discovers Oak after reinstalling over a newer empty extension index', async t => {

@@ -5,14 +5,17 @@ import * as os from 'node:os';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { TextDocument } from 'vscode-languageserver-textdocument';
+import { createRequire } from 'node:module';
 import { createTemplateService } from '../src/adapters/zed/template';
+
+const ast = createRequire(__filename)('typescript-native-api/ast') as typeof import('typescript-native-api/dist/ast');
 
 test('Zed colors complete XML syntax and mustache expressions without a compiler project', async () => {
     const text = '<view class="login-mp">\r\n  <view class="login-mp-title">{{businessDisplayName}}</view>\r\n  <view wx:if="{{count > 1 && ready}}" bindtap="submit" title="hello {{format(user.name)}}!">请在网页端登录控制台。</view>\r\n  <!-- {{ignored}} -->\r\n</view>';
     const root = path.join(os.tmpdir(), 'oak-highlight-fixture');
     const uri = pathToFileURL(path.join(root, 'src/components/login/index.xml')).href;
     const doc = { uri, text, version: 1, languageId: 'oak-wxml', projectRoot: root };
-    const service = createTemplateService({ getDocuments: () => [doc], log: () => {} });
+    const service = createTemplateService({ getDocuments: () => [doc], log: () => {}, ast });
     const legend = service.capabilities.semanticTokensProvider.legend.tokenTypes;
     const response = await service.request('textDocument/semanticTokens/full', doc, {}) as { data: number[] };
     const source = TextDocument.create(uri, 'oak-wxml', 1, text);
@@ -48,7 +51,7 @@ test('Zed cycles eight theme styles across matching tags, brackets and self-clos
         const uri = pathToFileURL(path.join(root, `src/components/probe/index.${language.slice(4)}`)).href;
         const text = '<view>'.repeat(8) + '<trip-option-sub-room-item guestText="{{guestText}}" />' + '</view>'.repeat(8);
         const doc = { uri, text, version: 1, languageId: language, projectRoot: root };
-        const service = createTemplateService({ getDocuments: () => [doc], log: () => {} });
+        const service = createTemplateService({ getDocuments: () => [doc], log: () => {}, ast });
         const legend = service.capabilities.semanticTokensProvider.legend.tokenTypes;
         const { data } = await service.request('textDocument/semanticTokens/full', doc, {}) as { data: number[] };
         const colors = new Array<string>(text.length);
@@ -83,7 +86,7 @@ test('Zed template colors tolerate incomplete markup and multiline expressions',
         ]) {
             const uri = pathToFileURL(path.join(root, `src/components/probe/index.${extension}`)).href;
             const doc = { uri, text, version: 1, languageId, projectRoot: root };
-            const service = createTemplateService({ getDocuments: () => [doc], log: () => {} });
+            const service = createTemplateService({ getDocuments: () => [doc], log: () => {}, ast });
             const result = await service.request('textDocument/semanticTokens/full', doc, {}) as { data: number[] };
             const source = TextDocument.create(uri, languageId, 1, text);
             let line = 0, character = 0, end = -1;

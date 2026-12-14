@@ -3,7 +3,12 @@
         "target": "ES2022",
         "module": "CommonJS",
         "moduleResolution": "Node",
-        "paths": { "vscode-jsonrpc": ["./node_modules/vscode-jsonrpc/lib/node/main.d.ts"] },
+        "paths": {
+            "typescript-native-api/ast": ["./node_modules/typescript-native-api/dist/ast/index.d.ts"],
+            "typescript-native-api/async": ["./node_modules/typescript-native-api/dist/api/async/api.d.ts"],
+            "typescript-native-api/dist/*": ["./node_modules/typescript-native-api/dist/*"],
+            "vscode-jsonrpc": ["./node_modules/vscode-jsonrpc/lib/node/main.d.ts"]
+        },
         "rootDir": ".",
         "outDir": "dist",
         "sourceMap": true,

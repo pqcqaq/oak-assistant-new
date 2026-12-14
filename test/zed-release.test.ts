@@ -66,19 +66,18 @@ for (const target of ['win32-x64', 'win32-arm64', 'darwin-x64', 'darwin-arm64', 
         const work = path.join(temp, 'extensions/work/oak-assistant');
         assert.deepEqual(fs.readdirSync(work), [server]);
         const packages = path.join(temp, 'node_modules');
-        assert.deepEqual(fs.readdirSync(path.join(packages, '@typescript')), [`typescript-${target}`]);
+        assert.ok(!fs.existsSync(path.join(packages, '@typescript')));
+        assert.ok(!fs.existsSync(path.join(packages, 'typescript-native-api')));
         const watcher = `watcher-${target}`;
         const bindings = target.startsWith('linux-') ? [`${watcher}-glibc`, `${watcher}-musl`] : [watcher];
         assert.deepEqual(fs.readdirSync(path.join(packages, '@parcel')).sort(), ['watcher', ...bindings]);
-        const compiler = `node_modules/@typescript/typescript-${target}/lib/tsc${target.startsWith('win32-') ? '.exe' : ''}`;
-        const binaries = [compiler, ...bindings.map(name => `node_modules/@parcel/${name}/watcher.node`)];
+        const binaries = bindings.map(name => `node_modules/@parcel/${name}/watcher.node`);
         for (const file of binaries) verifyBinary(path.join(temp, file), target);
         for (const file of [...binaries, 'dist/src/adapters/zed/server.js', 'dist/src/adapters/zed/workspace-setup.js', 'node_modules/jsonc-parser/lib/umd/main.js', 'package.json']) {
             assert.ok(fs.readFileSync(path.join(temp, file)).equals(fs.readFileSync(path.join(work, server, file))), file);
         }
         assert.equal(JSON.parse(fs.readFileSync(path.join(temp, 'package.json'), 'utf8')).version, version);
         if (target === `${process.platform}-${process.arch}`) {
-            if (process.platform !== 'win32') fs.chmodSync(path.join(temp, compiler), 0o755);
             const report = execFileSync(process.execPath, ['--test', '--test-reporter=tap', path.join(__dirname, 'zed-language-server.contract.test.js')], {
                 env: { ...process.env, NODE_TEST_CONTEXT: undefined, OAK_ZED_SERVER: path.join(temp, 'dist/src/adapters/zed/server.js') },
                 encoding: 'utf8',

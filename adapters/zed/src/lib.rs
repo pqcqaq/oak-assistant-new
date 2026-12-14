@@ -29,22 +29,15 @@ impl OakAssistant {
         };
         let directory = format!("oak-language-server-{SERVER_VERSION}-{platform}-{architecture}");
         let path = format!("{directory}/dist/src/adapters/zed/server.js");
-        let suffix = if platform == "win32" { ".exe" } else { "" };
-        let compiler = format!("{directory}/node_modules/@typescript/typescript-{platform}-{architecture}/lib/tsc{suffix}");
-        if !Path::new(&path).is_file() || !Path::new(&compiler).is_file() {
+        if !Path::new(&path).is_file() {
             zed::set_language_server_installation_status(language_server_id, &zed::LanguageServerInstallationStatus::Downloading);
             let url = format!("https://github.com/pqcqaq/oak-assistant-new/releases/download/v{SERVER_VERSION}/{directory}.tar.gz");
             let result = zed::download_file(&url, &directory, zed::DownloadedFileType::GzipTar);
             zed::set_language_server_installation_status(language_server_id, &zed::LanguageServerInstallationStatus::None);
             result.map_err(|error| format!("Could not download {url}: {error}"))?;
         }
-        for file in [&path, &compiler] {
-            if !Path::new(file).is_file() {
-                return Err(format!("Oak language server archive did not contain '{file}'"));
-            }
-        }
-        if platform != "win32" {
-            zed::make_file_executable(&compiler)?;
+        if !Path::new(&path).is_file() {
+            return Err(format!("Oak language server archive did not contain '{path}'"));
         }
         let absolute = std::env::current_dir().map_err(|error| error.to_string())?.join(path);
         let server = absolute.to_string_lossy().into_owned();

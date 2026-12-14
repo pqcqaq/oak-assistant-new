@@ -1,14 +1,11 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import path from 'node:path';
 import type * as rpc from 'vscode-jsonrpc';
 
 const load = createRequire(__filename);
 export const jsonrpc = load('vscode-jsonrpc/node') as typeof rpc;
 
-export function startTs7Backend(root: string, tsgoPath?: string) {
-    const pkg = `@typescript/typescript-${process.platform}-${process.arch}`;
-    const executable = tsgoPath || path.join(path.dirname(load.resolve(`${pkg}/package.json`)), 'lib', process.platform === 'win32' ? 'tsc.exe' : 'tsc');
+export function startTs7Backend(root: string, executable: string) {
     const child = spawn(executable, ['--lsp', '--stdio'], { cwd: root, stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true });
     const connection = jsonrpc.createMessageConnection(child.stdout, child.stdin);
     const stopped = new Promise<void>(resolve => {

@@ -12,7 +12,6 @@ if (!npm) throw new Error('Run this packager through npm run package:zed.');
 const runtimeRequire = createRequire(path.join(root, 'package.json'));
 const { version } = runtimeRequire('./package.json') as { version: string };
 const release = process.argv.includes('--release');
-const host = `${process.platform}-${process.arch}`;
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'oak-zed-package-'));
 const staging = path.join(work, 'runtime');
 const output = path.join(root, 'artifacts');
@@ -57,12 +56,9 @@ function packageRelease() {
         const server = `oak-language-server-${version}-${target}`;
         const runtime = path.join(work, 'extensions/work/oak-assistant', server);
         fs.cpSync(staging, runtime, { recursive: true });
-        nativePackage(`@typescript/typescript-${target}`, runtime);
         for (const suffix of target.startsWith('linux-') ? ['-glibc', '-musl'] : ['']) {
             nativePackage(`@parcel/watcher-${target}${suffix}`, runtime);
         }
-        const compiler = path.join(runtime, `node_modules/@typescript/typescript-${target}/lib/tsc${target.startsWith('win32-') ? '.exe' : ''}`);
-        fs.chmodSync(compiler, 0o755);
         const tar = path.join(output, `${server}.tar.gz`);
         const zip = path.join(work, `oak-assistant-zed-${version}-${target}.zip`);
         execFileSync('tar', ['-czf', tar, '-C', runtime, '.']);
@@ -101,15 +97,13 @@ try {
             });
         }
     }
-    copy('node_modules/typescript-native-api');
     stageTypeScriptServerPlugin(staging);
     const cli = stageOakCliRuntime(staging);
     fs.writeFileSync(path.join(staging, 'package.json'), JSON.stringify({ name: 'oak-language-server', version, private: true, oakCli: cli.version }));
     fs.mkdirSync(output, { recursive: true });
     if (release) packageRelease();
     else {
-        copy(`node_modules/@typescript/typescript-${host}`);
-        const out = path.join(output, `oak-language-server-${version}-${host}.tar.gz`);
+        const out = path.join(output, `oak-language-server-${version}-${process.platform}-${process.arch}.tar.gz`);
         execFileSync('tar', ['-czf', out, '-C', staging, '.'], { stdio: 'inherit' });
         console.log(`Created ${out}`);
     }

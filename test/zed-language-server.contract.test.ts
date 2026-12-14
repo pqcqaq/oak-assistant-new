@@ -10,12 +10,14 @@ import test from 'node:test';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import type { Location } from 'vscode-languageserver-types';
 import { createTestWorkspace } from './run-vscode-tests';
+import { createZedOfflineFixture } from './zed-offline-fixture';
 
 type Rpc = { sendRequest<T = any>(method: string, params?: unknown): Promise<T>; sendNotification(method: string, params?: unknown): Promise<void>; listen(): void; dispose(): void; onRequest(method: string, handler: (params: any) => unknown): void; onNotification(method: string, handler: (params: any) => void): void };
 const { createMessageConnection } = createRequire(__filename)('vscode-jsonrpc/node') as { createMessageConnection(input: NodeJS.ReadableStream, output: NodeJS.WritableStream): Rpc };
 
 test('Zed server uses real TS7 for ordinary files and Oak Render alongside WXML', { timeout: 40000 }, async t => {
     const root = createTestWorkspace({ typeScriptFallback: true });
+    const offline = createZedOfflineFixture();
     const fixture = path.join(root, 'src', 'components', 'renderProbe');
     // A linked frontend package can resolve React.RefAttributes to an error type.
     // Keep the alias in the project's tsconfig only, not in the inferred project.
@@ -38,7 +40,7 @@ test('Zed server uses real TS7 for ordinary files and Oak Render alongside WXML'
     ].join('\n'));
     const server = process.env.OAK_ZED_SERVER || path.resolve(__dirname, '../src/adapters/zed/server.js');
     const child = spawn(process.execPath, [server, '--stdio'], {
-        cwd: root, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
+        cwd: root, env: offline.env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
     });
     const finished = once(child, 'close');
     let stderr = '';
@@ -50,6 +52,7 @@ test('Zed server uses real TS7 for ordinary files and Oak Render alongside WXML'
         await finished;
         fs.rmSync(root, { recursive: true, force: true });
         fs.rmSync(`${root}-general-source`, { recursive: true, force: true });
+        offline.dispose();
     });
     rpc.onRequest('workspace/configuration', ({ items }) => items.map(() => ({})));
     rpc.onRequest('client/registerCapability', () => null);
@@ -59,7 +62,7 @@ test('Zed server uses real TS7 for ordinary files and Oak Render alongside WXML'
     const trip = process.env.OAK_ZED_TRIPSLAYER;
     const rootUri = pathToFileURL(root).href;
     try {
-        const initialized = await rpc.sendRequest<{ capabilities: Record<string, unknown> }>('initialize', { processId: process.pid, rootUri,
+        const initialized = await rpc.sendRequest<{ capabilities: Record<string, unknown> }>('initialize', { processId: process.pid, rootUri, initializationOptions: { ts7: { path: offline.npmRoot, autoUpdate: false } },
             workspaceFolders: [{ uri: rootUri, name: 'fixture' }, ...(trip ? [{ uri: pathToFileURL(path.dirname(trip)).href, name: 'Oak' }] : [])], capabilities: { general: { positionEncodings: ['utf-16'] },
                 textDocument: { diagnostic: {}, completion: { completionItem: { snippetSupport: true } },
                     semanticTokens: { requests: { full: true }, tokenTypes: ['variable', 'function', 'type', 'keyword'], tokenModifiers: [], formats: ['relative'] } },
@@ -75,6 +78,24 @@ test('Zed server uses real TS7 for ordinary files and Oak Render alongside WXML'
             const document = TextDocument.create(uri, languageId, 1, text);
             return { textDocument: { uri }, text, positionAt: (offset: number) => document.positionAt(offset) };
         }
+        // A plain package can share an Oak worktree and use the same directory names.
+        const plainRoot = path.join(root, 'plain');
+        fs.mkdirSync(path.join(plainRoot, 'src/entities'), { recursive: true });
+        fs.writeFileSync(path.join(plainRoot, 'package.json'), '{"private":true}');
+        fs.writeFileSync(path.join(plainRoot, 'tsconfig.json'), '{"compilerOptions":{"strict":true}}');
+        const model = path.join(plainRoot, 'src/model.ts');
+        fs.writeFileSync(model, 'export const user = { name: "Alice", age: 42 };');
+        const entity = await open(path.join(plainRoot, 'src/entities/User.ts'), 'typescript',
+            'import { user } from "../model"; export const title: number = user.name;');
+        const entityReport = await rpc.sendRequest<{ items: { code: number }[] }>('textDocument/diagnostic', { textDocument: entity.textDocument });
+        assert.deepEqual(entityReport.items.map(item => item.code), [2322]);
+        const member = entity.positionAt(entity.text.indexOf('user.name') + 'user.'.length);
+        const request = { textDocument: entity.textDocument, position: member };
+        assert.match(JSON.stringify(await rpc.sendRequest('textDocument/hover', request)), /name: string/);
+        assert.match(JSON.stringify(await rpc.sendRequest('textDocument/definition', request)), /model\.ts/);
+        assert.match(JSON.stringify(await rpc.sendRequest('textDocument/completion', request)), /"label":"age"/);
+        await rpc.sendNotification('textDocument/didClose', { textDocument: entity.textDocument });
+
         const plainPath = path.join(root, 'src', 'ordinary.ts');
         fs.writeFileSync(plainPath, 'export const legacy = "disk";\n');
         const plain = await open(plainPath, 'typescript', 'const plain = "unsaved" as const;\r\nplain;');

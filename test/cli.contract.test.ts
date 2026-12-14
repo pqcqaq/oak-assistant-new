@@ -6,22 +6,42 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { createTestWorkspace } from './run-vscode-tests';
+import { createZedOfflineFixture } from './zed-offline-fixture';
 
 const cli = path.resolve(__dirname, '../src/cli/oa.js');
-function run(cwd: string, ...args: string[]) {
+function run(cwd: string, args: string[], env = process.env) {
     return new Promise<{ code: number; stdout: string; stderr: string }>((resolve, reject) => {
-        execFile(process.execPath, [cli, ...args], { cwd, windowsHide: true, timeout: 20000 }, (error, stdout, stderr) => {
+        execFile(process.execPath, [cli, ...args], { cwd, env, windowsHide: true, timeout: 20000 }, (error, stdout, stderr) => {
             if (error && typeof error.code !== 'number') return reject(error);
             resolve({ code: Number(error?.code ?? 0), stdout, stderr });
         });
     });
 }
 
+test('oa describes command options and rejects invalid input before connecting', async () => {
+    const help = await run(process.cwd(), ['transfer', '--help']);
+    assert.equal(help.code, 0, help.stderr);
+    assert.match(help.stdout, /--layout <layout>.*directory.*flat/);
+    for (const [args, expected] of [
+        [['diagnose'], /missing required argument 'file'/],
+        [['diagnose', 'file.ts', '--unknown'], /unknown option '--unknown'/],
+        [['logs', '--tail', '-1'], /nonnegative integer/],
+        [['transfer', 'file.ts', '--layout', 'other'], /Allowed choices are directory, flat/],
+        [['create', 'src/components/demo', '--list'], /--list requires --entity/],
+    ] as const) {
+        const result = await run(process.cwd(), [...args]);
+        assert.equal(result.code, 2);
+        assert.match(result.stderr, expected);
+    }
+});
+
 test('oa requires an explicit start and protects authoring operations', { timeout: 45000 }, async t => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oa cli '));
-    const oa = (...args: string[]) => run(root, ...args);
+    const offline = createZedOfflineFixture();
+    const oa = (...args: string[]) => run(root, args, offline.env);
     t.after(async () => {
         await oa('stop');
+        offline.dispose();
         fs.rmSync(root, { recursive: true, force: true });
     });
     assert.match((await oa('start', '.')).stderr, /oak.config.ts/);
@@ -57,7 +77,7 @@ test('oa requires an explicit start and protects authoring operations', { timeou
     assert.ok(!fs.existsSync(file));
     assert.match(fs.readFileSync(path.join(root, 'src/demo/index.mp.tsx'), 'utf8'), /\.\.\/foo/);
     assert.match((await oa('logs', '.', '--err', '--tail', '1')).stdout, /already exists/);
-    const follow = spawn(process.execPath, [cli, 'logs', '.', '--f', '--tail', '1'], { cwd: root, windowsHide: true });
+    const follow = spawn(process.execPath, [cli, 'logs', '.', '-f', '--tail', '1'], { cwd: root, env: offline.env, windowsHide: true });
     t.after(() => { follow.kill(); });
     const finished = once(follow, 'exit');
     await once(follow.stdout, 'data');
@@ -71,11 +91,13 @@ test('oa requires an explicit start and protects authoring operations', { timeou
 
 test('oa shares TS7 and returns fresh TypeScript, Render and template diagnostics', { timeout: 45000 }, async t => {
     const root = createTestWorkspace({ typeScriptFallback: true });
-    const oa = (...args: string[]) => run(root, ...args);
+    const offline = createZedOfflineFixture();
+    const oa = (...args: string[]) => run(root, args, offline.env);
     t.after(async () => {
         await oa('stop');
         fs.rmSync(root, { recursive: true, force: true });
         fs.rmSync(`${root}-general-source`, { recursive: true, force: true });
+        offline.dispose();
     });
     fs.writeFileSync(path.join(root, 'oak.config.ts'), 'export default {};');
     const render = 'src/components/renderProbe/web.tsx';

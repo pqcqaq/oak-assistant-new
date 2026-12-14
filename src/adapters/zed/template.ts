@@ -42,6 +42,7 @@ interface TemplateOptions {
     settings?(): TemplateSettings;
     semantic?: TemplateSemantic;
     log?(message: string): void;
+    ast: typeof import('typescript-native-api/dist/ast');
 }
 
 function toCompletion(item: vscode.CompletionItem): lsp.CompletionItem {
@@ -64,7 +65,7 @@ export function isTemplateFile(uri: string): boolean {
     return uri.startsWith('file:') && /\.(xml|wxml|axml)$/iu.test(fileURLToPath(uri));
 }
 
-export function createTemplateService({ getDocuments, settings, semantic, log = message => process.stderr.write(`${message}\n`) }: TemplateOptions) {
+export function createTemplateService({ getDocuments, settings, semantic, log = message => process.stderr.write(`${message}\n`), ast }: TemplateOptions) {
     const documentsByPath = new Map<string, ZedDocument>();
     const fileSystem = {
         existsSync: (file: string) => documentsByPath.has(normalizePathKey(file)) || fs.existsSync(file),
@@ -215,7 +216,7 @@ export function createTemplateService({ getDocuments, settings, semantic, log = 
         }
         if (!isMpTemplateDocument(document)) return undefined;
         if (method === 'textDocument/semanticTokens/full') {
-            return templateSemanticTokens(doc.text, metadata.getAnalysis(document));
+            return templateSemanticTokens(doc.text, metadata.getAnalysis(document), ast);
         }
         if (method === 'textDocument/documentLink') {
             const analysis = metadata.getAnalysis(document);

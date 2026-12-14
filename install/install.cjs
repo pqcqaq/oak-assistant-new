@@ -88,11 +88,9 @@ function install(directory, asset, download) {
         if (!/^id\s*=\s*"oak-assistant"\s*$/m.test(manifest) || /^version\s*=\s*"([^"]+)"/m.exec(manifest)?.[1] !== asset.version) {
             throw new Error('The extension manifest does not match the release.');
         }
-        const compiler = `${runtime}/node_modules/@typescript/typescript-${asset.target}/lib/tsc${asset.target.startsWith('win32-') ? '.exe' : ''}`;
-        for (const file of [`${extension}/extension.wasm`, `${extension}/grammars/xml.wasm`, `${runtime}/dist/src/adapters/zed/server.js`, compiler]) {
+        for (const file of [`${extension}/extension.wasm`, `${extension}/grammars/xml.wasm`, `${runtime}/dist/src/adapters/zed/server.js`]) {
             if (!fs.statSync(path.join(unpacked, file)).isFile()) throw new Error(`Invalid package entry: ${file}`);
         }
-        if (!asset.target.startsWith('win32-')) fs.chmodSync(path.join(unpacked, compiler), 0o755);
 
         // Swap only the versioned runtime and Oak extension. Keep backups until both moves succeed.
         const moves = [];
