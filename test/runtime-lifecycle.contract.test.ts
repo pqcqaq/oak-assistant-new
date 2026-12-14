@@ -51,4 +51,12 @@ test('first startup shares one installation and cached startup survives a regist
     failUpdate(new Error('offline fixture'));
     assert.match(await warned, /offline fixture/);
     assert.equal(runtime.currentVersion(), version);
+
+    // The user cache can be cleared while the selected-version file survives.
+    fs.renameSync(cached.root, path.join(home, 'removed-runtime'));
+    versions.mock.mockImplementation(async () => version);
+    const reinstalled = await runtime.resolveRuntime({ autoUpdate: false });
+    assert.equal(reinstalled.version, version);
+    assert.ok(fs.existsSync(reinstalled.executable));
+    assert.equal(downloadMock.mock.callCount(), 2);
 });

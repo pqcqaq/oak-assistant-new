@@ -146,7 +146,7 @@ export async function resolveRuntime(overrides?: unknown) {
     const config = readConfig(overrides);
     if (config.path) return inspectRuntime(config.path);
     const current = currentVersion();
-    if (current) {
+    if (current && fs.existsSync(versionDirectory(current))) {
         const runtime = installed(current);
         if (config.autoUpdate) {
             void updateRuntime(config).catch(error => console.warn(`[oak] TS7 update failed: ${error.message}`));
@@ -155,7 +155,7 @@ export async function resolveRuntime(overrides?: unknown) {
     }
     const version = await exclusive(async () => {
         const existing = currentVersion();
-        if (existing) return existing;
+        if (existing && fs.existsSync(versionDirectory(existing))) return existing;
         try {
             return select(await install(config, await latestVersion(config)));
         } catch (error) {
