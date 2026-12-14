@@ -667,12 +667,12 @@ async function runPerformanceSuite(
         const labels = await getCompletionLabelsAt(xmlDocument, '<oak');
         assert.ok(labels.includes('oak-card'));
     });
-    await waitForCompletion(xmlDocument, '<oak-card ', 'currentStep');
+    await waitForCompletion(xmlDocument, '<view><oak-card ', 'currentStep');
     await samplePerformance(
         samples,
         'editor.xml.component-prop-completion',
         async () => {
-            const labels = await getCompletionLabelsAt(xmlDocument, '<oak-card ');
+            const labels = await getCompletionLabelsAt(xmlDocument, '<view><oak-card ');
             assert.ok(labels.includes('cardCount'));
             assert.ok(labels.includes('currentStep'));
         }
@@ -1801,9 +1801,8 @@ async function run() {
             isTypeScript7: true,
             version: '7.0.0',
         });
-        assert.match(warningCalls[0][0], /请切换到 TypeScript 6 或更低版本/u);
+        assert.match(warningCalls[0][0], /最低要求 TypeScript 7\.1（当前：7\.0\.0）。请升级编辑器的 TypeScript SDK/u);
         assert.deepEqual(warningCalls[0].slice(1), [
-            '选择 TypeScript 版本',
             '打开 TypeScript 设置',
         ]);
     }

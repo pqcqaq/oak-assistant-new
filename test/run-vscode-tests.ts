@@ -363,6 +363,7 @@ export function createTestWorkspace(options: any = {}) {
             '<swiper circular="{{hotelGroups.length > 1}}" bindchange="onHotelChange" />',
             '<image src="./assets/photo.png" mode="aspectFit" />',
             ...(options.performance ? [
+                '<view><oak-card /></view>',
                 '<import src="./templates/performance-card.wxml" />',
                 '<template is="performance-card" data="{{title: summary}}" />',
             ] : []),

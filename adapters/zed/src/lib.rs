@@ -2,7 +2,7 @@ use std::fs;
 use std::path::Path;
 use zed_extension_api::{self as zed, LanguageServerId, Result};
 
-const SERVER_VERSION: &str = "4.1.3";
+const SERVER_VERSION: &str = "4.2.0";
 
 struct OakAssistant {
     server_path: Option<String>,

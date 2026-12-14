@@ -4,10 +4,27 @@ All notable changes to the Oak Assistant extension are documented in English and
 
 Oak Assistant 的重要变更均同时使用英文和中文记录。
 
-## [Unreleased]
+## [4.2.0] - 2026-12-15
 
 ### English
 
+- Zed and `oa` now share a per-user TypeScript 7 installation, not a running compiler process. Zed packages no longer bundle the SDK or compiler. VS Code still uses its existing TypeScript integration; project dependencies are unchanged.
+- **Upgrading:** the first language service start needs network access unless you set `ts7.path` to a local SDK and matching platform package. The setup prompt itself does not download TypeScript. A cached runtime works offline and is reinstalled if its directory is removed.
+- Cached starts check for updates in the background by default. Choose `stable`, `rc` (default) or `next`, configure a registry mirror, or disable automatic updates. Verified updates take effect on the next start.
+- Use `oa ts list`, `check`, `update`, `install <version>`, `use <version>`, `rollback` or `open` to manage runtimes. Project commands now have per-command help and clearer option validation.
+
+### 中文
+
+- Zed 和 `oa` 共用用户级 TypeScript 7 安装，各自独立运行编译器。Zed 安装包不再内置 SDK 和编译器。VS Code 沿用原有 TypeScript 接入方式，不修改业务项目依赖。
+- **升级须知：**首次启动语言服务需要联网，离线环境请提前将 `ts7.path` 指向包含 SDK 和对应平台编译器的安装目录。首次配置提示本身不会下载 TypeScript。已有缓存可离线启动；清理版本目录后，下次启动会重新安装。
+- 有缓存时默认在后台检查更新，可选择 `stable`、`rc`（默认）或 `next` 渠道，指定镜像源或关闭自动更新。新版本通过校验后在下次启动时生效。
+- 新增 `oa ts` 命令，支持查看版本、检查更新、安装、切换、回退及打开缓存目录。项目命令补充独立帮助和参数校验。
+
+## [4.1.3] - 2026-12-14
+
+### English
+
+- Add a Zed workspace setup prompt with options to enable Oak, cancel or dismiss future prompts for this workspace. Match opening and closing tag colors by nesting depth.
 - Prepare Oak Assistant for the Zed registry. The setup guide explains how Oak Framework components share data and methods across TSX and Mini Program templates.
 - Keep XML bindings in the component's TypeScript project and prevent unresolved React props from turning the entire template into `any`. Add `--styles` for optional Zed LESS, SCSS and Sass highlighting.
 - In VS Code and Zed, go to the child component's `properties` from an attribute name and to the caller from its binding. Share TS7 template analysis, show the declared prop type on hover and highlight the incorrect value on assignment errors.
@@ -15,6 +32,7 @@ Oak Assistant 的重要变更均同时使用英文和中文记录。
 
 ### 中文
 
+- 新增 Zed 工作区配置提示，可选择立即启用、取消或此工作区不再提示。模板按嵌套层级着色，开始与结束标签同色。
 - 为 Zed 官方扩展目录准备 Oak Assistant，补充 Oak 框架文档、组件示例和工作区配置说明。
 - XML 虚拟文件沿用组件的 TypeScript 项目配置，避免 React 声明缺失导致整个模板变成 `any`。支持通过 `--styles` 单独补装 Zed 的 LESS、SCSS 和 Sass 语法高亮。
 - VS Code 与 Zed 的模板属性名跳转到子组件 `properties`，绑定表达式跳转到调用方。统一 TS7 模板分析，属性悬浮显示声明类型，赋值错误定位到传入值。

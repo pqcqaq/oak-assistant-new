@@ -46,7 +46,7 @@ In a personal fork of `zed-industries/extensions`, confirm the ID is still unuse
 [oak-assistant]
 submodule = "extensions/oak-assistant"
 path = "adapters/zed"
-version = "4.1.3"
+version = "4.2.0"
 ```
 
 Run `pnpm install --frozen-lockfile` and `pnpm sort-extensions`. Check that the staged registry diff contains only `.gitmodules`, `extensions.toml` and the Oak submodule pointer. Submit one extension per PR. Explain the Oak-specific functionality in your own words and check the existing `wxml` entry for overlap. Keep the extension license in the subdirectory. For future updates, change the gitlink and matching version together following the [update guide](https://zed.dev/docs/extensions/publishing/updating-and-maintenance).

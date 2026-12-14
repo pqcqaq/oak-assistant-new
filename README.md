@@ -8,7 +8,7 @@ Editor support for the [Oak Framework](https://oak.51mars.com/) in VS Code and Z
 
 Oak Assistant 是专为 [Oak 框架](https://oak.51mars.com/) 应用和业务组件库开发的 VS Code 与 Zed 插件。它从 `index.ts` 的 `OakComponent` 推导各平台 Render 的 `props`，并用同一份组件定义检查小程序模板中的数据及方法。它还提供 `src/entities/*.ts` 实体诊断、LESS/SCSS 及 i18n 检查与跳转。普通 XML 或 React 项目无需启用 Oak 服务。
 
-VS Code 扩展市场 ID 为 `oak-team.oak-assistant-new`，显示名为 `Oak Assistant (oak-team)`，源码版本为 `4.1.3`。VSIX 内置与发布时一致的 Oak CLI 编译 runtime；安装后的编辑器不会动态依赖用户机器上的 Oak CLI 版本。
+VS Code 扩展市场 ID 为 `oak-team.oak-assistant-new`，显示名为 `Oak Assistant (oak-team)`，源码版本为 `4.2.0`。VSIX 内置与发布时一致的 Oak CLI 编译 runtime；安装后的编辑器不会动态依赖用户机器上的 Oak CLI 版本。
 
 ### 当前版本重点
 
@@ -21,7 +21,7 @@ VS Code 扩展市场 ID 为 `oak-team.oak-assistant-new`，显示名为 `Oak Ass
 
 Oak Assistant brings [Oak Framework](https://oak.51mars.com/) support to VS Code and Zed. It reads `OakComponent` in `index.ts` to infer Render props and check Mini Program bindings against the same data and methods. See the [Zed setup guide](adapters/zed/README.md) for project settings and a working example. The Explorer commands below are specific to VS Code.
 
-The VS Code extension ID is `oak-team.oak-assistant-new` and its display name is `Oak Assistant (oak-team)`. The current version in this repository is `4.1.3`. The VSIX bundles the Oak CLI compiler runtime instead of loading it from the workspace.
+The VS Code extension ID is `oak-team.oak-assistant-new` and its display name is `Oak Assistant (oak-team)`. The current version in this repository is `4.2.0`. The VSIX bundles the Oak CLI compiler runtime instead of loading it from the workspace.
 
 Current capabilities include recursive source reuse from published `src/components/**/index.ts`, precise Web/Web PC/Native/Desktop Render contracts with explicit `data`/`properties` aliases preserved, LESS and Sass selector scopes, locale diagnostics and JSON navigation, SchemaBuilder-style entity diagnostics, WXML `wx:key` and tag/resource checks, the guided `Create Oak Component` command, and an Explorer migration command that converts legacy page `index.json` files into typed `index.config.ts` files without deleting the source JSON, plus an Explorer command that splits a TypeScript module into web/mp/native/backend platform files under either a barrel directory or a flat-suffix layout while preserving type checking. Reused Render contracts are generated beside the consuming wrapper, while definitions and source maps still target the final reused source.
 
